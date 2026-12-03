@@ -1,4 +1,3 @@
-# TODO(merge7): entry=311 zone=b3 dropped-fork[record_ckpt_pos|get_ckpt_pos] regions=1 dossier=replant/python_sglang_srt_mem_cache_pool_host_mamba.py.ours-dropped.txt (2669B)
 from __future__ import annotations
 
 import logging
@@ -223,6 +222,14 @@ class MambaPoolHost(HostKVCache):
         ]
 
         self.kv_buffer = self.init_kv_buffer()
+        # 8 bytes per slot: the token position each host checkpoint was taken
+        # at, for the #39830 restore fencing check. -1 = unknown. (merge-#7 B3
+        # re-plant: take-upstream dropped this allocation while the class attr,
+        # the reset fill and both accessors survived -- the buffer stayed
+        # dead-None and the fence check silently no-op'd in components/mamba.)
+        self.ckpt_pos_buffer = torch.full(
+            (self.size,), -1, dtype=torch.int64, device=self.device
+        )
         self._init_write_back_staging_buffers()
         self.lock = threading.RLock()
         self.clear()
