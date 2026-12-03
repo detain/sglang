@@ -1,4 +1,3 @@
-# TODO(merge7): entry=313 zone=b5 dropped-fork[_assert_lossless_verify_kernel] regions=2,3,4,5 dossier=replant/python_sglang_srt_layers_attention_linear_gdn_backend.py.ours-dropped.txt (8504B)
 import time
 from typing import Optional, Tuple, Union
 
@@ -777,8 +776,9 @@ class GDNAttnBackend(MambaAttnBackendBase):
         kernel = self.kernel_dispatcher.verify_kernel
         if not isinstance(kernel, TritonGDNKernel):
             raise RuntimeError(
-                "The lossless GDN tuple verify requires the Triton GDN verify "
-                f"kernel, but the dispatcher selected {type(kernel).__name__}."
+                "--enable-linear-lossless-verify requires the Triton GDN verify "
+                f"kernel, but the dispatcher selected {type(kernel).__name__}. "
+                "Pass --linear-attn-verify-backend triton."
             )
         self._lossless_kernel_checked = True
 
@@ -1776,6 +1776,13 @@ class GDNAttnBackend(MambaAttnBackendBase):
                     g_states_buffer=g_tuple_cache,
                 )
         else:
+            if getattr(self, "_replayssm_fold_req_pool_indices", None) is not None:
+                # Once per forward (the fold covers every GDN layer), before
+                # any layer reads `temporal`.
+                fold_gdn_replayssm_history_for_extend(
+                    self.req_to_token_pool, self._replayssm_fold_req_pool_indices
+                )
+                self._replayssm_fold_req_pool_indices = None
             if self.kernel_dispatcher.extend_kernel.defers_prefill_gates:
                 g = beta = None
             else:
