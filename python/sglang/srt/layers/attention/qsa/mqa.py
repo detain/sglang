@@ -1,4 +1,3 @@
-# TODO(merge7): entry=313 zone=b5 dropped-fork[_configured_mqa_backend|_resolve_mqa_backend|_run_tilelang_or_torch|triton_qsa_mqa_decode|triton_qsa_mqa_prefill] regions=1,2,3,4 dossier=replant/python_sglang_srt_layers_attention_qsa_mqa.py.ours-dropped.txt (6524B)
 """Weight-free MQA operators for the simple QSA indexer.
 
 Triton is the production SM120 backend. TileLang remains the SM100 path, and
@@ -13,6 +12,10 @@ from typing import Optional
 
 import torch
 
+from sglang.kernels.ops.attention.qsa.mqa import (
+    triton_qsa_mqa_decode,
+    triton_qsa_mqa_prefill,
+)
 from sglang.srt.environ import envs
 
 from sglang.srt.utils.device import (
@@ -916,9 +919,16 @@ def qsa_mqa_prefill(
         from sgl_kernel_npu.operators.indexer import qsa_mqa_packed
 
         return qsa_mqa_packed(q, k, row_starts, row_ends)
-    if q.is_cuda and HAS_TILELANG:
-        return tilelang_qsa_mqa_prefill(q, k, row_starts, row_ends, score_scale)
-    return torch_qsa_mqa_prefill(q, k, row_starts, row_ends, score_scale)
+    # Fork dispatch (entry 233/313): Triton is the production SM120 backend;
+    # the merge took upstream's flat form and orphaned the __all__ entries.
+    backend = _resolve_mqa_backend(is_cuda=q.is_cuda)
+    if backend == "triton":
+        return triton_qsa_mqa_prefill(q, k, row_starts, row_ends, score_scale)
+    return _run_tilelang_or_torch(
+        q,
+        lambda: tilelang_qsa_mqa_prefill(q, k, row_starts, row_ends, score_scale),
+        lambda: torch_qsa_mqa_prefill(q, k, row_starts, row_ends, score_scale),
+    )
 
 
 def qsa_mqa_prefill_relative(
@@ -957,8 +967,18 @@ def qsa_mqa_decode(
         from sgl_kernel_npu.operators.indexer import qsa_mqa_paged
 
         return qsa_mqa_paged(q, k_cache, page_table, context_lens, max_model_len)
-    if q.is_cuda and HAS_TILELANG:
-        return tilelang_qsa_mqa_decode(
+    # Fork dispatch (entry 233/313): the rows_per_request/num_query_heads
+    # pair selects upstream's tilelang 4-row verify fast path and rides the
+    # tilelang arm; the SM120 production default scores verify rows as
+    # ordinary batch rows (the Triton kernel's per-row contract).
+    backend = _resolve_mqa_backend(is_cuda=q.is_cuda)
+    if backend == "triton":
+        return triton_qsa_mqa_decode(
+            q, k_cache, page_table, context_lens, max_model_len, score_scale
+        )
+    return _run_tilelang_or_torch(
+        q,
+        lambda: tilelang_qsa_mqa_decode(
             q,
             k_cache,
             page_table,
@@ -968,9 +988,10 @@ def qsa_mqa_decode(
             min_scored_len=min_scored_len,
             rows_per_request=rows_per_request,
             num_query_heads=num_query_heads,
-        )
-    return torch_qsa_mqa_decode(
-        q, k_cache, page_table, context_lens, max_model_len, score_scale
+        ),
+        lambda: torch_qsa_mqa_decode(
+            q, k_cache, page_table, context_lens, max_model_len, score_scale
+        ),
     )
 
 
