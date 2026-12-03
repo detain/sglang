@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 D-MODIFY/DELETE test_elastic_cuda_graph_setup.py pruned by upstream; fork-only cases [see patch] -> dossier replant/test_registered_unit_model_executor_test_elastic_cuda_graph_setup.py.ours-dropped.txt; re-home in B2
 from __future__ import annotations
 
 import gc

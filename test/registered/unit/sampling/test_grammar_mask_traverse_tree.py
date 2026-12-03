@@ -13,7 +13,7 @@ from unittest.mock import MagicMock
 import pytest
 import torch
 
-from sglang.srt.sampling.grammar_mask import traverse_tree
+from sglang.srt.sampling.grammar_mask import build_verify_grammar_mask, traverse_tree
 from sglang.srt.sampling.host_verify_tree import HostVerifyTree
 from sglang.test.ci.ci_register import register_cpu_ci
 
@@ -118,6 +118,81 @@ class TestTraverseTreePassesIntsToGrammar(unittest.TestCase):
         self.assertEqual(accept_calls, [11, 22])
         self.assertEqual(fill_calls, [0, 2])
         self.assertEqual(int(bitmask[0, 11 // 32] & (1 << (11 % 32))), 0)
+
+    def test_sign_bit_token_passes_parent_check(self):
+        # merge-#7 B2 re-home (dossier test_spec_utils_traverse_tree.py, fork-only
+        # case): token 31 of a word lives in the int32 sign bit; the host-side
+        # check must still read it as allowed when the parent row permits it.
+        rnt, rns, draft_tokens = self._block(torch.tensor([[100, 31, 63]]))
+        bitmask = torch.zeros((3, 4), dtype=torch.int32)
+        bitmask[0, 0] = -(2**31)  # only token 31 allowed after the root
+        bitmask[1, 1] = -(2**31)  # only token 63 allowed after node 1
+
+        grammar, accept_calls, fill_calls = self._record_grammar()
+        traverse_tree(rnt, rns, draft_tokens, grammar, bitmask)
+
+        self.assertEqual(accept_calls, [31, 63])
+        self.assertEqual(fill_calls, [0, 1, 2])
+
+
+class TestGenerateTokenBitmaskSkipsUnconstrained(unittest.TestCase):
+    """Grammars that cannot constrain the step keep their rows all-allowed
+    without walking the draft tree.
+
+    merge-#7 B2 re-home from the fork's spec_utils test. Upstream #52933 moved the
+    build behind ``build_verify_grammar_mask``; the two fork cases that pinned
+    clearing of the staged ``sampling_info.grammar_mask`` retired with that seam --
+    the verify mask is a per-call local now, so the leftover-apply hazard cannot
+    form (grep: no assignments to ``sampling_info.grammar_mask`` survive in the
+    tree).
+    """
+
+    def _grammar(self, needs_mask, vocab_size=64):
+        grammar = MagicMock()
+        grammar.needs_vocab_mask.return_value = needs_mask
+        grammar.is_terminated.return_value = False
+        grammar.allocate_vocab_mask.side_effect = (
+            lambda vocab_size, batch_size, device: torch.full(
+                (batch_size, (vocab_size + 31) // 32), -1, dtype=torch.int32
+            )
+        )
+        # fill marks its row so a walk is visible in the mask; bit 0 cleared only,
+        # so the chain's draft tokens (11, 22) still pass the parent check.
+        grammar.fill_vocab_mask.side_effect = lambda mask, idx: mask[idx].fill_(-2)
+        return grammar
+
+    def _chain(self, bs, n=3):
+        assert n == 3  # the fixed links below describe this chain
+        tokens = torch.tensor([[100, 11, 22]] * bs, dtype=torch.int64)
+        links = [
+            torch.tensor([[1, 2, -1]] * bs, dtype=torch.int64),
+            torch.tensor([[-1, -1, -1]] * bs, dtype=torch.int64),
+        ]
+        return HostVerifyTree.from_host(*links, tokens)
+
+    def test_all_unconstrained_returns_no_mask(self):
+        grammars = [self._grammar(False), self._grammar(False)]
+        result = build_verify_grammar_mask(
+            grammars=grammars, tree=self._chain(2), vocab_size=64, device="cpu"
+        )
+        self.assertIsNone(result)
+        for grammar in grammars:
+            grammar.fill_vocab_mask.assert_not_called()
+            grammar.accept_token.assert_not_called()
+
+    def test_mixed_batch_walks_only_constrained_rows(self):
+        grammars = [self._grammar(False), self._grammar(True), self._grammar(False)]
+        result = build_verify_grammar_mask(
+            grammars=grammars, tree=self._chain(3), vocab_size=64, device="cpu"
+        )
+        self.assertIs(result.grammar, grammars[1])
+        # Rows of the walked request were filled; the others stay all-allowed.
+        mask = result.vocab_mask
+        self.assertTrue(torch.all(mask[3:6] == -2))
+        self.assertTrue(torch.all(mask[0:3] == -1))
+        self.assertTrue(torch.all(mask[6:9] == -1))
+        grammars[0].fill_vocab_mask.assert_not_called()
+        grammars[2].fill_vocab_mask.assert_not_called()
 
 
 class _PathGrammar:

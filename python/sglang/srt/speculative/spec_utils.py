@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 D-MODIFY/DELETE test_spec_utils_traverse_tree.py pruned by upstream; fork-only cases [test_sign_bit_token_passes_parent_check|TestGenerateTokenBitmaskSkipsUnconstrained|_req|_chain] -> dossier replant/test_registered_unit_spec_test_spec_utils_traverse_tree.py.ours-dropped.txt; re-home in B2
 from __future__ import annotations
 
 import contextlib
