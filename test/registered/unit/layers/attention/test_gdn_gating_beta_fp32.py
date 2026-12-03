@@ -37,7 +37,7 @@ _KERNEL = (
     / "kernels"
     / "ops"
     / "attention"
-    / "fla"
+    / "linear"  # B5-era: fla/ -> linear/ (the gdn modules moved)
     / "fused_gdn_gating.py"
 )
 

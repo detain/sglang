@@ -1,4 +1,3 @@
-# TODO(merge7): entry=313 zone=b5 dropped-fork[_declares_c23_rsqrt|_rsqrt_safe|_pip_cuda_home|_header_cudart_version|_warn_on_toolkit_version_skew] regions=2,3 dossier=replant/python_sglang_kernels_jit_utils_compile_toolchain.py.ours-dropped.txt (9484B)
 """The toolchain a JIT build runs on: compilers, tvm-ffi's headers, base flags.
 
 sglang generates its own ``build.ninja`` rather than going through
@@ -90,21 +89,6 @@ def _rsqrt_safe(home: str) -> bool:
         return True
 
 
-def _pip_cuda_home() -> str | None:
-    """Root of a pip-installed CUDA toolkit, if one shipped with the wheels."""
-    for mod in ("nvidia.cu13", "nvidia.cu12"):
-        try:
-            spec = importlib.util.find_spec(mod)
-        except (ImportError, ValueError):
-            continue
-        if spec is None or not spec.submodule_search_locations:
-            continue
-        root = spec.submodule_search_locations[0]
-        if os.path.exists(os.path.join(root, "bin", "nvcc")):
-            return root
-    return None
-
-
 _DEFAULT_CUDA_HOME = "/usr/local/cuda"
 
 
@@ -133,16 +117,44 @@ def cuda_home() -> str:
 
     nvcc_path = shutil.which("nvcc")
     if nvcc_path is not None:
-        return os.path.dirname(os.path.dirname(nvcc_path))
-    if os.path.isfile(os.path.join(_DEFAULT_CUDA_HOME, "bin", "nvcc")):
-        return _DEFAULT_CUDA_HOME
-    pip_root = _pip_cuda_home()
-    if pip_root is not None:
-        logger.info(
-            "No system CUDA toolkit; JIT builds use the pip one at %s", pip_root
+        primary = os.path.dirname(os.path.dirname(nvcc_path))
+    elif os.path.isfile(os.path.join(_DEFAULT_CUDA_HOME, "bin", "nvcc")):
+        primary = _DEFAULT_CUDA_HOME
+    else:
+        primary = _pip_cuda_home()
+        if primary is not None:
+            logger.info(
+                "No system CUDA toolkit; JIT builds use the pip one at %s", primary
+            )
+        else:
+            primary = _DEFAULT_CUDA_HOME
+
+    # Fork safety net (the departure the docstring above states -- the merge
+    # kept the prose and the helpers but lost this consumer, leaving the
+    # probe dead): a pre-13.2 toolkit cannot compile against a C23-rsqrt libc.
+    if _rsqrt_safe(primary):
+        return primary
+    fallback = _pip_cuda_home()
+    if fallback is not None and fallback != primary and _rsqrt_safe(fallback):
+        logger.warning(
+            "CUDA toolkit at %s cannot compile against this host's libc: it "
+            "predates the _NV_RSQRT_SPECIFIER guard (CUDA 13.2) while glibc "
+            "declares C23 rsqrt/rsqrtf as noexcept. Using the pip-installed "
+            "toolkit at %s instead. Set CUDA_HOME to override.",
+            primary,
+            fallback,
         )
-        return pip_root
-    return _DEFAULT_CUDA_HOME
+        return fallback
+
+    logger.warning(
+        "CUDA toolkit at %s predates the _NV_RSQRT_SPECIFIER guard (CUDA 13.2) "
+        "while this host's glibc declares C23 rsqrt/rsqrtf as noexcept, so JIT "
+        "builds are expected to fail with 'exception specification is "
+        "incompatible with that of previous function rsqrt'. Install CUDA "
+        ">= 13.2 and point CUDA_HOME at it.",
+        primary,
+    )
+    return primary
 
 
 def _pip_cuda_home() -> str | None:

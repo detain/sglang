@@ -1,4 +1,3 @@
-# TODO(merge7): entry=313 zone=b5 dropped-fork[_HCMixConfig|_select_hc_mix_config|_hc_mix_persistent_kernel_sm120|_get_hc_mix_config] regions=1,2 dossier=replant/python_sglang_kernels_ops_gemm_hc_mix.py.ours-dropped.txt (7093B)
 """Fused HC low-rank mix for decode-size batches.
 
 One persistent kernel replaces the five-kernel `GatedResidual._mix_compute` chain.

@@ -1,4 +1,3 @@
-# TODO(merge7): entry=313 zone=b5 dropped-fork[1-hunks] regions=1 dossier=replant/python_sglang_kernels_ops_moe___init__.py.ours-dropped.txt (680B)
 """Mixture-of-Experts routing / bookkeeping kernels."""
 
 from __future__ import annotations
@@ -19,6 +18,16 @@ if TYPE_CHECKING:
 
 _HIP = frozenset({CapabilityRequirement.HIP})
 _SM12X = frozenset({CapabilityRequirement.cuda(min_sm=(12, 0), max_sm=(12, 9))})
+_SM120 = frozenset({CapabilityRequirement.cuda(min_sm=(12, 0), max_sm=(12, 0))})
+
+register_kernel(
+    KernelSpec(
+        op="moe.nvfp4_fused_experts",
+        backend=KernelBackend.JIT,
+        target="sglang.kernels.ops.moe.nvfp4_moe_sm120:nvfp4_moe_sm120",
+        capabilities=_SM120,
+    )
+)
 
 for _ep_op in ("ep_scatter_sail", "ep_gather"):
     register_kernel(
