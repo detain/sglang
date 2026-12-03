@@ -1,5 +1,13 @@
-# TODO(merge7): entry=315 zone=b6 dropped-fork[1-hunks] regions=1 dossier=replant/python_sglang_srt_arg_groups_fields_memory.py.ours-dropped.txt (3517B)
-"""Config fields of the ``memory`` namespace."""
+"""Config fields of the ``memory`` namespace.
+
+MERGE-#7 B6 (entry 315 lineage): the dropped-fork hunk re-plant was VERIFIED
+present -- hicache_mamba_size_gb / hicache_async_ready_sync /
+hicache_storage_prefetch_host_capacity_wait_ms are declared here with their fork
+defaults (None / False / 0.0) and are pinned to explicit TAIL slots in
+arg_groups/field_order.py (append rule), so upstream's 532-536 tail block was not
+displaced; the storage-backend descriptor enrichment below matches the rendered
+doc. Fork defaults verified intact, not re-pinned blindly.
+"""
 
 from __future__ import annotations
 
@@ -180,7 +188,7 @@ class Memory(msgspec.Struct):
     hicache_storage_backend: A[
         Optional[str],
         Arg(
-            help="The storage backend for hierarchical KV cache. Built-in backends: file, fast_file, mooncake, kvcr, npu_memcache, hf3fs, nixl, aibrix, tensorcast, seaweedfs. For dynamic backend, use --hicache-storage-backend-extra-config to specify: backend_name (custom name), module_path (Python module path), class_name (backend class name).",
+            help="The storage backend for hierarchical KV cache. Built-in backends: file (minimal reference), fast_file (local disk with direct host-buffer I/O, parallel reads, and background eviction), mooncake, kvcr, npu_memcache, hf3fs, nixl, aibrix, tensorcast, seaweedfs. For dynamic backend, use --hicache-storage-backend-extra-config to specify: backend_name (custom name), module_path (Python module path), class_name (backend class name).",
             choices=[
                 "file",
                 "fast_file",
