@@ -2495,7 +2495,21 @@ class _DispatchIndexer:
         self.selected = "prefill"
         return torch.tensor([1])
 
-    def select_decode_tokens(self, *args, defer_expansion=False, rows_per_request=1):
+    def select_prefill_all_visible_tokens(self, *args, **kwargs):
+        # Fork dispatch (all-visible prefill short-circuit ahead of prefill MQA).
+        self.selected = "all_visible"
+        return torch.tensor([3])
+
+    def select_decode_tokens(
+        self,
+        *args,
+        defer_expansion=False,
+        rows_per_request=1,
+        # Fork dispatch pair (QSA cache-sharding), passed by the backend's
+        # select_decode_tokens call in every route.
+        logical_block_positions=None,
+        static_buffers=None,
+    ):
         self.selected = "decode"
         return torch.tensor([2])
 

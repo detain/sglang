@@ -2739,8 +2739,6 @@ def prepare_flashinfer_b12x_w4a16_weights(layer: torch.nn.Module, *, up_first: b
     return replace(prepared, w13_scale=w13_scale, w2_scale=w2_scale)
 
 
-
-
 # --- MERGE #7 cascade graft: fork b12x/smallm helpers whose call sites survived upstream's
 # re-resolve of this file (defs dropped in the collision regions; dossier
 # replant/python_sglang_srt_layers_quantization_modelopt_quant.py.ours-dropped.txt). ---
