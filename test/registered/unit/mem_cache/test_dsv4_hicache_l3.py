@@ -279,6 +279,10 @@ class TestC128PrefetchCleanup(CustomTestCase):
         cache.cache_controller = cc
         cache.tree_core = MagicMock(page_size=128)
         cache.host_memory_mode = "cache"
+        # def-surface mirror (merge-#7 B3): _handle_prefetch_result gates on
+        # the storage-degrade latch (URC __init__:426); the __new__ stub must
+        # carry it.
+        cache.storage_unavailable = False
         cache.buffer_pipeline = None
         cache.prefetch_threshold = 128
         cache.enable_storage_metrics = False
