@@ -202,7 +202,13 @@ class TestRealCacheChunkedPublishRetract(CustomTestCase):
 
     def _drive_publish_then_retract(self, backend: str):
         req_to_token_pool = ReqToTokenPool(
-            size=2, max_context_len=4 * PAGE, device="cpu", enable_memory_saver=False
+            # ReqToTokenPool's upstream rename max_context_len -> row_width
+            # (same wave as the MambaPool helper in test_mamba_unittest);
+            # def-surface chase, merge-#7 B3, entries 311/325 discipline.
+            size=2,
+            row_width=4 * PAGE,
+            device="cpu",
+            enable_memory_saver=False,
         )
         allocator = PagedTokenToKVPoolAllocator(
             size=8 * PAGE,
