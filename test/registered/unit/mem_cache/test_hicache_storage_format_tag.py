@@ -132,6 +132,11 @@ class TestStorageModelName(CustomTestCase):
             storage_host_pool=LogicalHostPool(size=4, page_size=2),
             get_attn_cp_rank_and_size=lambda: (0, 1),
             _build_unified_plan=lambda *_: None,
+            # def-surface mirror (merge-#7 B3): the merged controller keeps the
+            # fork's backend dispatch and page arithmetic at the top of
+            # _generate_storage_config, so the fixture must carry them too.
+            storage_backend_type=None,
+            page_size=2,
         )
         parallel = SimpleNamespace(
             tp_rank=0, tp_size=1, pp_rank=0, pp_size=1, attn_dcp_size=1, attn_dcp_rank=0

@@ -95,6 +95,17 @@ def _controller(hits_group, completion_group, backend) -> HybridCacheController:
     cc.storage_sync_failed = False
     cc.storage_sync_failure = None
     cc._storage_sync_lock = threading.Lock()
+    # Schema-agreement state read by _sync_prefetch_hit_query through
+    # _host_pool_schema (merge-#6 B3, #48421 adoption): an empty entry_map is
+    # the KV-only span, whose payload is 1 + len(schema) = 1 on every rank.
+    # Def-surface mirror for the __new__ factory -- same discipline as the
+    # storage_sync_failed triple above (merge-#5 B3-3 / merge-#6 B3).
+    cc.mem_pool_host = SimpleNamespace(entry_map={})
+    cc._host_pool_schemas = []
+    # Upstream's #44342-lineage reaping records crashed workers here (base
+    # __init__:460 / start:672); dead_storage_workers reads it from the
+    # scheduler round -- mirror it for the __new__ factory too.
+    cc._storage_worker_failures = {}
     cc.storage_failure_policy = "disable"
     cc.pp_prefetch_command_group = None
     cc.pp_prefetch_command_thread = None
@@ -120,6 +131,9 @@ def _scheduler_cache(cc) -> UnifiedRadixCache:
     cache.storage_unavailable = False
     cache._storage_unavailable_warned_at = 0.0
     cache.host_memory_mode = "buffer_only"
+    # _hicache_sync_digest consults the stop policy's deadline term; the
+    # stubbed round wants the no-deadline default (class init:420).
+    cache.prefetch_stop_policy = "best_effort"
     cache.prefetch_threshold = PAGE
     cache.enable_storage_metrics = False
     cache.storage_metrics_collector = None
@@ -131,7 +145,11 @@ def _scheduler_cache(cc) -> UnifiedRadixCache:
     cache.tp_world_size = dist.get_world_size()
     cache.attn_cp_group = None
     cache.attn_tp_group = None
-    cache.work_list = []
+    # Post-merge-#7 reap shape: check_hicache_events bounds the PP-send rounds
+    # through work_rounds/pp_sync_window (_bound_async_work) instead of the
+    # old work_list drain -- def-surface mirror for the __new__ factory.
+    cache.work_rounds = deque([[]])
+    cache.pp_sync_window = 1
     # Fork stub convention (stack entries 199/294, as in test_hicache_pp_sync_-
     # drain): check_hicache_events reaches flush_pending_backups before the
     # ready-count sync, and the deferred-sync gate must stay pre-memoized off

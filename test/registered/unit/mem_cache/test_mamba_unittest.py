@@ -394,7 +394,7 @@ class TestMamba(unittest.TestCase):
             mamba_size=20,
             mamba_spec_state_size=10,
             row_width=128,
-            device=get_device(),
+            device=_fixture_device(),
             enable_memory_saver=False,
             cache_params=cache_params,
             mamba_layer_ids=[0],

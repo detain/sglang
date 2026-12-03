@@ -1,4 +1,3 @@
-# TODO(merge7): entry=311 zone=b3 dropped-fork[merge_source_transfers|cat|_build_config_suffix|_component_of|_report_miss] regions=1 dossier=replant/python_sglang_srt_mem_cache_hicache_storage.py.ours-dropped.txt (22874B)
 from __future__ import annotations
 
 import logging
@@ -236,34 +235,6 @@ class PoolTransfer:
         self.name = host_pool_name(self.name)
         if self.indices_from_pool is not None:
             self.indices_from_pool = host_pool_name(self.indices_from_pool)
-
-
-def merge_source_transfers(
-    transfers: Iterable[PoolTransfer], pool: PoolName
-) -> Optional[PoolTransfer]:
-    """Every independent transfer of ``pool`` as one span, in transfer order.
-
-    A pool may be staged in several transfers; a sidecar deriving its indices
-    from that pool must cover all of them. A lone transfer is returned as is,
-    so a sidecar keeps aliasing its tensors. Returns None when ``pool`` has no
-    independent transfer.
-    """
-    sources = [t for t in transfers if t.indices_from_pool is None and t.name == pool]
-    if len(sources) <= 1:
-        return sources[0] if sources else None
-
-    def cat(parts):
-        parts = list(parts)
-        return None if any(part is None for part in parts) else torch.cat(parts)
-
-    keys = [t.keys for t in sources]
-    return PoolTransfer(
-        name=pool,
-        host_indices=cat(t.host_indices for t in sources),
-        device_indices=cat(t.device_indices for t in sources),
-        keys=None if any(k is None for k in keys) else [k for ks in keys for k in ks],
-        hit_policy=sources[0].hit_policy,
-    )
 
 
 def merge_source_transfers(

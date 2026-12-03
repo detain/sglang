@@ -73,6 +73,11 @@ class TestMambaSpeculativeBudget(CustomTestCase):
         planner.hybrid_gdn_config = planner.mambaish_config
         planner.hybrid_kda_config = None
         planner.extra_mamba_cache_bytes_per_req = 0
+        # Post-merge-#7 the budget path also charges per-request state ROWS
+        # (kv_cache_configurator.py:4011); the __new__ stub must mirror the
+        # dataclass default or the arm AttributeErrors (merge-#6 B3 stub
+        # discipline, entries 311/325).
+        planner.extra_mamba_cache_bytes_per_request_row = 0
         # Upstream #46970x-era clause in _handle_max_mamba_cache reads this;
         # the real dataclass default is True (kv_cache_configurator.py:450),
         # and the __new__ stub skips __init__ (merge-#6 B3 cascade).
