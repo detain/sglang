@@ -1,4 +1,4 @@
-# TODO(merge7): entry=310 zone=b1 dropped-fork[_resolve_dag_capabilities|_release_staged_after_push|_recv_key|_prefetch_transfer_ready|_build_compute_item] regions=1 dossier=replant/python_sglang_multimodal_gen_runtime_disaggregation_scheduler_mixin.py.ours-dropped.txt (49700B)
+# MERGE-7 B1 seam closed (stack entry 310-B1): all five dropped-fork functions (_resolve_dag_capabilities, _release_staged_after_push, _recv_key, _prefetch_transfer_ready, _build_compute_item) SURVIVE in this file; the conflict region additionally lost the _is_transfer_frames static wrapper (inlined as is_transfer_message(frames) at :1240) and the receive-side _disagg_error pre-check, superseded by upstream's terminal-error routing in the new orchestrator (_handle_role_error completes the client request; no downstream node re-dispatch exists in the classic flow). The dangling ServerArgs.resolve_execution_plan call at :454 was repaired by the disagg.py re-plant (see server_args/disagg.py note).
 # SPDX-License-Identifier: Apache-2.0
 """Mixin that adds disaggregated diffusion scheduling to the Scheduler.
 

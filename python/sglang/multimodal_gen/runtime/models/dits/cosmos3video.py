@@ -1,4 +1,4 @@
-# TODO(merge7): entry=310 zone=b1 dropped-fork[1-hunks] regions=1 dossier=replant/python_sglang_multimodal_gen_runtime_models_dits_cosmos3video.py.ours-dropped.txt (705B)
+# MERGE-7 B1 seam closed (stack entry 310-B1): the fork hunk was the c879c0ca1a duplicate-kwarg fix for this attention call; the merged tree carries each kwarg exactly once (resolution re-ordered lines around the surviving default_attention_backend), so the fix's intent HOLDS. Ordering of keyword args is semantically void.
 # SPDX-License-Identifier: Apache-2.0
 """Cosmos3 Omni transformer.
 

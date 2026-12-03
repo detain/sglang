@@ -1,4 +1,4 @@
-# TODO(merge7): entry=310 zone=b1 dropped-fork[1-hunks] regions=1 dossier=replant/python_sglang_multimodal_gen_test_server_testcase_configs.py.ours-dropped.txt (1060B)
+# MERGE-7 B1 seam closed (stack entry 310-B1): the fork's import-time try/except around the perf-platform capability query defended a call site upstream has since de-imported (get_perf_baseline_path now takes an explicit platform at every caller; module-level evaluation is gone). The is_sm120/is_blackwell pair is guarded by is_cuda_static; a CUDA build on a GPU-less host still raises IF a no-arg caller appears -- none exists. Pruned fixture constants have zero consumers.
 """
 Configuration and data structures for diffusion performance tests.
 

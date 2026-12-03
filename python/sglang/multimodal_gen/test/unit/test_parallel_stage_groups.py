@@ -41,6 +41,9 @@ class _FakeStage:
     concurrency_safe = True
     may_use_collectives = False
 
+    def parallelism_type_for(self, batch):
+        return self.parallelism_type
+
     def __init__(self, name, body=None):
         self._name = name
         self._body = body

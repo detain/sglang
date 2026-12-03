@@ -1,4 +1,4 @@
-# TODO(merge7): entry=310 zone=b1 dropped-fork[2-hunks] regions=1,2 dossier=replant/python_sglang_multimodal_gen_runtime_pipelines_core_schedule_batch.py.ours-dropped.txt (2945B)
+# MERGE-7 B1 seam closed (stack entry 310-B1): upstream replaced the request-logging generation in-window (opt-in log_requests + runtime/utils/request_logger.py, level-gated prompt privacy) -- the dropped sanitized __str__/_sanitize_for_logging dump is superseded, not lost; the removed Req fields (output_file_ext/audio_noise/height_latents/width_latents) have zero consumers (ext now lives on SamplingParams._set_output_file_ext).
 # Copied and adapted from: https://github.com/hao-ai-lab/FastVideo
 
 # SPDX-License-Identifier: Apache-2.0

@@ -1,4 +1,4 @@
-# TODO(merge7): entry=310 zone=b1 dropped-fork[__init__|slice_lora_a_weights|_forward_with_delta|_add_lora_output_offset|slice_lora_b_weights] regions=1,2 dossier=replant/python_sglang_multimodal_gen_runtime_layers_lora_linear.py.ours-dropped.txt (7516B)
+# MERGE-7 B1 seam closed (stack entry 310-B1): the fork snapshot_base generation was ADOPTED-OUT -- upstream landed #37460 natively (see the note in layers/linear.py) and reworked LoRA weight snapshots to be lazy (cpu_weight is None until a merge; no eager per-wrap clone). The orphan RowParallelLinearWithLoRA.__init__ that still forwarded the dropped kwarg was removed: it made every row-parallel wrap a TypeError.
 # Copied and adapted from: https://github.com/hao-ai-lab/FastVideo
 
 # SPDX-License-Identifier: Apache-2.0
@@ -995,15 +995,6 @@ class QKVParallelLinearWithLoRA(ColumnParallelLinearWithLoRA):
 
 
 class RowParallelLinearWithLoRA(BaseLayerWithLoRA):
-    def __init__(
-        self,
-        base_layer: RowParallelLinear,
-        lora_rank: int | None = None,
-        lora_alpha: int | None = None,
-        snapshot_base: bool = True,
-    ) -> None:
-        super().__init__(base_layer, lora_rank, lora_alpha, snapshot_base)
-
     def forward(self, input_: torch.Tensor):
         # Upstream #43501/#43028 quality-gated row-parallel path, lost in the
         # merge #4 resolution: the bias enters the GEMM epilogue only above

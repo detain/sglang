@@ -1,4 +1,4 @@
-# TODO(merge7): entry=310 zone=b1 dropped-fork[3-hunks] regions=1,3,4 dossier=replant/python_sglang_multimodal_gen_runtime_server_args_server_args.py.ours-dropped.txt (7832B)
+# MERGE-7 B1 seam closed (stack entry 310-B1): every fork feature hunk VERIFIED PRESENT at HEAD (cb_* continuous-batching knobs, --parallel-stage-execution, disagg_dag/dag_node/dag_validate fields, continuous batching_mode arm + validation, JSON arg coercion). The dropped whitelist-shaped BCG allow-gate was superseded by upstream's native rework (BCG_VALIDATED_CHECKPOINTS table, #53562 lineage); the DAG resolver the surviving callers invoke was re-planted in server_args/disagg.py.
 # Copied and adapted from: https://github.com/hao-ai-lab/FastVideo
 
 # SPDX-License-Identifier: Apache-2.0

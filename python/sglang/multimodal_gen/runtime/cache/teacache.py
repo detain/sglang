@@ -1,4 +1,3 @@
-# TODO(merge7): entry=310 zone=b1 dropped-fork[enable_teacache|is_cfg_negative|accumulated_rel_l1_distance|accumulated_rel_l1_distance_negative|previous_modulated_input] regions=1,2 dossier=replant/python_sglang_multimodal_gen_runtime_cache_teacache.py.ours-dropped.txt (18617B)
 # SPDX-License-Identifier: Apache-2.0
 """
 TeaCache: Temporal similarity-based caching for diffusion models.
@@ -438,9 +437,17 @@ class TeaCacheMixin:
         accumulated_rel_l1_distance_negative: L1 distance for negative branch.
     """
 
-    # Models that support CFG cache separation (wan/hunyuan/zimage)
-    # Models not in this set (flux/qwen) auto-disable TeaCache when CFG is enabled
-    _TEACACHE_CFG_SUPPORTED_PREFIXES: set[str] = {"wan", "hunyuan", "zimage"}
+    # Models that separate the CFG pos/neg cache; others auto-disable TeaCache
+    # under CFG. Named distinctly from SpectrumMixin's set to avoid MRO
+    # shadowing. MERGE-7 B1: ``longcat_image`` re-planted (stack entry 310-B1,
+    # from the #36767 TeaCache calibration batch); the rest of this set is
+    # upstream's in-window shape.
+    _TEACACHE_CFG_SUPPORTED_PREFIXES: set[str] = {
+        "wan",
+        "hunyuan",
+        "zimage",
+        "longcat_image",
+    }
     prefix: str
 
     def _init_teacache_state(self) -> None:
@@ -452,6 +459,11 @@ class TeaCacheMixin:
         self._supports_cfg_cache = (
             self.prefix.lower() in self._TEACACHE_CFG_SUPPORTED_PREFIXES
         )
+
+        # "single" unless a MoE model tags its transformers (Wan2.2 "high"/"low").
+        # MERGE-7 B1 re-plant (stack entry 310-B1): the calibration reader in
+        # record_from_env consumes this tag; MoE models overwrite it.
+        self._teacache_expert_tag = SINGLE_EXPERT
 
         # Always initialize positive cache fields (used in all modes)
         self.previous_modulated_input: torch.Tensor | None = None

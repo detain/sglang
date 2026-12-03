@@ -1,4 +1,4 @@
-# TODO(merge7): entry=310 zone=b1 dropped-fork[_make_mock_process_group|_FakeMergedLinear|_make_layer] regions=1 dossier=replant/python_sglang_multimodal_gen_test_unit_test_fused_lora_compose.py.ours-dropped.txt (2960B)
+# MERGE-7 B1 seam closed (stack entry 310-B1): upstream grew this file in-window; the single dropped fork line was the 'lora_layers' entry of an attr-reset tuple that the merged test replaced with an explicit pipeline.lora_layers dict setup. Fork helpers all present.
 # SPDX-License-Identifier: Apache-2.0
 """Fused-layer LoRA groups: stack-vs-compose decision, loader wiring, IPC resolution."""
 

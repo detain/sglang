@@ -1,4 +1,11 @@
-# TODO(merge7): entry=310 zone=b1 dropped-fork[_EdgeTransferState|from_classic_args|plan|get_stats|_event_loop] regions=1,2,3,4,5,6,7,8,9,10,11,12,13 dossier=replant/python_sglang_multimodal_gen_runtime_disaggregation_orchestrator.py.ours-dropped.txt (84949B)
+# MERGE-7 B1 seam closed (stack entry 310-B1): upstream rewrote this classic
+# orchestrator in-window and #45394 landed declarative stage deployments
+# natively -- the fork's DAG-generation DiffusionServer (ea475b84e1) was
+# adopted-out, not re-planted. Provenance: it was already dead at the fork tip
+# (its pipeline/worker consumers called ServerArgs.resolve_execution_plan,
+# which merge-#6's disagg.py resolution had deleted -- latent AttributeError
+# since). The fork dag/ engine package and its unit coverage remain intact;
+# the server-side half lives on the worker (disaggregation/scheduler_mixin.py).
 # SPDX-License-Identifier: Apache-2.0
 """Central request router for disaggregated diffusion pipelines."""
 

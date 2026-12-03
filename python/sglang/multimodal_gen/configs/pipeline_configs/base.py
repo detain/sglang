@@ -1,4 +1,4 @@
-# TODO(merge7): entry=310 zone=b1 dropped-fork[supports_continuous_batching] regions=1 dossier=replant/python_sglang_multimodal_gen_configs_pipeline_configs_base.py.ours-dropped.txt (1542B)
+# MERGE-7 B1 seam closed (stack entry 310-B1): supports_continuous_batching + continuous_batching_supported_tasks + native_only_components VERIFIED PRESENT; the dropped defaults (supports_cfg_batch_folding/supports_varlen_step_packing default False) were redundant -- every consumer reads them through getattr(..., False) and the sole provider (qwen_image) keeps its override.
 # Copied and adapted from: https://github.com/hao-ai-lab/FastVideo
 
 # SPDX-License-Identifier: Apache-2.0

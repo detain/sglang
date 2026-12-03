@@ -1,4 +1,9 @@
-{/* TODO(merge7): entry=310 zone=b1 dropped-fork[1-hunks] regions=1 dossier=replant/docs_src_snippets_configs_Qwen_qwen3.8-flash-next.jsx.ours-dropped.txt (9795B) */}
+{/* MERGE-7 B1 seam closed (stack entry 310-B1): upstream re-keyed this page's
+     hardware id rtx6000 -> rtxpro6000 in-window; the merged copy of the fork's
+     On (NVMe file) gating rows still compared the old key, so the fork's
+     RTX PRO 6000 file-offload surfacing silently never matched. Re-planted as
+     the rtxpro6000 comparisons. The page/config delta otherwise adopted
+     upstream's restructured cells (all fork cells present under the new key). */}
 // Single `export const config` literal — no spreads/calls/IIFE (Mintlify re-evals at hydration).
 // Cells are denormalized: no `--nnodes`/`--node-rank`/`--dist-init-addr`/`--host`/`--port` literals — engine injects them.
 //
@@ -119,9 +124,9 @@ export const config = {
           flags: ["--no-ple-offload-embedding"] },
         // Two-node recipes keep the PLE table on the GPUs.
         { id: "file", label: "On (NVMe file)",
-          showWhen: (sel) => sel.hw === "dgx-spark" || sel.hw === "rtx6000",
-          disabled: (sel) => sel.hw === "rtx6000" || sel.nodes !== "single",
-          disableReason: (sel) => sel.hw === "rtx6000"
+          showWhen: (sel) => sel.hw === "dgx-spark" || sel.hw === "rtxpro6000",
+          disabled: (sel) => sel.hw === "rtxpro6000" || sel.nodes !== "single",
+          disableReason: (sel) => sel.hw === "rtxpro6000"
             ? "This cell's pinned image does not include host staging yet."
             : "Two-node recipes shard the PLE table across the GPUs; select Off.",
           flags: ["--ple-offload-embedding", "--ple-offload-backend file"],

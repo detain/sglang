@@ -1,4 +1,3 @@
-# TODO(merge7): entry=310 zone=b1 dropped-fork[DenoisingStepWorkItem|DenoisingStepPackingError|PackedStepGroup|slice_prediction|matches_members] regions=1 dossier=replant/python_sglang_multimodal_gen_runtime_pipelines_core_stages_denoising.py.ours-dropped.txt (92054B)
 # Copied and adapted from: https://github.com/hao-ai-lab/FastVideo
 
 # SPDX-License-Identifier: Apache-2.0
@@ -3908,6 +3907,32 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
                 cond_t = (slice_pred(cond_t[0], latents),)
                 uncond_t = (slice_pred(uncond_t[0], latents),)
             return [_unwrap(cond_t), _unwrap(uncond_t)]
+
+        # LiteAttention requires cond+uncond in a single batch=2 forward so its
+        # double-buffered, batch-indexed temporal skip list keeps the two streams
+        # separate and advances its phase once per timestep. Running the branches
+        # as separate batch=1 passes (below) cross-contaminates the skip masks.
+        # MERGE-7 B1 re-plant (stack entry 310-B1): upstream's batched-serial
+        # path added in-window targets streamed-DiT memory, not this contract.
+        if self._should_batch_cfg_for_lite_attention(
+            server_args, cfg_policy, batch, current_model
+        ):
+            batched = self._try_predict_noise_cfg_batched(
+                current_model=current_model,
+                latent_model_input=latent_model_input,
+                timestep=timestep,
+                batch=batch,
+                timestep_index=timestep_index,
+                attn_metadata=attn_metadata,
+                target_dtype=target_dtype,
+                guidance=guidance,
+                latents=latents,
+                cfg_policy=cfg_policy,
+                cfg_scale=cfg_scale,
+                server_args=server_args,
+            )
+            if batched is not None:
+                return batched
 
         if (
             cfg_gate_state
