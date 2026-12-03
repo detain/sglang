@@ -1,4 +1,3 @@
-# TODO(merge7): entry=324 zone=b4 KEPT FORK tokenize-closure @ the preprocess_executor.run call site (entry 201 lineage; boot-consistency) -- upstream's inline-branch extension of the SAME region (return_special_tokens_mask + PreTrainedTokenizerFast + tokenizer_kwargs-in-encode) must be FOLDED INTO the closure by B4; import block unioned (validate_top_logprobs_num kept alongside upstream's watermark_request_enabled re-sight). Also RE-VERIFY entry-324 init ORDER (init_preprocess_executor before init_ipc_channels) against this window's router-registration churn. dossier=replant/python_sglang_srt_managers_tokenizer_manager.py.*.txt
 # Copyright 2023-2024 SGLang Team
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -58,7 +57,6 @@ import uvloop
 import zmq
 import zmq.asyncio
 from fastapi import BackgroundTasks
-from transformers import PreTrainedTokenizerFast
 
 from sglang.srt.beam_search.output import (
     build_beam_search_out,
@@ -1347,20 +1345,46 @@ class TokenizerManager(TokenizerControlMixin, TokenizerManagerScoreMixin):
             logger.debug(f"Using regular tokenizer for {len(tokenizer_input)} inputs")
 
             def tokenize():
-                if not is_cross_encoder and (
-                    not getattr(self.tokenizer, "is_fast", False)
+                # Upstream's branch refinement folded into the fork's closure
+                # (entry 324 re-plant): the raw-encode shortcut additionally
+                # needs NO mask requested, and add_special_tokens flows through
+                # tokenizer_kwargs to BOTH arms. The fork's is_fast gate stays
+                # (it subsumes upstream's isinstance(PreTrainedTokenizerFast)
+                # check: every HF fast tokenizer reports is_fast, and the fork
+                # boot contract routes non-fast wrappers through __call__).
+                # The special-token mask is extracted INSIDE the executor
+                # task (entry-201 lineage -- everything about tokenization
+                # happens here).
+                if (
+                    not is_cross_encoder
+                    and not return_special_tokens_mask
+                    and not getattr(self.tokenizer, "is_fast", False)
                 ):
-                    return [self.tokenizer.encode(t) for t in tokenizer_input], None
+                    return (
+                        [
+                            self.tokenizer.encode(t, **tokenizer_kwargs)
+                            for t in tokenizer_input
+                        ],
+                        None,
+                        None,
+                    )
                 encoded = self.tokenizer(tokenizer_input, **tokenizer_kwargs)
                 return (
                     encoded["input_ids"],
                     encoded.get("token_type_ids") if is_cross_encoder else None,
+                    (
+                        encoded["special_tokens_mask"]
+                        if return_special_tokens_mask
+                        else None
+                    ),
                 )
 
-            input_ids, token_type_ids = await self.preprocess_executor.run(
-                tokenize,
-                inline_if_idle=input_format == InputFormat.SINGLE_STRING
-                and len(texts) <= INLINE_PREPROCESS_MAX_CHARS,
+            input_ids, token_type_ids, special_tokens_mask = (
+                await self.preprocess_executor.run(
+                    tokenize,
+                    inline_if_idle=input_format == InputFormat.SINGLE_STRING
+                    and len(texts) <= INLINE_PREPROCESS_MAX_CHARS,
+                )
             )
 
         # vLLM's OpenAI embeddings endpoint includes special tokens for
