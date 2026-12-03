@@ -38,7 +38,7 @@ dependencies = [
   "easydict",  # Required by remote model code (e.g. DeepSeek-OCR) loaded via trust_remote_code; validated by transformers 5.4+ check_imports
   "einops",
   "fastapi",
-  "flashinfer_python[cu13]==0.7.5.post1", # keep it aligned with jit-cache version in Dockerfile
+  "flashinfer_python[cu13]==0.7.3", # keep it aligned with jit-cache version in Dockerfile | MERGE-7 CASCADE REVERTED TO VENV TRUTH (entry 228/327 WHEEL-FIRST-THEN-PIN): upstream's window bump was 0.7.5.post1; the prod venv is flashinfer_python 0.7.3. Move this pin only with the wheel trio (flashinfer-python[cu13] + cubin + jit-cache, same version, cu13 index).
   "gguf",
   "grpcio>=1.81.1",
   "grpcio-health-checking>=1.81.1",

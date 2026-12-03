@@ -45,37 +45,40 @@ class _wg_WaveGridCandidate:
 
 # Soft throughput prior learned from gfx950 hipBLASLt solutions.  This is not a
 # support list: every architecture-legal geometry remains in the search space.
-_wg_CALIBRATED_FAST_GEOMETRIES = frozenset((m, n) for m, n in (
-    (16, 256),
-    (48, 256),
-    (64, 224),
-    (96, 192),
-    (112, 256),
-    (128, 96),
-    (128, 160),
-    (128, 224),
-    (128, 256),
-    (144, 256),
-    (160, 160),
-    (160, 224),
-    (176, 256),
-    (192, 96),
-    (192, 192),
-    (192, 224),
-    (208, 256),
-    (224, 192),
-    (224, 256),
-    (240, 256),
-    (256, 128),
-    (256, 160),
-    (256, 176),
-    (256, 192),
-    (256, 208),
-    (256, 224),
-    (256, 240),
-    (256, 256),
-    (384, 160),
-))
+_wg_CALIBRATED_FAST_GEOMETRIES = frozenset(
+    (m, n)
+    for m, n in (
+        (16, 256),
+        (48, 256),
+        (64, 224),
+        (96, 192),
+        (112, 256),
+        (128, 96),
+        (128, 160),
+        (128, 224),
+        (128, 256),
+        (144, 256),
+        (160, 160),
+        (160, 224),
+        (176, 256),
+        (192, 96),
+        (192, 192),
+        (192, 224),
+        (208, 256),
+        (224, 192),
+        (224, 256),
+        (240, 256),
+        (256, 128),
+        (256, 160),
+        (256, 176),
+        (256, 192),
+        (256, 208),
+        (256, 224),
+        (256, 240),
+        (256, 256),
+        (384, 160),
+    )
+)
 
 
 def _wg_ceil_div(value: int, divisor: int) -> int:
@@ -134,19 +137,23 @@ def _wg_candidate_space() -> tuple[_wg_WaveGridCandidate, ...]:
             block_k = 64
             if not _wg_fits_lds(block_m, block_n, block_k):
                 continue
-            candidates.append(_wg_WaveGridCandidate(
-                block_m,
-                block_n,
-                block_k,
-                mi_m,
-                mi_n,
-                warps_m,
-                warps_n,
-            ))
+            candidates.append(
+                _wg_WaveGridCandidate(
+                    block_m,
+                    block_n,
+                    block_k,
+                    mi_m,
+                    mi_n,
+                    warps_m,
+                    warps_n,
+                )
+            )
     return tuple(candidates)
 
 
-def _wg_estimate_cost(m: int, n: int, k: int, candidate: _wg_WaveGridCandidate) -> float:
+def _wg_estimate_cost(
+    m: int, n: int, k: int, candidate: _wg_WaveGridCandidate
+) -> float:
     """Estimate whole-grid latency in relative gfx950 units."""
     grid = _wg_ceil_div(m, candidate.block_m) * _wg_ceil_div(n, candidate.block_n)
     cu_rounds = _wg_ceil_div(grid, _wg_NUM_CUS)
@@ -154,7 +161,7 @@ def _wg_estimate_cost(m: int, n: int, k: int, candidate: _wg_WaveGridCandidate) 
     global_load_work = (candidate.block_m + candidate.block_n) * k / 4_608
     loop_turnover = 45 * k / (8 * candidate.block_k)
     output_work = candidate.block_m * candidate.block_n / 320
-    workgroup_cost = (mfma_work + global_load_work + loop_turnover + output_work)
+    workgroup_cost = mfma_work + global_load_work + loop_turnover + output_work
     if max(candidate.block_m, candidate.block_n) > 256:
         workgroup_cost *= 1.25
     if (candidate.block_m, candidate.block_n) not in _wg_CALIBRATED_FAST_GEOMETRIES:
@@ -188,47 +195,47 @@ def _wg_ranked_wave_grid_candidates(
 
 # Wave-grid plan construction.
 def _wg_regular_wave_grid_plan(
-        mi_wave_tile_m,
-        mi_wave_tile_n,
-        warps_m,
-        warps_n,
-        block_k,
-        tiles_per_program=1,
-        *,
-        persistent_program_count=0,
-        local_stages=1,
-        linear_tiles=False,
-        pgr2_operands=False,
-        direct_to_lds=False,
-        refill_read_window=0,
-        pgr2_late_read_count=0,
-        read_cover_sixteenths=8,
-        loop_unroll_factor=1,
-        direct_chunk=128,
-        pack_direct_chunks=False,
-        direct_a_cache_cg=False,
-        direct_b_cache_cg=False,
-        row_major_b_lds=False,
-        row_wise_epilogue=False,
-        wide_epilogue=False,
-        num_xcds=1,
-        xcd_group_size=1,
-        exact_lds=False,
-        dot_mode="persistent",
-        workgroup_mapping=1,
-        reverse_local_assignment=True,
-        sink_insts_to_avoid_spills=False,
-        disable_unclustered_high_rp_reschedule=False,
-        enable_sched_group_barrier_scheduler=False,
-        sched_group_barrier_mfma_per_dwordx4=4,
-        matrix_instr_nonkdim=16,
-        waves_per_eu=0,
-        llvm_sched_strategy="",
-        split_k=1,
-        pair_balanced_split_k=False,
-        streamk_tail_split=0,
-        reduce_tile=(16, 64),
-        reduce_warps=4,
+    mi_wave_tile_m,
+    mi_wave_tile_n,
+    warps_m,
+    warps_n,
+    block_k,
+    tiles_per_program=1,
+    *,
+    persistent_program_count=0,
+    local_stages=1,
+    linear_tiles=False,
+    pgr2_operands=False,
+    direct_to_lds=False,
+    refill_read_window=0,
+    pgr2_late_read_count=0,
+    read_cover_sixteenths=8,
+    loop_unroll_factor=1,
+    direct_chunk=128,
+    pack_direct_chunks=False,
+    direct_a_cache_cg=False,
+    direct_b_cache_cg=False,
+    row_major_b_lds=False,
+    row_wise_epilogue=False,
+    wide_epilogue=False,
+    num_xcds=1,
+    xcd_group_size=1,
+    exact_lds=False,
+    dot_mode="persistent",
+    workgroup_mapping=1,
+    reverse_local_assignment=True,
+    sink_insts_to_avoid_spills=False,
+    disable_unclustered_high_rp_reschedule=False,
+    enable_sched_group_barrier_scheduler=False,
+    sched_group_barrier_mfma_per_dwordx4=4,
+    matrix_instr_nonkdim=16,
+    waves_per_eu=0,
+    llvm_sched_strategy="",
+    split_k=1,
+    pair_balanced_split_k=False,
+    streamk_tail_split=0,
+    reduce_tile=(16, 64),
+    reduce_warps=4,
 ):
     """Build one compile-time regular-wave-grid specialization.
 
@@ -236,7 +243,11 @@ def _wg_regular_wave_grid_plan(
     and benchmark a bounded set of plans without cloning the kernel source.
     """
     return {
-        "kind": ("regular_mi32_wave_grid" if matrix_instr_nonkdim == 32 else "regular_mi16_wave_grid"),
+        "kind": (
+            "regular_mi32_wave_grid"
+            if matrix_instr_nonkdim == 32
+            else "regular_mi16_wave_grid"
+        ),
         "mi_wave_tile_m": mi_wave_tile_m,
         "mi_wave_tile_n": mi_wave_tile_n,
         "warps_m": warps_m,
@@ -267,12 +278,18 @@ def _wg_regular_wave_grid_plan(
         "workgroup_mapping": workgroup_mapping,
         "reverse_local_assignment": reverse_local_assignment,
         "sink_insts_to_avoid_spills": sink_insts_to_avoid_spills,
-        "disable_unclustered_high_rp_reschedule": (disable_unclustered_high_rp_reschedule),
+        "disable_unclustered_high_rp_reschedule": (
+            disable_unclustered_high_rp_reschedule
+        ),
         "enable_sched_group_barrier_scheduler": (enable_sched_group_barrier_scheduler),
         "sched_group_barrier_mfma_per_dwordx4": (sched_group_barrier_mfma_per_dwordx4),
         "matrix_instr_nonkdim": matrix_instr_nonkdim,
         "waves_per_eu": waves_per_eu,
-        "llvm_fn_attrs": ((("amdgpu-sched-strategy", llvm_sched_strategy), ) if llvm_sched_strategy else ""),
+        "llvm_fn_attrs": (
+            (("amdgpu-sched-strategy", llvm_sched_strategy),)
+            if llvm_sched_strategy
+            else ""
+        ),
         "split_k": split_k,
         "pair_balanced_split_k": pair_balanced_split_k,
         "streamk_tail_split": streamk_tail_split,
@@ -298,10 +315,20 @@ def _wg_ranked_wave_grid_plans(m, n, k, limit=3):
                 candidate.warps_n,
             )
         else:
-            direct_to_lds = (k == 512 and candidate.mi_wave_tile_m == 8 and candidate.mi_wave_tile_n == 8
-                             and candidate.warps_m == 2 and candidate.warps_n == 2)
-            pgr2_operands = (k >= 1024 and candidate.warps_m == 1 and candidate.warps_n == 4
-                             and candidate.mi_wave_tile_m in (11, 13, 15) and candidate.mi_wave_tile_n == 4)
+            direct_to_lds = (
+                k == 512
+                and candidate.mi_wave_tile_m == 8
+                and candidate.mi_wave_tile_n == 8
+                and candidate.warps_m == 2
+                and candidate.warps_n == 2
+            )
+            pgr2_operands = (
+                k >= 1024
+                and candidate.warps_m == 1
+                and candidate.warps_n == 4
+                and candidate.mi_wave_tile_m in (11, 13, 15)
+                and candidate.mi_wave_tile_n == 4
+            )
             plan = _wg_regular_wave_grid_plan(
                 candidate.mi_wave_tile_m,
                 candidate.mi_wave_tile_n,
@@ -339,7 +366,9 @@ def _wg_register_wave_grid_plan(
         "num_warps": warps_m * warps_n,
         "prefetch_next": prefetch_next,
         "reverse_local_assignment": reverse_local_assignment,
-        "disable_unclustered_high_rp_reschedule": (disable_unclustered_high_rp_reschedule),
+        "disable_unclustered_high_rp_reschedule": (
+            disable_unclustered_high_rp_reschedule
+        ),
     }
 
 
@@ -404,8 +433,7 @@ _wg_REGULAR_WAVE_GRID_CANDIDATES = {
     # a 2x2 grid, and each wave owns a regular 4x3 MI16 accumulator grid.
     # PGR2 keeps one future K64 in VGPRs while one K64 is consumed from LDS;
     # B remains cacheable because its complete N tile is reused by every M CTA.
-    (98304, 80, 512):
-    _wg_regular_wave_grid_plan(
+    (98304, 80, 512): _wg_regular_wave_grid_plan(
         4,
         3,
         2,
@@ -419,8 +447,7 @@ _wg_REGULAR_WAVE_GRID_CANDIDATES = {
     # MI32 expresses the cold-cache vendor winner as a regular 1x7 per-wave
     # grid: four waves cover the 128x224 macro tile without padding N to a
     # power of two.
-    (112, 114688, 1024):
-    _wg_regular_wave_grid_plan(
+    (112, 114688, 1024): _wg_regular_wave_grid_plan(
         1,
         7,
         4,
@@ -431,8 +458,7 @@ _wg_REGULAR_WAVE_GRID_CANDIDATES = {
     ),
     # Tensile's MT160x384 / MIWT5x3 is expressed in its column-major view.
     # In this TN API it becomes MT384x160 with a 4x1 wave grid.
-    (81920, 144, 2048):
-    _wg_regular_wave_grid_plan(
+    (81920, 144, 2048): _wg_regular_wave_grid_plan(
         3,
         5,
         4,
@@ -442,16 +468,14 @@ _wg_REGULAR_WAVE_GRID_CANDIDATES = {
         matrix_instr_nonkdim=32,
         reverse_local_assignment=False,
     ),
-    (144, 81920, 2048):
-    _wg_regular_wave_grid_plan(9, 5, 1, 4, 64),
+    (144, 81920, 2048): _wg_regular_wave_grid_plan(9, 5, 1, 4, 64),
     # Small-M, very-wide K512 grids need more independent CTAs than the old
     # MT192x192 / three-tiles-per-program mapping exposed. Keep M at 192 so
     # one tile covers the short axis, but use an MT192x96 tile along N.  At
     # this shallow K, VGPR-staged PGR2 is faster for both the aligned M176 case
     # and its M173 tail neighbor: direct-to-LDS does not have enough K work to
     # amortize its extra synchronization.
-    (173, 147440, 512):
-    _wg_regular_wave_grid_plan(
+    (173, 147440, 512): _wg_regular_wave_grid_plan(
         6,
         3,
         2,
@@ -460,8 +484,7 @@ _wg_REGULAR_WAVE_GRID_CANDIDATES = {
         pgr2_operands=True,
         reverse_local_assignment=False,
     ),
-    (176, 147456, 512):
-    _wg_regular_wave_grid_plan(
+    (176, 147456, 512): _wg_regular_wave_grid_plan(
         6,
         3,
         2,
@@ -470,8 +493,7 @@ _wg_REGULAR_WAVE_GRID_CANDIDATES = {
         pgr2_operands=True,
         reverse_local_assignment=False,
     ),
-    (122880, 208, 1024):
-    _wg_regular_wave_grid_plan(
+    (122880, 208, 1024): _wg_regular_wave_grid_plan(
         4,
         13,
         4,
@@ -481,8 +503,7 @@ _wg_REGULAR_WAVE_GRID_CANDIDATES = {
         local_stages=2,
         linear_tiles=True,
     ),
-    (240, 196608, 2048):
-    _wg_regular_wave_grid_plan(
+    (240, 196608, 2048): _wg_regular_wave_grid_plan(
         15,
         4,
         1,
@@ -498,13 +519,11 @@ _wg_REGULAR_WAVE_GRID_CANDIDATES = {
     ),
     # The bounded geometry search prefers MT192x128 here.  It matches the
     # exhaustive hipBLASLt winner while reusing the common four-wave kernel.
-    (3568, 4816, 512):
-    _wg_regular_wave_grid_plan(6, 4, 2, 2, 64),
+    (3568, 4816, 512): _wg_regular_wave_grid_plan(6, 4, 2, 2, 64),
     # The vendor winner for these K512 shapes is a four-wave
     # MT256x256x64 PGR2 kernel.  Reuse the same parameterized geometry and
     # direct-to-LDS pipeline; nearby shapes remain on their measured winners.
-    (1776, 36912, 512):
-    _wg_regular_wave_grid_plan(
+    (1776, 36912, 512): _wg_regular_wave_grid_plan(
         8,
         8,
         2,
@@ -513,8 +532,7 @@ _wg_REGULAR_WAVE_GRID_CANDIDATES = {
         local_stages=2,
         direct_to_lds=True,
     ),
-    (688, 76000, 512):
-    _wg_regular_wave_grid_plan(
+    (688, 76000, 512): _wg_regular_wave_grid_plan(
         8,
         8,
         2,
@@ -523,8 +541,7 @@ _wg_REGULAR_WAVE_GRID_CANDIDATES = {
         local_stages=2,
         direct_to_lds=True,
     ),
-    (240, 65536, 512):
-    _wg_regular_wave_grid_plan(
+    (240, 65536, 512): _wg_regular_wave_grid_plan(
         15,
         4,
         1,
@@ -581,11 +598,18 @@ def _wg_compute_heavy_wave_grid_plan(shape):
     # A rectangular PGR2 tile is worthwhile when it removes substantial tail
     # work on an extreme aspect ratio, or when very deep K amortizes the extra
     # CTA count of a smaller accumulator grid. Otherwise retain MT256x256.
-    use_ranked_rectangle = (max(m, n) >= 64 * min(m, n) or (k >= 65536 and min(m, n) < 4096))
+    use_ranked_rectangle = max(m, n) >= 64 * min(m, n) or (
+        k >= 65536 and min(m, n) < 4096
+    )
     if k == 4096 and max(m, n) >= 8 * min(m, n):
-        rectangular = next(candidate for candidate in plans
-                           if (16 * candidate["mi_wave_tile_m"] * candidate["warps_m"] == 256 and 16 *
-                               candidate["mi_wave_tile_n"] * candidate["warps_n"] == 224))
+        rectangular = next(
+            candidate
+            for candidate in plans
+            if (
+                16 * candidate["mi_wave_tile_m"] * candidate["warps_m"] == 256
+                and 16 * candidate["mi_wave_tile_n"] * candidate["warps_n"] == 224
+            )
+        )
         plan = {
             **rectangular,
             "local_stages": 2,
@@ -638,9 +662,15 @@ def _wg_compute_heavy_wave_grid_plan(shape):
     # scheduling boundaries; smaller grids retain 4-KiB chunks. Selected
     # K8192 geometries below also use packed 2-KiB windows when family-wide
     # A/B measurements show that their lower descriptor pressure pays off.
-    if (plan.get("direct_to_lds", False) and plan.get("pgr2_operands", False) and plan.get("mi_wave_tile_m") == 8
-            and plan.get("mi_wave_tile_n") == 8 and plan.get("warps_m") == 2 and plan.get("warps_n") == 2
-            and k == 4096):
+    if (
+        plan.get("direct_to_lds", False)
+        and plan.get("pgr2_operands", False)
+        and plan.get("mi_wave_tile_m") == 8
+        and plan.get("mi_wave_tile_n") == 8
+        and plan.get("warps_m") == 2
+        and plan.get("warps_n") == 2
+        and k == 4096
+    ):
         # A 32-wide source window lowers to one LDSDMA instruction, so the
         # source scheduler can interleave each physical load independently.
         # Sharing one 256-wide allocation keeps the descriptor/LDS cost of the
@@ -650,21 +680,35 @@ def _wg_compute_heavy_wave_grid_plan(shape):
             "direct_chunk": 32,
             "pack_direct_chunks": True,
         }
-    elif (plan.get("direct_to_lds", False) and plan.get("pgr2_operands", False) and k >= 16384):
-        plan_block_m = (16 * plan["mi_wave_tile_m"] * plan["warps_m"])
-        plan_block_n = (16 * plan["mi_wave_tile_n"] * plan["warps_n"])
-        plan_grid = ((m + plan_block_m - 1) // plan_block_m * ((n + plan_block_n - 1) // plan_block_n))
-        direct_chunk = (32 if k >= 32768 or (k == 16384 and plan_grid >= 1280) else 64)
+    elif (
+        plan.get("direct_to_lds", False)
+        and plan.get("pgr2_operands", False)
+        and k >= 16384
+    ):
+        plan_block_m = 16 * plan["mi_wave_tile_m"] * plan["warps_m"]
+        plan_block_n = 16 * plan["mi_wave_tile_n"] * plan["warps_n"]
+        plan_grid = (
+            (m + plan_block_m - 1)
+            // plan_block_m
+            * ((n + plan_block_n - 1) // plan_block_n)
+        )
+        direct_chunk = 32 if k >= 32768 or (k == 16384 and plan_grid >= 1280) else 64
         plan = {
             **plan,
             "direct_chunk": direct_chunk,
             # Keep 32-wide scheduling windows but share one allocation on a
             # full 256-wide axis. This reduces memdesc/address state without
             # changing global traffic or the logical MFMA decomposition.
-            "pack_direct_chunks": (direct_chunk == 32 and (plan_block_m == 256 or plan_block_n == 256)),
+            "pack_direct_chunks": (
+                direct_chunk == 32 and (plan_block_m == 256 or plan_block_n == 256)
+            ),
         }
-    elif (plan.get("direct_to_lds", False) and plan.get("pgr2_operands", False) and k == 8192
-          and (m >= n or n < 64 * m)):
+    elif (
+        plan.get("direct_to_lds", False)
+        and plan.get("pgr2_operands", False)
+        and k == 8192
+        and (m >= n or n < 64 * m)
+    ):
         # Share one physical LDS allocation per operand while retaining
         # 32-wide source scheduling windows. Extreme wide-N rectangles keep
         # their larger windows because their B-side locality is already good.
@@ -678,17 +722,36 @@ def _wg_compute_heavy_wave_grid_plan(shape):
         # wide, deep-K grids; striping these grids across all XCDs makes each
         # partition revisit the same M bands with less useful L2 reuse.
         plan = {**plan, "num_xcds": 1}
-    square_pgr2: bool = (plan.get("direct_to_lds", False) and plan.get("pgr2_operands", False)
-                         and plan.get("mi_wave_tile_m") == 8 and plan.get("mi_wave_tile_n") == 8
-                         and plan.get("warps_m") == 2 and plan.get("warps_n") == 2)
-    packed32: bool = (plan.get("direct_chunk", 128) == 32 and plan.get("pack_direct_chunks", False))
+    square_pgr2: bool = (
+        plan.get("direct_to_lds", False)
+        and plan.get("pgr2_operands", False)
+        and plan.get("mi_wave_tile_m") == 8
+        and plan.get("mi_wave_tile_n") == 8
+        and plan.get("warps_m") == 2
+        and plan.get("warps_n") == 2
+    )
+    packed32: bool = plan.get("direct_chunk", 128) == 32 and plan.get(
+        "pack_direct_chunks", False
+    )
     refill_grid_m = (m + 255) // 256
     # Merge each group of eight K(t+2) refills with the matching K(t+1) LDS
     # reads when deep K or a sufficiently large M grid amortizes the extra
     # scheduling boundaries.
-    refill_read_window = (8 if (square_pgr2 and packed32 and n >= m and k < 65536 and
-                                (k >= 16384 or (k == 8192 and refill_grid_m >= 32) or
-                                 (k == 4096 and refill_grid_m < 32))) else 0)
+    refill_read_window = (
+        8
+        if (
+            square_pgr2
+            and packed32
+            and n >= m
+            and k < 65536
+            and (
+                k >= 16384
+                or (k == 8192 and refill_grid_m >= 32)
+                or (k == 4096 and refill_grid_m < 32)
+            )
+        )
+        else 0
+    )
     plan = {**plan, "refill_read_window": refill_read_window}
     plan = {
         **plan,
@@ -696,8 +759,7 @@ def _wg_compute_heavy_wave_grid_plan(shape):
         # changing the steady-state schedule through K32768.  A factor of
         # four expands the scheduling region enough to raise register pressure
         # sharply, while K65536 no longer amortizes the larger loop body.
-        "loop_unroll_factor":
-        2 if square_pgr2 and k <= 32768 else 1,
+        "loop_unroll_factor": 2 if square_pgr2 and k <= 32768 else 1,
     }
     if square_pgr2:
         grid_m = (m + 255) // 256
@@ -717,7 +779,9 @@ def _wg_compute_heavy_wave_grid_plan(shape):
             elif n >= 4 * m or short_grid_axis < 32:
                 plan = {
                     **plan,
-                    "workgroup_mapping": (7 if n < 4 * m and short_grid_axis < 20 else 4),
+                    "workgroup_mapping": (
+                        7 if n < 4 * m and short_grid_axis < 20 else 4
+                    ),
                 }
         elif n >= m:
             if k == 8192 and grid_n >= 48:
@@ -747,7 +811,11 @@ def _wg_compute_heavy_wave_grid_plan(shape):
     plan_block_n = 16 * plan["mi_wave_tile_n"] * plan["warps_n"]
     plan_grid_m = (m + plan_block_m - 1) // plan_block_m
     plan_grid_n = (n + plan_block_n - 1) // plan_block_n
-    if (k >= 65536 and min(plan_grid_m, plan_grid_n) <= 16 and max(plan_grid_m, plan_grid_n) >= 48):
+    if (
+        k >= 65536
+        and min(plan_grid_m, plan_grid_n) <= 16
+        and max(plan_grid_m, plan_grid_n) >= 48
+    ):
         # A very deep reduction amplifies L2 locality differences between
         # otherwise identical four-wave kernels.  Eight XCD stripes combined
         # with an eight-tile band make a narrow grid revisit the shared
@@ -759,8 +827,11 @@ def _wg_compute_heavy_wave_grid_plan(shape):
 
 
 _wg_REGULAR_WAVE_GRID_CANDIDATES.update(
-    {shape: _wg_compute_heavy_wave_grid_plan(shape)
-     for shape in _wg_COMPUTE_HEAVY_4WAVE_TARGETS})
+    {
+        shape: _wg_compute_heavy_wave_grid_plan(shape)
+        for shape in _wg_COMPUTE_HEAVY_4WAVE_TARGETS
+    }
+)
 
 # Default dispatch is deliberately narrower than kernel capability.  A new
 # geometry is promoted only after a paired measurement clearly beats the
@@ -787,7 +858,7 @@ _wg_REGULAR_WAVE_GRID_SPECIALIZATIONS = {
 # A tall, narrow K6144 GEMM needs the vendor-shaped MT320x160 PGR2 pipeline.
 # Two independent LDS banks let K(t+1) publication overlap K(t)'s MFMA work;
 # operand-local padding keeps the two K32 reads out of the same bank phase.
-_wg_REGULAR_WAVE_GRID_SPECIALIZATIONS[(101904, 304, 6144)] = (_wg_regular_wave_grid_plan(
+_wg_REGULAR_WAVE_GRID_SPECIALIZATIONS[(101904, 304, 6144)] = _wg_regular_wave_grid_plan(
     10,
     5,
     2,
@@ -799,7 +870,7 @@ _wg_REGULAR_WAVE_GRID_SPECIALIZATIONS[(101904, 304, 6144)] = (_wg_regular_wave_g
     workgroup_mapping=8,
     sink_insts_to_avoid_spills=True,
     llvm_sched_strategy="iterative-minreg",
-))
+)
 
 # Bounded-search winners for the shape-diversity corpus.  These are compact
 # plan records for the single parameterized wave-grid kernel, not independent
@@ -813,8 +884,7 @@ _wg_SOTA77_WAVE_GRID_PROMOTIONS = {
     # accumulator/store overlap; constraining occupancy keeps that schedule
     # stable.  A 301-round paired run measured this plan 1.016x faster than
     # the otherwise identical narrow epilogue.
-    (2032, 2048, 7072):
-    _wg_regular_wave_grid_plan(
+    (2032, 2048, 7072): _wg_regular_wave_grid_plan(
         4,
         4,
         2,
@@ -836,8 +906,7 @@ _wg_SOTA77_WAVE_GRID_PROMOTIONS = {
     # four-way Split-K.  Each workgroup consumes 36 complete K128 macros plus
     # one K64 tail.  The K128 register bank is physically published through
     # two bank-safe K64 LDS stages, and streaming A keeps reusable B in cache.
-    (2032, 512, 18688):
-    _wg_regular_wave_grid_plan(
+    (2032, 512, 18688): _wg_regular_wave_grid_plan(
         4,
         4,
         2,
@@ -858,8 +927,7 @@ _wg_SOTA77_WAVE_GRID_PROMOTIONS = {
     # Avoid padding the short M dimension from 80 to 96.  A one-by-four wave
     # grid keeps the logical MT80x192 decomposition regular and reduces LDS
     # and register use while retaining the common PGR2 source pipeline.
-    (80, 65552, 6144):
-    _wg_regular_wave_grid_plan(
+    (80, 65552, 6144): _wg_regular_wave_grid_plan(
         5,
         3,
         1,
@@ -872,8 +940,7 @@ _wg_SOTA77_WAVE_GRID_PROMOTIONS = {
         sink_insts_to_avoid_spills=True,
         disable_unclustered_high_rp_reschedule=True,
     ),
-    (1072, 1584, 32768):
-    _wg_regular_wave_grid_plan(
+    (1072, 1584, 32768): _wg_regular_wave_grid_plan(
         5,
         7,
         2,
@@ -897,8 +964,7 @@ _wg_SOTA77_WAVE_GRID_PROMOTIONS = {
     ),
     # Avoid the two-launch N256 + N160 hybrid when one vendor-style
     # MT224x224 grid covers the shape with only a single masked N tail.
-    (224, 106496, 6144):
-    _wg_regular_wave_grid_plan(
+    (224, 106496, 6144): _wg_regular_wave_grid_plan(
         7,
         7,
         2,
@@ -916,8 +982,7 @@ _wg_SOTA77_WAVE_GRID_PROMOTIONS = {
     # The same one-M-tile MT224x224 family scales to the wider 768-tile grid.
     # Its streaming-B cache policy remains valid because no workgroup can
     # reuse a B tile along M.
-    (224, 172032, 6144):
-    _wg_regular_wave_grid_plan(
+    (224, 172032, 6144): _wg_regular_wave_grid_plan(
         7,
         7,
         2,
@@ -936,8 +1001,7 @@ _wg_SOTA77_WAVE_GRID_PROMOTIONS = {
     # small-M K1024 problem.  The reusable direct PGR2 pipeline is faster than
     # VGPR staging here; MT128x96 also gives the 80-row tail enough independent
     # MFMA work to cover each direct refill without widening the N tile.
-    (80, 17456, 1024):
-    _wg_regular_wave_grid_plan(
+    (80, 17456, 1024): _wg_regular_wave_grid_plan(
         4,
         3,
         2,
@@ -957,8 +1021,7 @@ _wg_SOTA77_WAVE_GRID_PROMOTIONS = {
     # Four K partitions turn the MT80x128 output grid into exactly 256
     # contributors.  K128 halves the direct-refill synchronization cadence;
     # the compact one-by-four wave layout also avoids register-path overhead.
-    (279, 2048, 4096):
-    _wg_regular_wave_grid_plan(
+    (279, 2048, 4096): _wg_regular_wave_grid_plan(
         5,
         2,
         1,
@@ -981,8 +1044,7 @@ _wg_SOTA77_WAVE_GRID_PROMOTIONS = {
     # Two K partitions turn the MT96x128 output grid into exactly 256
     # contributors.  The K128 direct-refill loop removes half of the local
     # synchronization points while retaining a compact four-wave CTA.
-    (677, 2048, 4096):
-    _wg_regular_wave_grid_plan(
+    (677, 2048, 4096): _wg_regular_wave_grid_plan(
         3,
         4,
         2,
@@ -1006,8 +1068,7 @@ _wg_SOTA77_WAVE_GRID_PROMOTIONS = {
     # its 192-workgroup grid balanced.  Pair-unrolled K64 is faster than the
     # exact-fill MT80x128/K128 plan under the official cold-cache workload;
     # streaming B preserves the compact, heavily reused A working set.
-    (279, 8192, 2048):
-    _wg_regular_wave_grid_plan(
+    (279, 8192, 2048): _wg_regular_wave_grid_plan(
         3,
         4,
         2,
@@ -1029,8 +1090,7 @@ _wg_SOTA77_WAVE_GRID_PROMOTIONS = {
     # Use an exact one-CTA-per-CU grid instead of launching only 192
     # MT96x192 workgroups.  MT80x192 exposes 256 workgroups while preserving
     # the common two-stage PGR2 pipeline and avoiding Split-K reduction cost.
-    (272, 12272, 6144):
-    _wg_regular_wave_grid_plan(
+    (272, 12272, 6144): _wg_regular_wave_grid_plan(
         5,
         3,
         1,
@@ -1049,8 +1109,7 @@ _wg_SOTA77_WAVE_GRID_PROMOTIONS = {
     # 256 contributors and saturates gfx950.  Four-XCD remapping keeps the
     # reduction tiles local while avoiding the underfilled MT96x128 grid.
     # Pair unrolling measured 1.008x faster in an official 301-round A/B.
-    (279, 4096, 4352):
-    _wg_regular_wave_grid_plan(
+    (279, 4096, 4352): _wg_regular_wave_grid_plan(
         5,
         2,
         1,
@@ -1074,8 +1133,7 @@ _wg_SOTA77_WAVE_GRID_PROMOTIONS = {
     # Match the exhaustive hipBLASLt winner's effective MT96x128 geometry.
     # K128 halves the direct-refill synchronization cadence, while four-XCD
     # workgroup bands preserve A locality across the wide N grid.
-    (677, 4096, 2048):
-    _wg_regular_wave_grid_plan(
+    (677, 4096, 2048): _wg_regular_wave_grid_plan(
         3,
         4,
         2,
@@ -1092,15 +1150,12 @@ _wg_SOTA77_WAVE_GRID_PROMOTIONS = {
         sink_insts_to_avoid_spills=True,
         disable_unclustered_high_rp_reschedule=True,
     ),
-    (336, 12272, 256):
-    _wg_regular_wave_grid_plan(3, 6, 2, 2, 64),
-    (147472, 80, 256):
-    _wg_regular_wave_grid_plan(4, 3, 2, 2, 64),
+    (336, 12272, 256): _wg_regular_wave_grid_plan(3, 6, 2, 2, 64),
+    (147472, 80, 256): _wg_regular_wave_grid_plan(4, 3, 2, 2, 64),
     # Match the vendor's rectangular MT224x160 instead of overcomputing an
     # MT224x224 tile.  The wide-N grid supplies ample CTA parallelism, so the
     # smaller N side wins by reducing both MFMA and operand traffic.
-    (400, 73744, 4096):
-    _wg_regular_wave_grid_plan(
+    (400, 73744, 4096): _wg_regular_wave_grid_plan(
         7,
         5,
         2,
@@ -1115,10 +1170,8 @@ _wg_SOTA77_WAVE_GRID_PROMOTIONS = {
         sink_insts_to_avoid_spills=True,
         disable_unclustered_high_rp_reschedule=True,
     ),
-    (117136, 80, 512):
-    _wg_regular_wave_grid_plan(8, 5, 4, 1, 64),
-    (528, 73744, 256):
-    _wg_regular_wave_grid_plan(
+    (117136, 80, 512): _wg_regular_wave_grid_plan(8, 5, 4, 1, 64),
+    (528, 73744, 256): _wg_regular_wave_grid_plan(
         6,
         4,
         2,
@@ -1135,8 +1188,7 @@ _wg_SOTA77_WAVE_GRID_PROMOTIONS = {
         workgroup_mapping=8,
         reverse_local_assignment=False,
     ),
-    (73744, 224, 4096):
-    _wg_regular_wave_grid_plan(
+    (73744, 224, 4096): _wg_regular_wave_grid_plan(
         5,
         7,
         2,
@@ -1151,10 +1203,8 @@ _wg_SOTA77_WAVE_GRID_PROMOTIONS = {
         sink_insts_to_avoid_spills=True,
         disable_unclustered_high_rp_reschedule=True,
     ),
-    (50160, 160, 256):
-    _wg_regular_wave_grid_plan(4, 11, 4, 1, 64),
-    (192, 147472, 8192):
-    _wg_regular_wave_grid_plan(
+    (50160, 160, 256): _wg_regular_wave_grid_plan(4, 11, 4, 1, 64),
+    (192, 147472, 8192): _wg_regular_wave_grid_plan(
         6,
         6,
         2,
@@ -1170,10 +1220,8 @@ _wg_SOTA77_WAVE_GRID_PROMOTIONS = {
         sink_insts_to_avoid_spills=True,
         disable_unclustered_high_rp_reschedule=True,
     ),
-    (28784, 80, 256):
-    _wg_regular_wave_grid_plan(2, 5, 4, 1, 64),
-    (15440, 19696, 256):
-    _wg_regular_wave_grid_plan(
+    (28784, 80, 256): _wg_regular_wave_grid_plan(2, 5, 4, 1, 64),
+    (15440, 19696, 256): _wg_regular_wave_grid_plan(
         7,
         4,
         2,
@@ -1187,8 +1235,7 @@ _wg_SOTA77_WAVE_GRID_PROMOTIONS = {
     # The K512 register fallback leaves the four-wave CTA load-bound.  Reuse
     # the vendor-shaped MT224x128 decomposition with a packed direct-to-LDS
     # PGR2 pipeline so the two resident K64 stages overlap with MFMA work.
-    (4272, 3184, 512):
-    _wg_regular_wave_grid_plan(
+    (4272, 3184, 512): _wg_regular_wave_grid_plan(
         7,
         4,
         2,
@@ -1206,13 +1253,11 @@ _wg_SOTA77_WAVE_GRID_PROMOTIONS = {
         sink_insts_to_avoid_spills=True,
         disable_unclustered_high_rp_reschedule=True,
     ),
-    (1328, 12272, 8192):
-    _wg_regular_wave_grid_plan(6, 6, 2, 2, 64),
+    (1328, 12272, 8192): _wg_regular_wave_grid_plan(6, 6, 2, 2, 64),
     # Match the vendor's logical MT176x256 geometry without padding M to 192.
     # The two-stage VGPR-staged PGR2 pipeline is faster here than the packed
     # direct-to-LDS path while preserving the same reusable wave-grid kernel.
-    (528, 147472, 8192):
-    _wg_regular_wave_grid_plan(
+    (528, 147472, 8192): _wg_regular_wave_grid_plan(
         11,
         4,
         1,
@@ -1239,8 +1284,7 @@ _wg_D122929229_WAVE_GRID_PROMOTIONS = {
     # reduce the long single-CTA critical path.  Keep partials in FP32 until
     # the final writeback; one resident wave keeps this long reduction schedule
     # from interleaving.
-    (128, 9216, 7392):
-    _wg_regular_wave_grid_plan(
+    (128, 9216, 7392): _wg_regular_wave_grid_plan(
         4,
         5,
         2,
@@ -1263,8 +1307,7 @@ _wg_D122929229_WAVE_GRID_PROMOTIONS = {
     # the lower-barrier PGR2 schedule.  Three partitions are faster than four
     # because their larger K ranges amortize launch and output reduction.
     # Keep every partial in FP32 so rounding happens only after final reduction.
-    (128, 10304, 20926):
-    _wg_regular_wave_grid_plan(
+    (128, 10304, 20926): _wg_regular_wave_grid_plan(
         4,
         4,
         2,
@@ -1283,8 +1326,7 @@ _wg_D122929229_WAVE_GRID_PROMOTIONS = {
     # Sixteen pair-balanced K128 partitions expose 256 exact MT32x64 CTAs.
     # This matches the narrow vendor geometry while avoiding the extra N
     # padding and reduction traffic of the former MT32x128 plan.
-    (128, 224, 20926):
-    _wg_regular_wave_grid_plan(
+    (128, 224, 20926): _wg_regular_wave_grid_plan(
         1,
         2,
         2,
@@ -1304,8 +1346,7 @@ _wg_D122929229_WAVE_GRID_PROMOTIONS = {
 _wg_REGULAR_WAVE_GRID_SPECIALIZATIONS.update(_wg_D122929229_WAVE_GRID_PROMOTIONS)
 
 _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
-    (3072, 5888, 1536):
-    _wg_regular_wave_grid_plan(
+    (3072, 5888, 1536): _wg_regular_wave_grid_plan(
         5,
         8,
         2,
@@ -1323,8 +1364,7 @@ _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
         disable_unclustered_high_rp_reschedule=True,
         dot_mode="transient",
     ),
-    (3072, 5888, 2304):
-    _wg_regular_wave_grid_plan(
+    (3072, 5888, 2304): _wg_regular_wave_grid_plan(
         5,
         8,
         2,
@@ -1342,8 +1382,7 @@ _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
         disable_unclustered_high_rp_reschedule=True,
         dot_mode="transient",
     ),
-    (3072, 1536, 5888):
-    _wg_regular_wave_grid_plan(
+    (3072, 1536, 5888): _wg_regular_wave_grid_plan(
         6,
         3,
         2,
@@ -1360,8 +1399,7 @@ _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
         dot_mode="persistent_6x3",
         exact_lds=True,
     ),
-    (64000, 256, 256):
-    _wg_regular_wave_grid_plan(
+    (64000, 256, 256): _wg_regular_wave_grid_plan(
         4,
         4,
         2,
@@ -1378,8 +1416,7 @@ _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
         disable_unclustered_high_rp_reschedule=True,
         exact_lds=True,
     ),
-    (4096, 192, 2048):
-    _wg_regular_wave_grid_plan(
+    (4096, 192, 2048): _wg_regular_wave_grid_plan(
         2,
         2,
         2,
@@ -1395,8 +1432,7 @@ _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
         disable_unclustered_high_rp_reschedule=True,
         exact_lds=True,
     ),
-    (3072, 38848, 607):
-    _wg_regular_wave_grid_plan(
+    (3072, 38848, 607): _wg_regular_wave_grid_plan(
         8,
         5,
         2,
@@ -1412,8 +1448,7 @@ _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
         disable_unclustered_high_rp_reschedule=True,
         exact_lds=True,
     ),
-    (3072, 242176, 1892):
-    _wg_regular_wave_grid_plan(
+    (3072, 242176, 1892): _wg_regular_wave_grid_plan(
         8,
         8,
         2,
@@ -1428,8 +1463,7 @@ _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
         sink_insts_to_avoid_spills=True,
         disable_unclustered_high_rp_reschedule=True,
     ),
-    (1024, 4096, 6144):
-    _wg_regular_wave_grid_plan(
+    (1024, 4096, 6144): _wg_regular_wave_grid_plan(
         4,
         4,
         2,
@@ -1448,8 +1482,7 @@ _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
     # Reuse the measured K6144 geometry for its one-element BF16 tail. The
     # two-stage direct pipeline overlaps the 96 aligned K64 blocks before the
     # existing masked tail path consumes the final element.
-    (1024, 4096, 6145):
-    _wg_regular_wave_grid_plan(
+    (1024, 4096, 6145): _wg_regular_wave_grid_plan(
         4,
         4,
         2,
@@ -1465,8 +1498,7 @@ _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
         sink_insts_to_avoid_spills=True,
         disable_unclustered_high_rp_reschedule=True,
     ),
-    (1024, 6144, 4096):
-    _wg_regular_wave_grid_plan(
+    (1024, 6144, 4096): _wg_regular_wave_grid_plan(
         6,
         4,
         2,
@@ -1482,8 +1514,7 @@ _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
         disable_unclustered_high_rp_reschedule=True,
         dot_mode="transient",
     ),
-    (4096, 2048, 4096):
-    _wg_regular_wave_grid_plan(
+    (4096, 2048, 4096): _wg_regular_wave_grid_plan(
         5,
         8,
         2,
@@ -1505,8 +1536,7 @@ _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
         llvm_sched_strategy="iterative-ilp",
         waves_per_eu=1,
     ),
-    (3072, 2048, 2048):
-    _wg_regular_wave_grid_plan(
+    (3072, 2048, 2048): _wg_regular_wave_grid_plan(
         8,
         3,
         1,
@@ -1522,8 +1552,7 @@ _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
         disable_unclustered_high_rp_reschedule=True,
         exact_lds=True,
     ),
-    (3072, 4096, 797):
-    _wg_regular_wave_grid_plan(
+    (3072, 4096, 797): _wg_regular_wave_grid_plan(
         8,
         8,
         2,
@@ -1541,8 +1570,7 @@ _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
         sink_insts_to_avoid_spills=True,
         disable_unclustered_high_rp_reschedule=True,
     ),
-    (3072, 5888, 44536):
-    _wg_regular_wave_grid_plan(
+    (3072, 5888, 44536): _wg_regular_wave_grid_plan(
         7,
         8,
         2,
@@ -1558,8 +1586,7 @@ _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
         disable_unclustered_high_rp_reschedule=True,
         exact_lds=True,
     ),
-    (3072, 128, 44536):
-    _wg_regular_wave_grid_plan(
+    (3072, 128, 44536): _wg_regular_wave_grid_plan(
         4,
         3,
         2,
@@ -1576,8 +1603,7 @@ _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
         split_k=8,
         exact_lds=True,
     ),
-    (128, 2688, 4416):
-    _wg_regular_wave_grid_plan(
+    (128, 2688, 4416): _wg_regular_wave_grid_plan(
         3,
         2,
         2,
@@ -1598,8 +1624,7 @@ _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
     ),
     # Preserve the vendor's internal MT96x64 orientation.  XCD-aware six-tile
     # bands keep the narrow transposed-N grid balanced across the deep K loop.
-    (128, 10304, 1728):
-    _wg_regular_wave_grid_plan(
+    (128, 10304, 1728): _wg_regular_wave_grid_plan(
         3,
         2,
         2,
@@ -1615,8 +1640,7 @@ _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
     ),
     # Preserve the vendor's internal MT160x128 orientation for the short K64
     # reduction instead of only transposing its numerical output geometry.
-    (128, 34272, 384):
-    _wg_regular_wave_grid_plan(
+    (128, 34272, 384): _wg_regular_wave_grid_plan(
         5,
         4,
         2,
@@ -1635,8 +1659,7 @@ _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
     # B read window shortens the deep K loop, while XCD-aware six-tile bands
     # retain B.T locality. Reversing local assignment shortens the generated
     # deep-K schedule without changing the tile geometry.
-    (128, 10752, 2560):
-    _wg_regular_wave_grid_plan(
+    (128, 10752, 2560): _wg_regular_wave_grid_plan(
         3,
         2,
         2,
@@ -1660,8 +1683,7 @@ _wg_BF16_WAVE_GRID_SPECIALIZATIONS = {
     # MI32 halves the static MFMA count for this shallow-K production shape.
     # A 1x4 wave grid keeps the full N256 tile while halving the M tile, which
     # measured 1.079x faster than the persistent MI16 MT256x256 plan.
-    (819200, 1024, 192):
-    _wg_regular_wave_grid_plan(
+    (819200, 1024, 192): _wg_regular_wave_grid_plan(
         4,
         2,
         1,
@@ -1679,8 +1701,7 @@ _wg_SOTA77_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
     # MT256x192 reduces the number of shallow-K workgroups relative to the
     # previous MT256x160 direct plan; VGPR staging is faster here and WGM1
     # keeps the transposed operand traversal contiguous.
-    (1136, 117136, 1024):
-    _wg_regular_wave_grid_plan(
+    (1136, 117136, 1024): _wg_regular_wave_grid_plan(
         8,
         6,
         2,
@@ -1698,8 +1719,7 @@ _wg_SOTA77_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
     # Match the pinned vendor winner's MT160x160 geometry in transposed
     # coordinates.  PGR2 shortens operand live ranges across the K768 loop;
     # XCD-aware WGM6 bands retain B.T locality over the very wide M grid.
-    (144, 147472, 768):
-    _wg_regular_wave_grid_plan(
+    (144, 147472, 768): _wg_regular_wave_grid_plan(
         5,
         5,
         2,
@@ -1717,8 +1737,7 @@ _wg_SOTA77_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
     # shallow-K grid from 461 one-tile programs to 193 persistent pairs.  This
     # retains enough device parallelism while overlapping the next tile's K0
     # loads with the current tile's epilogue.
-    (73744, 192, 256):
-    _wg_regular_wave_grid_plan(
+    (73744, 192, 256): _wg_regular_wave_grid_plan(
         6,
         6,
         2,
@@ -1726,17 +1745,13 @@ _wg_SOTA77_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
         64,
         tiles_per_program=2,
     ),
-    (240, 106512, 512):
-    _wg_regular_wave_grid_plan(7, 8, 2, 2, 64),
-    (17456, 224, 256):
-    _wg_regular_wave_grid_plan(4, 5, 2, 2, 64),
-    (176, 106512, 512):
-    _wg_regular_wave_grid_plan(7, 6, 2, 2, 64),
+    (240, 106512, 512): _wg_regular_wave_grid_plan(7, 8, 2, 2, 64),
+    (17456, 224, 256): _wg_regular_wave_grid_plan(4, 5, 2, 2, 64),
+    (176, 106512, 512): _wg_regular_wave_grid_plan(7, 6, 2, 2, 64),
     # For this K4096 family, the vendor's exact MT224x224 geometry is faster
     # than the generic direct MT256x192 fallback: the balanced tile removes
     # M/N padding without needing a second local stage.
-    (896, 65552, 4096):
-    _wg_regular_wave_grid_plan(
+    (896, 65552, 4096): _wg_regular_wave_grid_plan(
         7,
         7,
         2,
@@ -1752,8 +1767,7 @@ _wg_SOTA77_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
     # Keep the vendor-selected MT256x256 geometry, but use packed 32-wide
     # direct publication for this long K loop.  Pair unrolling exposes two
     # refill windows at once and closes the residual global/LDS overlap gap.
-    (1136, 90128, 4096):
-    _wg_regular_wave_grid_plan(
+    (1136, 90128, 4096): _wg_regular_wave_grid_plan(
         8,
         8,
         2,
@@ -1774,8 +1788,7 @@ _wg_SOTA77_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
     ),
     # This transposed deep-K problem keeps the same MT192x192 geometry, but
     # needs the two-stage PGR2 pipeline to overlap its long K traversal.
-    (12272, 1328, 8192):
-    _wg_regular_wave_grid_plan(
+    (12272, 1328, 8192): _wg_regular_wave_grid_plan(
         6,
         6,
         2,
@@ -1795,8 +1808,7 @@ _wg_SOTA77_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
     # the former tail work and register-lifetime gap.  Row-major B staging
     # plus the longer PGR2 read cover was 1.004x faster in a 301-round paired
     # run on GPU4 and 1.008x faster on GPU5.
-    (2032, 18688, 512):
-    _wg_regular_wave_grid_plan(
+    (2032, 18688, 512): _wg_regular_wave_grid_plan(
         8,
         5,
         2,
@@ -1817,12 +1829,9 @@ _wg_SOTA77_TRANSPOSED_WAVE_GRID_PROMOTIONS = {
         sink_insts_to_avoid_spills=True,
         disable_unclustered_high_rp_reschedule=True,
     ),
-    (208, 106496, 6144):
-    _wg_regular_wave_grid_plan(7, 8, 2, 2, 64),
-    (160, 106512, 512):
-    _wg_regular_wave_grid_plan(5, 5, 2, 2, 64),
-    (131088, 224, 256):
-    _wg_regular_wave_grid_plan(7, 6, 2, 2, 64),
+    (208, 106496, 6144): _wg_regular_wave_grid_plan(7, 8, 2, 2, 64),
+    (160, 106512, 512): _wg_regular_wave_grid_plan(5, 5, 2, 2, 64),
+    (131088, 224, 256): _wg_regular_wave_grid_plan(7, 6, 2, 2, 64),
 }
 
 
@@ -1972,8 +1981,13 @@ def _wg_plan(m, n, k):
     n160_tiles = (n + 159) // 160
     n256_tiles = (n + 255) // 256
     n160_grid = ((m + 255) // 256) * n160_tiles
-    if (k == 768 and n160_tiles == 5 and n256_tiles == 4 and n160_tiles * 160 < n256_tiles * 256
-            and 4 * 256 <= n160_grid <= 7 * 256):
+    if (
+        k == 768
+        and n160_tiles == 5
+        and n256_tiles == 4
+        and n160_tiles * 160 < n256_tiles * 256
+        and 4 * 256 <= n160_grid <= 7 * 256
+    ):
         return _wg_regular_wave_grid_plan(
             8,
             5,
@@ -2140,89 +2154,121 @@ def _wg_kernel_register_mi16_wave_grid(
     rows = tl.tuple([])
     a_offsets = tl.tuple([])
     for row in tl.static_range(MI_WAVE_TILE_M):
-        row_indices = (pid_m * block_m + row * a_group_m + tl.arange(0, a_group_m))
+        row_indices = pid_m * block_m + row * a_group_m + tl.arange(0, a_group_m)
         global_rows = tl.where(row_indices < M, row_indices, 0)
         rows += tl.tuple([row_indices])
-        a_offsets += tl.tuple([tlx.require_layout(
-            global_rows[:, None] * stride_am + rk[None, :] * stride_ak,
-            dot_a,
-        )])
+        a_offsets += tl.tuple(
+            [
+                tlx.require_layout(
+                    global_rows[:, None] * stride_am + rk[None, :] * stride_ak,
+                    dot_a,
+                )
+            ]
+        )
     b_offsets = tlx.require_layout(
         rk[:, None] * stride_bk + global_cols[None, :] * stride_bn,
         dot_b,
     )
 
-    accumulators = tl.tuple([tlx.zeros((a_group_m, block_n), tl.float32, layout=mma) for _ in range(MI_WAVE_TILE_M)])
-    current_a = tl.tuple([tlx.buffer_load(a_ptr, a_offsets[row], contiguity=8) for row in range(MI_WAVE_TILE_M)])
+    accumulators = tl.tuple(
+        [
+            tlx.zeros((a_group_m, block_n), tl.float32, layout=mma)
+            for _ in range(MI_WAVE_TILE_M)
+        ]
+    )
+    current_a = tl.tuple(
+        [
+            tlx.buffer_load(a_ptr, a_offsets[row], contiguity=8)
+            for row in range(MI_WAVE_TILE_M)
+        ]
+    )
     current_b = tlx.buffer_load(b_ptr, b_offsets, cache=".cg", contiguity=8)
     if PREFETCH_NEXT:
         for kb in tl.range(1, K // block_k, num_stages=1):
-            next_a = tl.tuple([
-                tlx.buffer_load(
-                    a_ptr,
-                    a_offsets[row] + kb * block_k * stride_ak,
-                    contiguity=8,
-                ) for row in range(MI_WAVE_TILE_M)
-            ])
+            next_a = tl.tuple(
+                [
+                    tlx.buffer_load(
+                        a_ptr,
+                        a_offsets[row] + kb * block_k * stride_ak,
+                        contiguity=8,
+                    )
+                    for row in range(MI_WAVE_TILE_M)
+                ]
+            )
             next_b = tlx.buffer_load(
                 b_ptr,
                 b_offsets + kb * block_k * stride_bk,
                 cache=".cg",
                 contiguity=8,
             )
-            accumulators = tl.tuple([
+            accumulators = tl.tuple(
+                [
+                    tl.dot(
+                        current_a[row],
+                        current_b,
+                        accumulators[row],
+                        allow_tf32=False,
+                        out_dtype=tl.float32,
+                    )
+                    for row in range(MI_WAVE_TILE_M)
+                ]
+            )
+            current_a = next_a
+            current_b = next_b
+        accumulators = tl.tuple(
+            [
                 tl.dot(
                     current_a[row],
                     current_b,
                     accumulators[row],
                     allow_tf32=False,
                     out_dtype=tl.float32,
-                ) for row in range(MI_WAVE_TILE_M)
-            ])
-            current_a = next_a
-            current_b = next_b
-        accumulators = tl.tuple([
-            tl.dot(
-                current_a[row],
-                current_b,
-                accumulators[row],
-                allow_tf32=False,
-                out_dtype=tl.float32,
-            ) for row in range(MI_WAVE_TILE_M)
-        ])
+                )
+                for row in range(MI_WAVE_TILE_M)
+            ]
+        )
     else:
-        accumulators = tl.tuple([
-            tl.dot(
-                current_a[row],
-                current_b,
-                accumulators[row],
-                allow_tf32=False,
-                out_dtype=tl.float32,
-            ) for row in range(MI_WAVE_TILE_M)
-        ])
+        accumulators = tl.tuple(
+            [
+                tl.dot(
+                    current_a[row],
+                    current_b,
+                    accumulators[row],
+                    allow_tf32=False,
+                    out_dtype=tl.float32,
+                )
+                for row in range(MI_WAVE_TILE_M)
+            ]
+        )
         for kb in tl.range(1, K // block_k, num_stages=1):
-            a_values = tl.tuple([
-                tlx.buffer_load(
-                    a_ptr,
-                    a_offsets[row] + kb * block_k * stride_ak,
-                    contiguity=8,
-                ) for row in range(MI_WAVE_TILE_M)
-            ])
+            a_values = tl.tuple(
+                [
+                    tlx.buffer_load(
+                        a_ptr,
+                        a_offsets[row] + kb * block_k * stride_ak,
+                        contiguity=8,
+                    )
+                    for row in range(MI_WAVE_TILE_M)
+                ]
+            )
             b_value = tlx.buffer_load(
                 b_ptr,
                 b_offsets + kb * block_k * stride_bk,
                 cache=".cg",
                 contiguity=8,
             )
-            accumulators = tl.tuple([
-                tl.dot(
-                    a_values[row],
-                    b_value,
-                    accumulators[row],
-                    allow_tf32=False,
-                    out_dtype=tl.float32,
-                ) for row in range(MI_WAVE_TILE_M)
-            ])
+            accumulators = tl.tuple(
+                [
+                    tl.dot(
+                        a_values[row],
+                        b_value,
+                        accumulators[row],
+                        allow_tf32=False,
+                        out_dtype=tl.float32,
+                    )
+                    for row in range(MI_WAVE_TILE_M)
+                ]
+            )
 
     for row in tl.static_range(MI_WAVE_TILE_M):
         output_mask = (rows[row][:, None] < M) & (cols[None, :] < N)
@@ -2302,8 +2348,16 @@ def _wg_kernel_register_split_m2(
             b_ptr + reduction[:, None] * stride_bk + input_cols[None, :] * stride_bn,
             cache_modifier=".cg",
         )
-        a_head = tl.load(a_ptr + input_head_rows[:, None] * stride_am + reduction[None, :] * stride_ak, )
-        a_tail = tl.load(a_ptr + input_tail_rows[:, None] * stride_am + reduction[None, :] * stride_ak, )
+        a_head = tl.load(
+            a_ptr
+            + input_head_rows[:, None] * stride_am
+            + reduction[None, :] * stride_ak,
+        )
+        a_tail = tl.load(
+            a_ptr
+            + input_tail_rows[:, None] * stride_am
+            + reduction[None, :] * stride_ak,
+        )
         acc_head = tl.dot(
             a_head,
             b_value,
@@ -2328,12 +2382,16 @@ def _wg_kernel_register_split_m2(
             cache_modifier=".cg",
         )
         a_head = tl.load(
-            a_ptr + input_head_rows[:, None] * stride_am + reduction[None, :] * stride_ak,
+            a_ptr
+            + input_head_rows[:, None] * stride_am
+            + reduction[None, :] * stride_ak,
             mask=k_mask[None, :],
             other=0.0,
         )
         a_tail = tl.load(
-            a_ptr + input_tail_rows[:, None] * stride_am + reduction[None, :] * stride_ak,
+            a_ptr
+            + input_tail_rows[:, None] * stride_am
+            + reduction[None, :] * stride_ak,
             mask=k_mask[None, :],
             other=0.0,
         )
@@ -2352,8 +2410,8 @@ def _wg_kernel_register_split_m2(
             out_dtype=tl.float32,
         )
 
-    head_ptrs = (c_ptr + head_rows[:, None] * stride_cm + cols[None, :] * stride_cn)
-    tail_ptrs = (c_ptr + tail_rows[:, None] * stride_cm + cols[None, :] * stride_cn)
+    head_ptrs = c_ptr + head_rows[:, None] * stride_cm + cols[None, :] * stride_cn
+    tail_ptrs = c_ptr + tail_rows[:, None] * stride_cm + cols[None, :] * stride_cn
     head_mask = (head_rows[:, None] < M) & (cols[None, :] < N)
     tail_mask = (tail_rows[:, None] < M) & (cols[None, :] < N)
     acc_head = _apply_fused_bias(
@@ -2440,9 +2498,15 @@ def _wg_kernel_register_split_m3(
             b_ptr + reduction[:, None] * stride_bk + input_cols[None, :] * stride_bn,
             cache_modifier=".cg",
         )
-        a0 = tl.load(a_ptr + input_rows0[:, None] * stride_am + reduction[None, :] * stride_ak)
-        a1 = tl.load(a_ptr + input_rows1[:, None] * stride_am + reduction[None, :] * stride_ak)
-        a2 = tl.load(a_ptr + input_rows2[:, None] * stride_am + reduction[None, :] * stride_ak)
+        a0 = tl.load(
+            a_ptr + input_rows0[:, None] * stride_am + reduction[None, :] * stride_ak
+        )
+        a1 = tl.load(
+            a_ptr + input_rows1[:, None] * stride_am + reduction[None, :] * stride_ak
+        )
+        a2 = tl.load(
+            a_ptr + input_rows2[:, None] * stride_am + reduction[None, :] * stride_ak
+        )
         acc0 = tl.dot(a0, b_value, acc0, allow_tf32=False, out_dtype=tl.float32)
         acc1 = tl.dot(a1, b_value, acc1, allow_tf32=False, out_dtype=tl.float32)
         acc2 = tl.dot(a2, b_value, acc2, allow_tf32=False, out_dtype=tl.float32)
@@ -2450,9 +2514,15 @@ def _wg_kernel_register_split_m3(
     mask0 = (rows0[:, None] < M) & (cols[None, :] < N)
     mask1 = (rows1[:, None] < M) & (cols[None, :] < N)
     mask2 = (rows2[:, None] < M) & (cols[None, :] < N)
-    acc0 = _apply_fused_bias(acc0, bias_ptr, rows0, cols, stride_bias_m, stride_bias_n, mask0, ADD_BIAS)
-    acc1 = _apply_fused_bias(acc1, bias_ptr, rows1, cols, stride_bias_m, stride_bias_n, mask1, ADD_BIAS)
-    acc2 = _apply_fused_bias(acc2, bias_ptr, rows2, cols, stride_bias_m, stride_bias_n, mask2, ADD_BIAS)
+    acc0 = _apply_fused_bias(
+        acc0, bias_ptr, rows0, cols, stride_bias_m, stride_bias_n, mask0, ADD_BIAS
+    )
+    acc1 = _apply_fused_bias(
+        acc1, bias_ptr, rows1, cols, stride_bias_m, stride_bias_n, mask1, ADD_BIAS
+    )
+    acc2 = _apply_fused_bias(
+        acc2, bias_ptr, rows2, cols, stride_bias_m, stride_bias_n, mask2, ADD_BIAS
+    )
     tl.store(
         c_ptr + rows0[:, None] * stride_cm + cols[None, :] * stride_cn,
         acc0.to(c_ptr.dtype.element_ty),
@@ -2480,9 +2550,11 @@ def _wg_swizzled_offset_bases(shape, contiguous_dim):
     free_dim = 1 - contiguous_dim
     contiguous_bits = int(shape[contiguous_dim]).bit_length() - 1
     free_bits = int(shape[free_dim]).bit_length() - 1
-    return ([basis(contiguous_dim, bit)
-             for bit in range(contiguous_bits)] + [basis(free_dim, bit) for bit in range(4, free_bits)] +
-            [basis(free_dim, bit) for bit in range(min(4, free_bits))])
+    return (
+        [basis(contiguous_dim, bit) for bit in range(contiguous_bits)]
+        + [basis(free_dim, bit) for bit in range(4, free_bits)]
+        + [basis(free_dim, bit) for bit in range(min(4, free_bits))]
+    )
 
 
 _wg_K160_B_BASES_32X256 = tl.constexpr(_wg_swizzled_offset_bases((32, 256), 0))
@@ -2509,65 +2581,73 @@ _wg_B_BASES_64X128 = tl.constexpr(_wg_swizzled_offset_bases((64, 128), 0))
 # 4,224-byte fragment pitch without the bank conflicts of a plain identity
 # layout.  Keep these exact MT128x128 bases separate from the general direct
 # path, whose high-row-first order is tuned for independently allocated chunks.
-_wg_A_BASES_128X64_COMPACT = tl.constexpr([
-    [0, 1],
-    [0, 2],
-    [0, 4],
-    [0, 8],
-    [0, 16],
-    [0, 32],
-    [4, 0],
-    [8, 0],
-    [16, 0],
-    [1, 0],
-    [2, 0],
-    [32, 0],
-    [64, 0],
-])
-_wg_B_BASES_64X128_COMPACT = tl.constexpr([
-    [1, 0],
-    [2, 0],
-    [4, 0],
-    [8, 0],
-    [16, 0],
-    [32, 0],
-    [0, 4],
-    [0, 8],
-    [0, 16],
-    [0, 1],
-    [0, 2],
-    [0, 32],
-    [0, 64],
-])
-_wg_A_BASES_32X64_COMPACT = tl.constexpr([
-    [0, 1],
-    [0, 2],
-    [0, 4],
-    [0, 8],
-    [0, 16],
-    [0, 32],
-    [4, 0],
-    [8, 0],
-    [16, 0],
-    [1, 0],
-    [2, 0],
-])
-_wg_B_BASES_64X32_COMPACT = tl.constexpr([
-    [1, 0],
-    [2, 0],
-    [4, 0],
-    [8, 0],
-    [16, 0],
-    [32, 0],
-    [0, 4],
-    [0, 8],
-    [0, 16],
-    [0, 1],
-    [0, 2],
-])
+_wg_A_BASES_128X64_COMPACT = tl.constexpr(
+    [
+        [0, 1],
+        [0, 2],
+        [0, 4],
+        [0, 8],
+        [0, 16],
+        [0, 32],
+        [4, 0],
+        [8, 0],
+        [16, 0],
+        [1, 0],
+        [2, 0],
+        [32, 0],
+        [64, 0],
+    ]
+)
+_wg_B_BASES_64X128_COMPACT = tl.constexpr(
+    [
+        [1, 0],
+        [2, 0],
+        [4, 0],
+        [8, 0],
+        [16, 0],
+        [32, 0],
+        [0, 4],
+        [0, 8],
+        [0, 16],
+        [0, 1],
+        [0, 2],
+        [0, 32],
+        [0, 64],
+    ]
+)
+_wg_A_BASES_32X64_COMPACT = tl.constexpr(
+    [
+        [0, 1],
+        [0, 2],
+        [0, 4],
+        [0, 8],
+        [0, 16],
+        [0, 32],
+        [4, 0],
+        [8, 0],
+        [16, 0],
+        [1, 0],
+        [2, 0],
+    ]
+)
+_wg_B_BASES_64X32_COMPACT = tl.constexpr(
+    [
+        [1, 0],
+        [2, 0],
+        [4, 0],
+        [8, 0],
+        [16, 0],
+        [32, 0],
+        [0, 4],
+        [0, 8],
+        [0, 16],
+        [0, 1],
+        [0, 2],
+    ]
+)
 _wg_A_OFFSET_LAYOUT_64X32 = tlx.layout(
-    shape=((8, 32), (8, )),
-    stride=((8, 64), (1, )),
+    shape=((8, 32), (8,)),
+    stride=((8, 64), (1,)),
 )
 _wg_N_CONTIG_OFFSET_LAYOUT_64X64_4W = tlx.layout(
     shape=((8, 4, 8), (8, 2)),
@@ -2602,12 +2682,12 @@ _wg_B_OFFSET_LAYOUT_64X64_4W = tlx.layout(
     stride=((512, 16, 1), (64, 8)),
 )
 _wg_A_OFFSET_LAYOUT_32X64_4W = tlx.layout(
-    shape=((8, 32), (8, )),
-    stride=((8, 64), (1, )),
+    shape=((8, 32), (8,)),
+    stride=((8, 64), (1,)),
 )
 _wg_B_OFFSET_LAYOUT_64X32_4W = tlx.layout(
-    shape=((8, 32), (8, )),
-    stride=((256, 1), (32, )),
+    shape=((8, 32), (8,)),
+    stride=((256, 1), (32,)),
 )
 # Eight-wave direct-to-LDS variants.  Moving one value bit into the thread
 # mode preserves the same logical coordinate map while distributing each
@@ -2623,20 +2703,20 @@ _wg_B_OFFSET_LAYOUT_64X128_8W = tlx.layout(
     stride=((1024, 16, 1), (128, 8)),
 )
 _wg_A_OFFSET_LAYOUT_64X64_8W = tlx.layout(
-    shape=((8, 4, 8, 2), (8, )),
-    stride=((8, 1024, 64, 512), (1, )),
+    shape=((8, 4, 8, 2), (8,)),
+    stride=((8, 1024, 64, 512), (1,)),
 )
 _wg_B_OFFSET_LAYOUT_64X64_8W = tlx.layout(
-    shape=((8, 4, 8, 2), (8, )),
-    stride=((512, 16, 1, 8), (64, )),
+    shape=((8, 4, 8, 2), (8,)),
+    stride=((512, 16, 1, 8), (64,)),
 )
 _wg_A_OFFSET_LAYOUT_32X64_8W = tlx.layout(
-    shape=((8, 32, 2), (8, )),
-    stride=((8, 64, 0), (1, )),
+    shape=((8, 32, 2), (8,)),
+    stride=((8, 64, 0), (1,)),
 )
 _wg_B_OFFSET_LAYOUT_64X32_8W = tlx.layout(
-    shape=((8, 32, 2), (8, )),
-    stride=((256, 1, 0), (32, )),
+    shape=((8, 32, 2), (8,)),
+    stride=((256, 1, 0), (32,)),
 )
 
 
@@ -2660,14 +2740,14 @@ def _wg_wave_grid_global_load_a(
 ):
     """Load one MI-height A row for a regular MI16 wave grid."""
     local_rows = tl.arange(0, a_group_m)
-    k_base = ((2 * kb + k_half) * block_k if k128_macro_base else kb * block_k)
+    k_base = (2 * kb + k_half) * block_k if k128_macro_base else kb * block_k
     if m * stride_am >= 1 << 30:
         # tlx.buffer_load requires 32-bit vector offsets. Put the large tile
         # coordinate in the 64-bit scalar base and keep only one fragment's
         # small lane offsets in the buffer instruction.
         row_base = pid_m * block_m + row * a_group_m
         safe_row_base = tl.minimum(row_base, m - 1)
-        a_ptr += (safe_row_base.to(tl.int64) * stride_am + k_base * stride_ak)
+        a_ptr += safe_row_base.to(tl.int64) * stride_am + k_base * stride_ak
         rows = local_rows
         if m % block_m != 0:
             absolute_rows = row_base + rows
@@ -2684,16 +2764,28 @@ def _wg_wave_grid_global_load_a(
         a_ptr += k_base * stride_ak
     reduction = tl.arange(0, block_k)
     offsets = rows[:, None] * stride_am + reduction[None, :] * stride_ak
-    preferred_contiguity: tl.constexpr = (8 if a_group_m >= 32 else a_group_m // 8)
-    cta_waves: tl.constexpr = ((a_group_m // 16) * (b_group_n // 16))
-    elements_per_thread: tl.constexpr = (a_group_m * block_k // (64 * cta_waves))
-    a_contiguity: tl.constexpr = (elements_per_thread
-                                  if elements_per_thread < preferred_contiguity else preferred_contiguity)
-    if (stride_am % 32 != 0 and block_k == 64 and a_group_m == 32 and (cta_waves == 4 or cta_waves == 8)):
+    preferred_contiguity: tl.constexpr = 8 if a_group_m >= 32 else a_group_m // 8
+    cta_waves: tl.constexpr = (a_group_m // 16) * (b_group_n // 16)
+    elements_per_thread: tl.constexpr = a_group_m * block_k // (64 * cta_waves)
+    a_contiguity: tl.constexpr = (
+        elements_per_thread
+        if elements_per_thread < preferred_contiguity
+        else preferred_contiguity
+    )
+    if (
+        stride_am % 32 != 0
+        and block_k == 64
+        and a_group_m == 32
+        and (cta_waves == 4 or cta_waves == 8)
+    ):
         # Strided rows otherwise make layout inference collapse the K register
         # dimension. Pin the full-cover distribution while retaining the
         # normal vector transaction width; buffer loads support unaligned rows.
-        offset_layout: tl.constexpr = (_wg_A_OFFSET_LAYOUT_32X64_8W if cta_waves == 8 else _wg_A_OFFSET_LAYOUT_32X64_4W)
+        offset_layout: tl.constexpr = (
+            _wg_A_OFFSET_LAYOUT_32X64_8W
+            if cta_waves == 8
+            else _wg_A_OFFSET_LAYOUT_32X64_4W
+        )
         offsets = tlx.require_layout(offsets, offset_layout)
         return tlx.buffer_load(
             a_ptr,
@@ -2702,21 +2794,39 @@ def _wg_wave_grid_global_load_a(
             contiguity=a_contiguity,
         )
     if cache_policy != "auto":
-        return tlx.buffer_load(a_ptr, offsets, cache=cache_policy, contiguity=a_contiguity)
+        return tlx.buffer_load(
+            a_ptr, offsets, cache=cache_policy, contiguity=a_contiguity
+        )
     # For tall-M/small-N grids, A advances to a new macro tile while B is
     # reused by many neighboring M programs.  Bypass L1 for the streaming A
     # operand so it does not evict that reusable B working set.
-    retain_long_k_a: tl.constexpr = (m == 128 and block_m == 128 and block_k == 64 and stride_am == 20926
-                                     and stride_ak == 1)
+    retain_long_k_a: tl.constexpr = (
+        m == 128
+        and block_m == 128
+        and block_k == 64
+        and stride_am == 20926
+        and stride_ak == 1
+    )
     if (force_stream and not retain_long_k_a) or (
-            m >= 32768 and
-        ((block_m == 128 and b_group_n == 32) or block_m == 160 or (block_m >= 224 and block_m != 320)
-         # This exact huge-M/K1024 production plan streams 1.6 GiB of A
-         # past a compact, highly reused row-major B.  Keeping A out of L1
-         # improved the official 512 MiB cold-cache ratio from 0.948x to
-         # 1.010x and 1.012x in independent 301-round runs.
-         or (m == 819200 and block_m == 320 and block_k == 64 and b_group_n == 32 and stride_am == 1024
-             and stride_ak == 1))):
+        m >= 32768
+        and (
+            (block_m == 128 and b_group_n == 32)
+            or block_m == 160
+            or (block_m >= 224 and block_m != 320)
+            # This exact huge-M/K1024 production plan streams 1.6 GiB of A
+            # past a compact, highly reused row-major B.  Keeping A out of L1
+            # improved the official 512 MiB cold-cache ratio from 0.948x to
+            # 1.010x and 1.012x in independent 301-round runs.
+            or (
+                m == 819200
+                and block_m == 320
+                and block_k == 64
+                and b_group_n == 32
+                and stride_am == 1024
+                and stride_ak == 1
+            )
+        )
+    ):
         return tlx.buffer_load(
             a_ptr,
             offsets,
@@ -2808,51 +2918,67 @@ def _wg_wave_grid_global_loads_pgr2_k32_packed_a(
 ):
     """Load K32 PGR2 with vendor-width B groups followed by A row pairs."""
     tl.static_assert(a_row_count % 2 == 0)
-    pack_b: tl.constexpr = (m == 2_496 and n == 22_528 and block_m == 192 and block_n == 128 and b_group_count == 4
-                            and b_group_n == 32 and stride_bk == 1)
+    pack_b: tl.constexpr = (
+        m == 2_496
+        and n == 22_528
+        and block_m == 192
+        and block_n == 128
+        and b_group_count == 4
+        and b_group_n == 32
+        and stride_bk == 1
+    )
     if pack_b:
-        b_values = tl.tuple([
-            _wg_wave_grid_global_load_b_pair_k32(
-                b_ptr,
-                pid_n,
-                kb,
-                pair,
-                block_n,
-                stride_bk,
-                stride_bn,
-                n,
-            ) for pair in range(b_group_count // 2)
-        ])
+        b_values = tl.tuple(
+            [
+                _wg_wave_grid_global_load_b_pair_k32(
+                    b_ptr,
+                    pid_n,
+                    kb,
+                    pair,
+                    block_n,
+                    stride_bk,
+                    stride_bn,
+                    n,
+                )
+                for pair in range(b_group_count // 2)
+            ]
+        )
     else:
-        b_values = tl.tuple([
-            _wg_wave_grid_global_load_b(
-                b_ptr,
-                pid_n,
-                kb,
-                group,
-                block_n,
-                32,
-                b_group_n,
-                stride_bk,
-                stride_bn,
-                n,
-            ) for group in range(b_group_count)
-        ])
+        b_values = tl.tuple(
+            [
+                _wg_wave_grid_global_load_b(
+                    b_ptr,
+                    pid_n,
+                    kb,
+                    group,
+                    block_n,
+                    32,
+                    b_group_n,
+                    stride_bk,
+                    stride_bn,
+                    n,
+                )
+                for group in range(b_group_count)
+            ]
+        )
     a_values = tl.tuple([])
     a_pair_count: tl.constexpr = (a_row_count + 1) // 2
     for pair in tl.static_range(a_pair_count):
         a_values += tl.tuple(
-            [_wg_wave_grid_global_load_a_pair_k32(
-                a_ptr,
-                pid_m,
-                kb,
-                pair,
-                32,
-                block_m,
-                stride_am,
-                stride_ak,
-                m,
-            )])
+            [
+                _wg_wave_grid_global_load_a_pair_k32(
+                    a_ptr,
+                    pid_m,
+                    kb,
+                    pair,
+                    32,
+                    block_m,
+                    stride_am,
+                    stride_ak,
+                    m,
+                )
+            ]
+        )
     return a_values, b_values
 
 
@@ -2876,7 +3002,7 @@ def _wg_wave_grid_global_load_b(
     if n * stride_bn >= 1 << 30:
         col_base = pid_n * block_n + group * b_group_n
         safe_col_base = tl.minimum(col_base, n - 1)
-        b_ptr += (safe_col_base.to(tl.int64) * stride_bn + kb * block_k * stride_bk)
+        b_ptr += safe_col_base.to(tl.int64) * stride_bn + kb * block_k * stride_bk
         cols = local_cols
         if n % block_n != 0:
             absolute_cols = col_base + cols
@@ -2934,11 +3060,11 @@ def _wg_wave_grid_global_load_pgr2_b_half(
     tl.static_assert(half < b_group_n // half_n)
     reduction = tl.arange(0, block_k)
     local_cols = tl.arange(0, half_n)
-    k_base = ((2 * kb + k_half) * block_k if k128_macro_base else kb * block_k)
+    k_base = (2 * kb + k_half) * block_k if k128_macro_base else kb * block_k
     if n * stride_bn >= 1 << 30:
-        col_base = (pid_n * block_n + group * b_group_n + half * half_n)
+        col_base = pid_n * block_n + group * b_group_n + half * half_n
         safe_col_base = tl.minimum(col_base, n - 1)
-        b_ptr += (safe_col_base.to(tl.int64) * stride_bn + k_base * stride_bk)
+        b_ptr += safe_col_base.to(tl.int64) * stride_bn + k_base * stride_bk
         cols = local_cols
         if n % block_n != 0:
             absolute_cols = col_base + cols
@@ -2949,16 +3075,20 @@ def _wg_wave_grid_global_load_pgr2_b_half(
             )
     else:
         b_ptr += k_base * stride_bk
-        cols = (pid_n * block_n + group * b_group_n + half * half_n + local_cols)
+        cols = pid_n * block_n + group * b_group_n + half * half_n + local_cols
         if n % block_n != 0:
             cols = tl.where(cols < n, cols, 0)
     offsets = reduction[:, None] * stride_bk + cols[None, :] * stride_bn
     if stride_bk == 1:
         a_group_m: tl.constexpr = block_m // a_row_count
-        cta_waves: tl.constexpr = ((a_group_m // 16) * (b_group_n // 16))
+        cta_waves: tl.constexpr = (a_group_m // 16) * (b_group_n // 16)
         tl.static_assert(block_k == 64)
         tl.static_assert(cta_waves == 4 or cta_waves == 8)
-        offset_layout: tl.constexpr = (_wg_B_OFFSET_LAYOUT_64X32_8W if cta_waves == 8 else _wg_B_OFFSET_LAYOUT_64X32_4W)
+        offset_layout: tl.constexpr = (
+            _wg_B_OFFSET_LAYOUT_64X32_8W
+            if cta_waves == 8
+            else _wg_B_OFFSET_LAYOUT_64X32_4W
+        )
         offsets = tlx.require_layout(offsets, offset_layout)
     # Match the operand-level cache policy used by the regular global-load
     # path: only bypass L1 when B itself is the large streaming operand.
@@ -2969,17 +3099,40 @@ def _wg_wave_grid_global_load_pgr2_b_half(
     # the same B tile is consumed by each M workgroup.
     # The long-K M128 tile similarly reuses A across 81 N workgroups while
     # each B tile is a one-pass stream, so bypass L1 for B there as well.
-    stream_b: tl.constexpr = (block_n == 192 or (block_m == 64 and block_n == 64 and m <= 2 * block_m)
-                              or (block_m == 64 and block_n == 96 and m <= 2 * block_m)
-                              or (block_m == 128 and block_n == 96 and m <= block_m)
-                              or (block_n == 160 and m <= block_m) or (block_n == 224 and m <= block_m)
-                              or (m == 128 and block_m == 128 and ((block_n == 96 and stride_bn == 4416) or
-                                                                   (block_n == 128 and stride_bn == 20926))))
-    load_contiguity: tl.constexpr = (8 if (m == 128 and block_m == 128 and block_n == 128 and block_k == 64
-                                           and a_row_count == 4 and b_group_n == 32 and stride_bk == 1
-                                           and stride_bn == 20926) else half_n // 8)
+    stream_b: tl.constexpr = (
+        block_n == 192
+        or (block_m == 64 and block_n == 64 and m <= 2 * block_m)
+        or (block_m == 64 and block_n == 96 and m <= 2 * block_m)
+        or (block_m == 128 and block_n == 96 and m <= block_m)
+        or (block_n == 160 and m <= block_m)
+        or (block_n == 224 and m <= block_m)
+        or (
+            m == 128
+            and block_m == 128
+            and (
+                (block_n == 96 and stride_bn == 4416)
+                or (block_n == 128 and stride_bn == 20926)
+            )
+        )
+    )
+    load_contiguity: tl.constexpr = (
+        8
+        if (
+            m == 128
+            and block_m == 128
+            and block_n == 128
+            and block_k == 64
+            and a_row_count == 4
+            and b_group_n == 32
+            and stride_bk == 1
+            and stride_bn == 20926
+        )
+        else half_n // 8
+    )
     if cache_policy != "auto":
-        return tlx.buffer_load(b_ptr, offsets, cache=cache_policy, contiguity=load_contiguity)
+        return tlx.buffer_load(
+            b_ptr, offsets, cache=cache_policy, contiguity=load_contiguity
+        )
     if stream_b:
         return tlx.buffer_load(
             b_ptr,
@@ -3022,39 +3175,43 @@ def _wg_wave_grid_global_loads(
     """
     b_values = tl.tuple([])
     for group in tl.static_range(b_group_count):
-        b_values += tl.tuple([
-            _wg_wave_grid_global_load_b(
-                b_ptr,
-                pid_n,
-                kb,
-                group,
-                block_n,
-                block_k,
-                b_group_n,
-                stride_bk,
-                stride_bn,
-                n,
-                b_cache_cg,
-            )
-        ])
+        b_values += tl.tuple(
+            [
+                _wg_wave_grid_global_load_b(
+                    b_ptr,
+                    pid_n,
+                    kb,
+                    group,
+                    block_n,
+                    block_k,
+                    b_group_n,
+                    stride_bk,
+                    stride_bn,
+                    n,
+                    b_cache_cg,
+                )
+            ]
+        )
     a_values = tl.tuple([])
     a_group_m: tl.constexpr = block_m // a_row_count
     for row in tl.static_range(a_row_count):
-        a_values += tl.tuple([
-            _wg_wave_grid_global_load_a(
-                a_ptr,
-                pid_m,
-                kb,
-                row,
-                a_group_m,
-                b_group_n,
-                block_m,
-                block_k,
-                stride_am,
-                stride_ak,
-                m,
-            )
-        ])
+        a_values += tl.tuple(
+            [
+                _wg_wave_grid_global_load_a(
+                    a_ptr,
+                    pid_m,
+                    kb,
+                    row,
+                    a_group_m,
+                    b_group_n,
+                    block_m,
+                    block_k,
+                    stride_am,
+                    stride_ak,
+                    m,
+                )
+            ]
+        )
     return a_values, b_values
 
 
@@ -3086,47 +3243,51 @@ def _wg_wave_grid_global_loads_pgr2(
     b_values = tl.tuple([])
     for group in tl.static_range(b_group_count):
         for half in tl.static_range(b_fragments_per_group):
-            b_values += tl.tuple([
-                _wg_wave_grid_global_load_pgr2_b_half(
-                    b_ptr,
-                    pid_n,
-                    kb,
-                    group,
-                    half,
-                    block_m,
-                    block_n,
-                    a_row_count,
-                    block_k,
-                    b_group_n,
-                    stride_bk,
-                    stride_bn,
-                    m,
-                    n,
-                    k128_macro_base,
-                    k_half,
-                )
-            ])
+            b_values += tl.tuple(
+                [
+                    _wg_wave_grid_global_load_pgr2_b_half(
+                        b_ptr,
+                        pid_n,
+                        kb,
+                        group,
+                        half,
+                        block_m,
+                        block_n,
+                        a_row_count,
+                        block_k,
+                        b_group_n,
+                        stride_bk,
+                        stride_bn,
+                        m,
+                        n,
+                        k128_macro_base,
+                        k_half,
+                    )
+                ]
+            )
     a_values = tl.tuple([])
     a_group_m: tl.constexpr = block_m // a_row_count
     for row in tl.static_range(a_row_count):
-        a_values += tl.tuple([
-            _wg_wave_grid_global_load_a(
-                a_ptr,
-                pid_m,
-                kb,
-                row,
-                a_group_m,
-                b_group_n,
-                block_m,
-                block_k,
-                stride_am,
-                stride_ak,
-                m,
-                False,
-                k128_macro_base,
-                k_half,
-            )
-        ])
+        a_values += tl.tuple(
+            [
+                _wg_wave_grid_global_load_a(
+                    a_ptr,
+                    pid_m,
+                    kb,
+                    row,
+                    a_group_m,
+                    b_group_n,
+                    block_m,
+                    block_k,
+                    stride_am,
+                    stride_ak,
+                    m,
+                    False,
+                    k128_macro_base,
+                    k_half,
+                )
+            ]
+        )
     return a_values, b_values
 
 
@@ -3149,7 +3310,7 @@ def _wg_wave_grid_global_load_pgr2_a_tail(
     if m * stride_am >= 1 << 30:
         row_base = pid_m * block_m + row * a_group_m
         safe_row_base = tl.minimum(row_base, m - 1)
-        a_ptr += (safe_row_base.to(tl.int64) * stride_am + kb * 64 * stride_ak)
+        a_ptr += safe_row_base.to(tl.int64) * stride_am + kb * 64 * stride_ak
         rows = local_rows
         if m % block_m != 0:
             absolute_rows = row_base + rows
@@ -3173,15 +3334,24 @@ def _wg_wave_grid_global_load_pgr2_a_tail(
         offsets,
         rows[:, None] * stride_am,
     )
-    preferred_contiguity: tl.constexpr = (8 if a_group_m >= 32 else a_group_m // 8)
-    cta_waves: tl.constexpr = ((a_group_m // 16) * (b_group_n // 16))
-    elements_per_thread: tl.constexpr = (a_group_m * 64 // (64 * cta_waves))
-    a_contiguity: tl.constexpr = (elements_per_thread
-                                  if elements_per_thread < preferred_contiguity else preferred_contiguity)
+    preferred_contiguity: tl.constexpr = 8 if a_group_m >= 32 else a_group_m // 8
+    cta_waves: tl.constexpr = (a_group_m // 16) * (b_group_n // 16)
+    elements_per_thread: tl.constexpr = a_group_m * 64 // (64 * cta_waves)
+    a_contiguity: tl.constexpr = (
+        elements_per_thread
+        if elements_per_thread < preferred_contiguity
+        else preferred_contiguity
+    )
     tl.static_assert(a_group_m == 32 and (cta_waves == 4 or cta_waves == 8))
-    offset_layout: tl.constexpr = (_wg_A_OFFSET_LAYOUT_32X64_8W if cta_waves == 8 else _wg_A_OFFSET_LAYOUT_32X64_4W)
+    offset_layout: tl.constexpr = (
+        _wg_A_OFFSET_LAYOUT_32X64_8W if cta_waves == 8 else _wg_A_OFFSET_LAYOUT_32X64_4W
+    )
     safe_offsets = tlx.require_layout(safe_offsets, offset_layout)
-    if m >= 32768 and ((block_m == 128 and b_group_n == 32) or block_m == 160 or (block_m >= 224 and block_m != 320)):
+    if m >= 32768 and (
+        (block_m == 128 and b_group_n == 32)
+        or block_m == 160
+        or (block_m >= 224 and block_m != 320)
+    ):
         return tlx.buffer_load(
             a_ptr,
             safe_offsets,
@@ -3215,9 +3385,9 @@ def _wg_wave_grid_global_load_pgr2_b_tail_half(
     reduction = tl.arange(0, 64)
     local_cols = tl.arange(0, half_n)
     if n * stride_bn >= 1 << 30:
-        col_base = (pid_n * block_n + group * b_group_n + half * half_n)
+        col_base = pid_n * block_n + group * b_group_n + half * half_n
         safe_col_base = tl.minimum(col_base, n - 1)
-        b_ptr += (safe_col_base.to(tl.int64) * stride_bn + kb * 64 * stride_bk)
+        b_ptr += safe_col_base.to(tl.int64) * stride_bn + kb * 64 * stride_bk
         cols = local_cols
         if n % block_n != 0:
             absolute_cols = col_base + cols
@@ -3228,7 +3398,7 @@ def _wg_wave_grid_global_load_pgr2_b_tail_half(
             )
     else:
         b_ptr += kb * 64 * stride_bk
-        cols = (pid_n * block_n + group * b_group_n + half * half_n + local_cols)
+        cols = pid_n * block_n + group * b_group_n + half * half_n + local_cols
         if n % block_n != 0:
             cols = tl.where(cols < n, cols, 0)
     offsets = reduction[:, None] * stride_bk + cols[None, :] * stride_bn
@@ -3243,13 +3413,21 @@ def _wg_wave_grid_global_load_pgr2_b_tail_half(
         # load; row-major B intentionally keeps its inferred N-contiguous
         # mapping instead.
         a_group_m: tl.constexpr = block_m // a_row_count
-        cta_waves: tl.constexpr = ((a_group_m // 16) * (b_group_n // 16))
+        cta_waves: tl.constexpr = (a_group_m // 16) * (b_group_n // 16)
         tl.static_assert(b_group_n == 32 and (cta_waves == 4 or cta_waves == 8))
-        offset_layout: tl.constexpr = (_wg_B_OFFSET_LAYOUT_64X32_8W if cta_waves == 8 else _wg_B_OFFSET_LAYOUT_64X32_4W)
+        offset_layout: tl.constexpr = (
+            _wg_B_OFFSET_LAYOUT_64X32_8W
+            if cta_waves == 8
+            else _wg_B_OFFSET_LAYOUT_64X32_4W
+        )
         safe_offsets = tlx.require_layout(safe_offsets, offset_layout)
-    stream_b: tl.constexpr = (block_n == 192 or (block_m == 64 and block_n == 64 and m <= 2 * block_m)
-                              or (block_m == 64 and block_n == 96 and m <= 2 * block_m)
-                              or (block_n == 160 and m <= block_m) or (block_n == 224 and m <= block_m))
+    stream_b: tl.constexpr = (
+        block_n == 192
+        or (block_m == 64 and block_n == 64 and m <= 2 * block_m)
+        or (block_m == 64 and block_n == 96 and m <= 2 * block_m)
+        or (block_n == 160 and m <= block_m)
+        or (block_n == 224 and m <= block_m)
+    )
     if stream_b:
         return tlx.buffer_load(
             b_ptr,
@@ -3285,42 +3463,46 @@ def _wg_wave_grid_global_loads_pgr2_tail(
     b_values = tl.tuple([])
     for group in tl.static_range(b_group_count):
         for half in tl.static_range(b_fragments_per_group):
-            b_values += tl.tuple([
-                _wg_wave_grid_global_load_pgr2_b_tail_half(
-                    b_ptr,
-                    pid_n,
-                    kb,
-                    group,
-                    half,
-                    block_m,
-                    block_n,
-                    a_row_count,
-                    b_group_n,
-                    stride_bk,
-                    stride_bn,
-                    m,
-                    n,
-                    tail_k,
-                )
-            ])
+            b_values += tl.tuple(
+                [
+                    _wg_wave_grid_global_load_pgr2_b_tail_half(
+                        b_ptr,
+                        pid_n,
+                        kb,
+                        group,
+                        half,
+                        block_m,
+                        block_n,
+                        a_row_count,
+                        b_group_n,
+                        stride_bk,
+                        stride_bn,
+                        m,
+                        n,
+                        tail_k,
+                    )
+                ]
+            )
     a_group_m: tl.constexpr = block_m // a_row_count
     a_values = tl.tuple([])
     for row in tl.static_range(a_row_count):
-        a_values += tl.tuple([
-            _wg_wave_grid_global_load_pgr2_a_tail(
-                a_ptr,
-                pid_m,
-                kb,
-                row,
-                a_group_m,
-                b_group_n,
-                block_m,
-                stride_am,
-                stride_ak,
-                m,
-                tail_k,
-            )
-        ])
+        a_values += tl.tuple(
+            [
+                _wg_wave_grid_global_load_pgr2_a_tail(
+                    a_ptr,
+                    pid_m,
+                    kb,
+                    row,
+                    a_group_m,
+                    b_group_n,
+                    block_m,
+                    stride_am,
+                    stride_ak,
+                    m,
+                    tail_k,
+                )
+            ]
+        )
     return a_values, b_values
 
 
@@ -3335,7 +3517,9 @@ def _wg_wave_grid_local_store_b(
     b_group_n: tl.constexpr,
 ):
     tl.static_assert(block_k == 32 or block_k == 64)
-    tl.static_assert(b_group_n == 16 or b_group_n == 32 or b_group_n == 64 or b_group_n == 128)
+    tl.static_assert(
+        b_group_n == 16 or b_group_n == 32 or b_group_n == 64 or b_group_n == 128
+    )
     tlx.local_store(tlx.local_view(b_local[group], stage), value)
 
 
@@ -3411,19 +3595,27 @@ def _wg_wave_grid_local_store_pgr2_fragment(
 ):
     """Publish one machine-width fragment into consolidated PGR2 LDS."""
     tl.static_assert(b_group_n == 16 or b_group_n == 32 or b_group_n == 64)
-    b_fragments_per_group: tl.constexpr = (1 if b_group_n == 16 else b_group_n // 32)
+    b_fragments_per_group: tl.constexpr = 1 if b_group_n == 16 else b_group_n // 32
     b_fragment_n: tl.constexpr = 16 if b_group_n == 16 else 32
-    b_fragment_count: tl.constexpr = (b_fragments_per_group * b_group_count)
+    b_fragment_count: tl.constexpr = b_fragments_per_group * b_group_count
     if fragment < b_fragment_count:
         b_group: tl.constexpr = fragment // b_fragments_per_group
         b_half: tl.constexpr = fragment % b_fragments_per_group
-        separate_b_stages: tl.constexpr = (len(b_local) == 2 * b_group_count)
-        exact_b_groups: tl.constexpr = (len(b_local) == b_group_count or separate_b_stages)
+        separate_b_stages: tl.constexpr = len(b_local) == 2 * b_group_count
+        exact_b_groups: tl.constexpr = (
+            len(b_local) == b_group_count or separate_b_stages
+        )
         b_groups_per_chunk: tl.constexpr = 256 // b_group_n
-        b_chunk: tl.constexpr = (stage * b_group_count +
-                                 b_group if separate_b_stages else b_group if exact_b_groups else b_group //
-                                 b_groups_per_chunk)
-        b_local_group: tl.constexpr = (0 if exact_b_groups else b_group % b_groups_per_chunk)
+        b_chunk: tl.constexpr = (
+            stage * b_group_count + b_group
+            if separate_b_stages
+            else b_group
+            if exact_b_groups
+            else b_group // b_groups_per_chunk
+        )
+        b_local_group: tl.constexpr = (
+            0 if exact_b_groups else b_group % b_groups_per_chunk
+        )
         tlx.local_store(
             tlx.local_slice(
                 tlx.local_view(
@@ -3437,12 +3629,17 @@ def _wg_wave_grid_local_store_pgr2_fragment(
         )
     else:
         row: tl.constexpr = fragment - b_fragment_count
-        separate_a_stages: tl.constexpr = (len(a_local) == 2 * a_row_count)
-        exact_a_groups: tl.constexpr = (len(a_local) == a_row_count or separate_a_stages)
+        separate_a_stages: tl.constexpr = len(a_local) == 2 * a_row_count
+        exact_a_groups: tl.constexpr = len(a_local) == a_row_count or separate_a_stages
         a_groups_per_chunk: tl.constexpr = 256 // a_group_m
-        a_chunk: tl.constexpr = (stage * a_row_count + row if separate_a_stages else row if exact_a_groups else row //
-                                 a_groups_per_chunk)
-        a_local_row: tl.constexpr = (0 if exact_a_groups else row % a_groups_per_chunk)
+        a_chunk: tl.constexpr = (
+            stage * a_row_count + row
+            if separate_a_stages
+            else row
+            if exact_a_groups
+            else row // a_groups_per_chunk
+        )
+        a_local_row: tl.constexpr = 0 if exact_a_groups else row % a_groups_per_chunk
         tlx.local_store(
             tlx.local_slice(
                 tlx.local_view(
@@ -3520,7 +3717,7 @@ def _wg_wave_grid_fragment_start(
 ):
     row = tl.core._unwrap_if_constexpr(row)
     b_group_count = tl.core._unwrap_if_constexpr(b_group_count)
-    return (2 * row if row < b_group_count else row + b_group_count)
+    return 2 * row if row < b_group_count else row + b_group_count
 
 
 @triton.jit
@@ -3545,13 +3742,16 @@ def _wg_wave_grid_local_load_b(
     dot_b: tl.constexpr,
     b_group_count: tl.constexpr,
 ):
-    return tl.tuple([
-        tlx.local_load(
-            tlx.local_view(b_local[group], stage),
-            layout=dot_b,
-            relaxed=True,
-        ) for group in range(b_group_count)
-    ])
+    return tl.tuple(
+        [
+            tlx.local_load(
+                tlx.local_view(b_local[group], stage),
+                layout=dot_b,
+                relaxed=True,
+            )
+            for group in range(b_group_count)
+        ]
+    )
 
 
 @triton.jit
@@ -3600,26 +3800,62 @@ def _wg_wave_grid_local_load_pgr2_a_half(
     PAIRED_CHUNKS: tl.constexpr = False,
 ):
     separate_stages: tl.constexpr = len(a_local) == 2 * a_row_count
-    exact_groups: tl.constexpr = (len(a_local) == a_row_count or separate_stages)
-    paired_chunks: tl.constexpr = (PAIRED_CHUNKS or (len(a_local) == a_row_count // 2 and a_group_m == 32
-                                                     and a_local[0].shape[0] == 64 and a_local[0].shape[1] == 32))
+    exact_groups: tl.constexpr = len(a_local) == a_row_count or separate_stages
+    paired_chunks: tl.constexpr = PAIRED_CHUNKS or (
+        len(a_local) == a_row_count // 2
+        and a_group_m == 32
+        and a_local[0].shape[0] == 64
+        and a_local[0].shape[1] == 32
+    )
     if paired_chunks:
         tl.static_assert(len(a_local) == a_row_count // 2 and a_group_m == 32)
     groups_per_chunk: tl.constexpr = 256 // a_group_m
-    chunk: tl.constexpr = (row // 2 if paired_chunks else stage * a_row_count +
-                           row if separate_stages else row if exact_groups else row // groups_per_chunk)
-    local_row: tl.constexpr = (row % 2 if paired_chunks else 0 if exact_groups else row % groups_per_chunk)
-    buffer = a_local[chunk] if paired_chunks else tlx.local_view(
-        a_local[chunk],
-        0 if separate_stages else stage,
+    chunk: tl.constexpr = (
+        row // 2
+        if paired_chunks
+        else stage * a_row_count + row
+        if separate_stages
+        else row
+        if exact_groups
+        else row // groups_per_chunk
     )
-    if paired_chunks and len(a_local) == 3 and a_local[0].shape[0] == 64 and a_local[0].shape[1] == 32:
+    local_row: tl.constexpr = (
+        row % 2 if paired_chunks else 0 if exact_groups else row % groups_per_chunk
+    )
+    buffer = (
+        a_local[chunk]
+        if paired_chunks
+        else tlx.local_view(
+            a_local[chunk],
+            0 if separate_stages else stage,
+        )
+    )
+    if (
+        paired_chunks
+        and len(a_local) == 3
+        and a_local[0].shape[0] == 64
+        and a_local[0].shape[1] == 32
+    ):
         read_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
             [(64, 16)],
-            [[0, 1], [0, 2], [0, 4], [0, 8], [0, 16], [32, 0], [1, 0], [2, 0], [4, 0], [8, 0], [16, 0]],
+            [
+                [0, 1],
+                [0, 2],
+                [0, 4],
+                [0, 8],
+                [0, 16],
+                [32, 0],
+                [1, 0],
+                [2, 0],
+                [4, 0],
+                [8, 0],
+                [16, 0],
+            ],
             [64, 32],
         )
-        buffer = tlx.local_reinterpret(buffer, buffer.dtype, [64, 32], layout=read_layout)
+        buffer = tlx.local_reinterpret(
+            buffer, buffer.dtype, [64, 32], layout=read_layout
+        )
     view = tlx.local_slice(
         buffer,
         [local_row * a_group_m, half * 32],
@@ -3640,24 +3876,48 @@ def _wg_wave_grid_local_load_pgr2_b_half(
     WINNER_K32_LAYOUT: tl.constexpr = False,
 ):
     separate_stages: tl.constexpr = len(b_local) == 2 * b_group_count
-    exact_groups: tl.constexpr = (len(b_local) == b_group_count or separate_stages)
+    exact_groups: tl.constexpr = len(b_local) == b_group_count or separate_stages
     groups_per_chunk: tl.constexpr = 256 // b_group_n
-    chunk: tl.constexpr = (stage * b_group_count + group if separate_stages else group if exact_groups else group //
-                           groups_per_chunk)
-    local_group: tl.constexpr = (0 if exact_groups else group % groups_per_chunk)
+    chunk: tl.constexpr = (
+        stage * b_group_count + group
+        if separate_stages
+        else group
+        if exact_groups
+        else group // groups_per_chunk
+    )
+    local_group: tl.constexpr = 0 if exact_groups else group % groups_per_chunk
     buffer = tlx.local_view(
         b_local[chunk],
         0 if separate_stages else stage,
     )
     if WINNER_K32_LAYOUT:
         tl.static_assert(
-            len(b_local) == 1 and b_local[0].shape[0] == 32 and b_local[0].shape[1] == 128 and b_group_count == 4)
+            len(b_local) == 1
+            and b_local[0].shape[0] == 32
+            and b_local[0].shape[1] == 128
+            and b_group_count == 4
+        )
         read_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
             [(128, 16)],
-            [[1, 0], [2, 0], [4, 0], [8, 0], [16, 0], [0, 32], [0, 64], [0, 1], [0, 2], [0, 4], [0, 8], [0, 16]],
+            [
+                [1, 0],
+                [2, 0],
+                [4, 0],
+                [8, 0],
+                [16, 0],
+                [0, 32],
+                [0, 64],
+                [0, 1],
+                [0, 2],
+                [0, 4],
+                [0, 8],
+                [0, 16],
+            ],
             [32, 128],
         )
-        buffer = tlx.local_reinterpret(buffer, buffer.dtype, [32, 128], layout=read_layout)
+        buffer = tlx.local_reinterpret(
+            buffer, buffer.dtype, [32, 128], layout=read_layout
+        )
     view = tlx.local_slice(
         buffer,
         [half * 32, local_group * b_group_n],
@@ -3694,15 +3954,25 @@ def _wg_wave_grid_dot_row(
         index = row * b_group_count + column
         if tl.core._unwrap_if_constexpr(dot_mode) == "logical":
             lhs = tlx.require_layout(a_operand, dot_a, pin=False, _semantic=_semantic)
-            rhs = tlx.require_layout(b_operands[column], dot_b, pin=False, _semantic=_semantic)
-            accumulator = tlx.require_layout(values[index], mma, pin=False, _semantic=_semantic)
+            rhs = tlx.require_layout(
+                b_operands[column], dot_b, pin=False, _semantic=_semantic
+            )
+            accumulator = tlx.require_layout(
+                values[index], mma, pin=False, _semantic=_semantic
+            )
             if tl.core._unwrap_if_constexpr(initialize):
-                accumulator = tlx.zeros(accumulator.shape, tl.float32, layout=mma, _semantic=_semantic)
-            values[index] = tl.dot(lhs, rhs, accumulator, allow_tf32=False, _semantic=_semantic)
+                accumulator = tlx.zeros(
+                    accumulator.shape, tl.float32, layout=mma, _semantic=_semantic
+                )
+            values[index] = tl.dot(
+                lhs, rhs, accumulator, allow_tf32=False, _semantic=_semantic
+            )
         else:
             values[index] = tlx.amd_scheduled_mfma(
                 tlx.require_layout(a_operand, dot_a, pin=False, _semantic=_semantic),
-                tlx.require_layout(b_operands[column], dot_b, pin=False, _semantic=_semantic),
+                tlx.require_layout(
+                    b_operands[column], dot_b, pin=False, _semantic=_semantic
+                ),
                 tlx.require_layout(values[index], mma, pin=False, _semantic=_semantic),
                 accumulator_role=dot_mode,
                 resident_operand=None,
@@ -3811,10 +4081,16 @@ def _wg_wave_grid_dot_at(
     if tl.core._unwrap_if_constexpr(dot_mode) == "logical":
         lhs = tlx.require_layout(a_operand, dot_a, pin=False, _semantic=_semantic)
         rhs = tlx.require_layout(b_operand, dot_b, pin=False, _semantic=_semantic)
-        accumulator = tlx.require_layout(values[index], mma, pin=False, _semantic=_semantic)
+        accumulator = tlx.require_layout(
+            values[index], mma, pin=False, _semantic=_semantic
+        )
         if tl.core._unwrap_if_constexpr(initialize):
-            accumulator = tlx.zeros(accumulator.shape, tl.float32, layout=mma, _semantic=_semantic)
-        values[index] = tl.dot(lhs, rhs, accumulator, allow_tf32=False, _semantic=_semantic)
+            accumulator = tlx.zeros(
+                accumulator.shape, tl.float32, layout=mma, _semantic=_semantic
+            )
+        values[index] = tl.dot(
+            lhs, rhs, accumulator, allow_tf32=False, _semantic=_semantic
+        )
     else:
         values[index] = tlx.amd_scheduled_mfma(
             tlx.require_layout(a_operand, dot_a, pin=False, _semantic=_semantic),
@@ -4014,7 +4290,9 @@ def _wg_wave_grid_pipeline_step_k32(
     future_b = tl.tuple([])
     for row in tl.static_range(a_row_count):
         a_operand = current_a[0]
-        with tlx.warp_pipeline_stage("publish_prefetch_and_read", scope="intra_wave", pair=0):
+        with tlx.warp_pipeline_stage(
+            "publish_prefetch_and_read", scope="intra_wave", pair=0
+        ):
             _wg_wave_grid_local_store_fragment(
                 a_local,
                 b_local,
@@ -4027,36 +4305,41 @@ def _wg_wave_grid_pipeline_step_k32(
                 b_group_n,
             )
             if _wg_wave_grid_fragment_start(row, b_group_count) < b_group_count:
-                future_b += tl.tuple([
-                    _wg_wave_grid_global_load_b(
-                        b_ptr,
-                        pid_n,
-                        future_kb,
-                        _wg_wave_grid_fragment_start(row, b_group_count),
-                        block_n,
-                        block_k,
-                        b_group_n,
-                        stride_bk,
-                        stride_bn,
-                        n,
-                    )
-                ])
+                future_b += tl.tuple(
+                    [
+                        _wg_wave_grid_global_load_b(
+                            b_ptr,
+                            pid_n,
+                            future_kb,
+                            _wg_wave_grid_fragment_start(row, b_group_count),
+                            block_n,
+                            block_k,
+                            b_group_n,
+                            stride_bk,
+                            stride_bn,
+                            n,
+                        )
+                    ]
+                )
             else:
-                future_a += tl.tuple([
-                    _wg_wave_grid_global_load_a(
-                        a_ptr,
-                        pid_m,
-                        future_kb,
-                        _wg_wave_grid_fragment_start(row, b_group_count) - b_group_count,
-                        block_m // a_row_count,
-                        b_group_n,
-                        block_m,
-                        block_k,
-                        stride_am,
-                        stride_ak,
-                        m,
-                    )
-                ])
+                future_a += tl.tuple(
+                    [
+                        _wg_wave_grid_global_load_a(
+                            a_ptr,
+                            pid_m,
+                            future_kb,
+                            _wg_wave_grid_fragment_start(row, b_group_count)
+                            - b_group_count,
+                            block_m // a_row_count,
+                            b_group_n,
+                            block_m,
+                            block_k,
+                            stride_am,
+                            stride_ak,
+                            m,
+                        )
+                    ]
+                )
 
             if row < b_group_count:
                 _wg_wave_grid_local_store_fragment(
@@ -4070,44 +4353,50 @@ def _wg_wave_grid_pipeline_step_k32(
                     block_k,
                     b_group_n,
                 )
-                if (_wg_wave_grid_fragment_start(row, b_group_count) + 1 < b_group_count):
-                    future_b += tl.tuple([
-                        _wg_wave_grid_global_load_b(
-                            b_ptr,
-                            pid_n,
-                            future_kb,
-                            _wg_wave_grid_fragment_start(row, b_group_count) + 1,
-                            block_n,
-                            block_k,
-                            b_group_n,
-                            stride_bk,
-                            stride_bn,
-                            n,
-                        )
-                    ])
+                if _wg_wave_grid_fragment_start(row, b_group_count) + 1 < b_group_count:
+                    future_b += tl.tuple(
+                        [
+                            _wg_wave_grid_global_load_b(
+                                b_ptr,
+                                pid_n,
+                                future_kb,
+                                _wg_wave_grid_fragment_start(row, b_group_count) + 1,
+                                block_n,
+                                block_k,
+                                b_group_n,
+                                stride_bk,
+                                stride_bn,
+                                n,
+                            )
+                        ]
+                    )
                 else:
-                    future_a += tl.tuple([
-                        _wg_wave_grid_global_load_a(
-                            a_ptr,
-                            pid_m,
-                            future_kb,
-                            _wg_wave_grid_fragment_start(row, b_group_count) + 1 - b_group_count,
-                            block_m // a_row_count,
-                            b_group_n,
-                            block_m,
-                            block_k,
-                            stride_am,
-                            stride_ak,
-                            m,
-                        )
-                    ])
+                    future_a += tl.tuple(
+                        [
+                            _wg_wave_grid_global_load_a(
+                                a_ptr,
+                                pid_m,
+                                future_kb,
+                                _wg_wave_grid_fragment_start(row, b_group_count)
+                                + 1
+                                - b_group_count,
+                                block_m // a_row_count,
+                                b_group_n,
+                                block_m,
+                                block_k,
+                                stride_am,
+                                stride_ak,
+                                m,
+                            )
+                        ]
+                    )
 
             # If M has fewer rows than B has groups, two publications per row
             # leave a short A tail. Keep it inside the final bounded window.
             if row == a_row_count - 1 and a_row_count < b_group_count:
                 for tail in tl.static_range(
-                        2 * a_row_count,
-                        a_row_count + b_group_count,
+                    2 * a_row_count,
+                    a_row_count + b_group_count,
                 ):
                     _wg_wave_grid_local_store_fragment(
                         a_local,
@@ -4120,21 +4409,23 @@ def _wg_wave_grid_pipeline_step_k32(
                         block_k,
                         b_group_n,
                     )
-                    future_a += tl.tuple([
-                        _wg_wave_grid_global_load_a(
-                            a_ptr,
-                            pid_m,
-                            future_kb,
-                            tail - b_group_count,
-                            block_m // a_row_count,
-                            b_group_n,
-                            block_m,
-                            block_k,
-                            stride_am,
-                            stride_ak,
-                            m,
-                        )
-                    ])
+                    future_a += tl.tuple(
+                        [
+                            _wg_wave_grid_global_load_a(
+                                a_ptr,
+                                pid_m,
+                                future_kb,
+                                tail - b_group_count,
+                                block_m // a_row_count,
+                                b_group_n,
+                                block_m,
+                                block_k,
+                                stride_am,
+                                stride_ak,
+                                m,
+                            )
+                        ]
+                    )
 
             if row + 2 < a_row_count:
                 following_a = _wg_wave_grid_local_load_a(
@@ -4164,7 +4455,12 @@ def _wg_wave_grid_pipeline_step_k32(
 
     tl.debug_barrier()
     current_b = _wg_wave_grid_local_load_b(b_local, next_stage, dot_b, b_group_count)
-    current_a = tl.tuple([_wg_wave_grid_local_load_a(a_local, next_stage, row, a_row_count, dot_a) for row in range(2)])
+    current_a = tl.tuple(
+        [
+            _wg_wave_grid_local_load_a(a_local, next_stage, row, a_row_count, dot_a)
+            for row in range(2)
+        ]
+    )
     return accumulators, future_a, future_b, current_a, current_b
 
 
@@ -4289,12 +4585,18 @@ def _wg_wave_grid_compute_stage_k64(
 ):
     """Consume both K32 halves of one regular K64 operand tile."""
     for half in tl.static_range(2):
-        b_operands = tl.tuple([
-            _wg_wave_grid_local_load_b_half(b_local, stage, group, half, b_group_n, dot_b)
-            for group in range(b_group_count)
-        ])
+        b_operands = tl.tuple(
+            [
+                _wg_wave_grid_local_load_b_half(
+                    b_local, stage, group, half, b_group_n, dot_b
+                )
+                for group in range(b_group_count)
+            ]
+        )
         for row in tl.static_range(a_row_count):
-            a_operand = _wg_wave_grid_local_load_a_half(a_local, stage, row, half, a_group_m, dot_a)
+            a_operand = _wg_wave_grid_local_load_a_half(
+                a_local, stage, row, half, a_group_m, dot_a
+            )
             accumulators = _wg_wave_grid_dot_row(
                 a_operand,
                 b_operands,
@@ -4461,12 +4763,18 @@ def _wg_grouped_square_k64_compute_stage(
     dot_mode: tl.constexpr = "persistent",
 ):
     for half in tl.static_range(2):
-        b_operands = tl.tuple([
-            _wg_grouped_square_k64_local_load_b_half(b_local, stage, group, half, fragment_count, dot_b)
-            for group in range(fragment_count)
-        ])
+        b_operands = tl.tuple(
+            [
+                _wg_grouped_square_k64_local_load_b_half(
+                    b_local, stage, group, half, fragment_count, dot_b
+                )
+                for group in range(fragment_count)
+            ]
+        )
         for row in tl.static_range(fragment_count):
-            a_operand = _wg_grouped_square_k64_local_load_a_half(a_local, stage, row, half, fragment_count, dot_a)
+            a_operand = _wg_grouped_square_k64_local_load_a_half(
+                a_local, stage, row, half, fragment_count, dot_a
+            )
             accumulators = _wg_wave_grid_dot_row(
                 a_operand,
                 b_operands,
@@ -4525,7 +4833,7 @@ def _wg_logical_rect_k64_direct_pgr2_step(
     mfma_count: tl.constexpr = a_row_count * b_group_count
     operand_count: tl.constexpr = a_row_count + b_group_count
     tl.static_assert(read_cover_sixteenths >= 1 and read_cover_sixteenths <= 15)
-    first_prefix: tl.constexpr = (mfma_count * read_cover_sixteenths // 16)
+    first_prefix: tl.constexpr = mfma_count * read_cover_sixteenths // 16
     second_suffix: tl.constexpr = mfma_count - first_prefix
     tl.static_assert(mfma_count > 0)
 
@@ -4561,20 +4869,38 @@ def _wg_logical_rect_k64_direct_pgr2_step(
             dot_mode=dot_mode,
         )
 
-    a_direct_load_count: tl.constexpr = ((block_m + direct_chunk - 1) //
-                                         direct_chunk if len(a_local) == 1 else len(a_local))
-    b_direct_load_count: tl.constexpr = ((block_n + direct_chunk - 1) //
-                                         direct_chunk if len(b_local) == 1 else len(b_local))
-    direct_load_count: tl.constexpr = (a_direct_load_count + b_direct_load_count)
-    grouped_fine_loads: tl.constexpr = (direct_chunk == 32
-                                        and ((len(a_local) == 1 and len(b_local) == 1) or
-                                             (a_local[0].shape[0] == 32 and b_local[0].shape[1] == 32)))
-    fine_group_size: tl.constexpr = (2 if len(a_local) > 1 else 4)
-    direct_group_count: tl.constexpr = (((a_direct_load_count + fine_group_size - 1) // fine_group_size +
-                                         (b_direct_load_count + fine_group_size - 1) // fine_group_size)
-                                        if grouped_fine_loads else direct_load_count)
-    refill_tail_advance: tl.constexpr = (3 if len(a_local) == 5 and len(b_local) == 8 and a_local[0].shape[0] == 32
-                                         and b_local[0].shape[1] == 32 else 0)
+    a_direct_load_count: tl.constexpr = (
+        (block_m + direct_chunk - 1) // direct_chunk
+        if len(a_local) == 1
+        else len(a_local)
+    )
+    b_direct_load_count: tl.constexpr = (
+        (block_n + direct_chunk - 1) // direct_chunk
+        if len(b_local) == 1
+        else len(b_local)
+    )
+    direct_load_count: tl.constexpr = a_direct_load_count + b_direct_load_count
+    grouped_fine_loads: tl.constexpr = direct_chunk == 32 and (
+        (len(a_local) == 1 and len(b_local) == 1)
+        or (a_local[0].shape[0] == 32 and b_local[0].shape[1] == 32)
+    )
+    fine_group_size: tl.constexpr = 2 if len(a_local) > 1 else 4
+    direct_group_count: tl.constexpr = (
+        (
+            (a_direct_load_count + fine_group_size - 1) // fine_group_size
+            + (b_direct_load_count + fine_group_size - 1) // fine_group_size
+        )
+        if grouped_fine_loads
+        else direct_load_count
+    )
+    refill_tail_advance: tl.constexpr = (
+        3
+        if len(a_local) == 5
+        and len(b_local) == 8
+        and a_local[0].shape[0] == 32
+        and b_local[0].shape[1] == 32
+        else 0
+    )
     # A positive refill/read window selects the merged steady-state schedule
     # below. Retire K(t+1) before issuing K(t+2), then use one
     # barrier both to publish K(t+1) and to prove that current_stage is no
@@ -4597,11 +4923,13 @@ def _wg_logical_rect_k64_direct_pgr2_step(
         next_b = tl.tuple([])
         reads_per_group: tl.constexpr = refill_read_window
         groups: tl.constexpr = (operand_count + reads_per_group - 1) // reads_per_group
-        remaining_mfmas: tl.constexpr = (2 * mfma_count - first_prefix)
-        with tlx.warp_pipeline_stage("direct_pgr2_merged_memory", scope="intra_wave", pair=0):
+        remaining_mfmas: tl.constexpr = 2 * mfma_count - first_prefix
+        with tlx.warp_pipeline_stage(
+            "direct_pgr2_merged_memory", scope="intra_wave", pair=0
+        ):
             for group in tl.static_range(groups):
                 for load in tl.static_range(
-                        group * direct_load_count // groups,
+                    group * direct_load_count // groups,
                     (group + 1) * direct_load_count // groups,
                 ):
                     _wg_logical_rect_k64_direct_load_chunk(
@@ -4628,7 +4956,7 @@ def _wg_logical_rect_k64_direct_pgr2_step(
                         b_cache_cg=b_cache_cg,
                     )
                 for read in tl.static_range(
-                        group * operand_count // groups,
+                    group * operand_count // groups,
                     (group + 1) * operand_count // groups,
                 ):
                     if a_is_smaller:
@@ -4673,7 +5001,9 @@ def _wg_logical_rect_k64_direct_pgr2_step(
                                 dot_a,
                             )
                             next_a += tl.tuple([value])
-        with tlx.warp_pipeline_stage("direct_pgr2_merged_compute", scope="intra_wave", pair=0):
+        with tlx.warp_pipeline_stage(
+            "direct_pgr2_merged_compute", scope="intra_wave", pair=0
+        ):
             accumulators = _wg_wave_grid_dot_two_half_range(
                 current_a,
                 current_b,
@@ -4717,7 +5047,9 @@ def _wg_logical_rect_k64_direct_pgr2_step(
                 a_cache_cg=a_cache_cg,
                 b_cache_cg=b_cache_cg,
             )
-    with tlx.warp_pipeline_stage("direct_pgr2_compute_refill", scope="intra_wave", pair=1):
+    with tlx.warp_pipeline_stage(
+        "direct_pgr2_compute_refill", scope="intra_wave", pair=1
+    ):
         accumulators = _wg_wave_grid_dot_two_half_range(
             current_a,
             current_b,
@@ -4752,7 +5084,9 @@ def _wg_logical_rect_k64_direct_pgr2_step(
             dot_a,
             dot_b,
         )
-    with tlx.warp_pipeline_stage("direct_pgr2_compute_next", scope="intra_wave", pair=2):
+    with tlx.warp_pipeline_stage(
+        "direct_pgr2_compute_next", scope="intra_wave", pair=2
+    ):
         accumulators = _wg_wave_grid_dot_column_major_range(
             second_a,
             second_b,
@@ -4847,7 +5181,7 @@ def _wg_logical_rect_k64_direct_pgr2_finish(
         )
 
     with tlx.warp_pipeline_stage("direct_pgr2_finish_final", scope="intra_wave"):
-        final_second_a, final_second_b = (_wg_logical_rect_k64_local_load_operand_half(
+        final_second_a, final_second_b = _wg_logical_rect_k64_local_load_operand_half(
             a_local,
             b_local,
             final_stage,
@@ -4858,7 +5192,7 @@ def _wg_logical_rect_k64_direct_pgr2_finish(
             b_group_count,
             dot_a,
             dot_b,
-        ))
+        )
         accumulators = _wg_wave_grid_dot_column_major_range(
             final_a,
             final_b,
@@ -4968,18 +5302,30 @@ def _wg_logical_rect_k64_compute_tile_direct_pgr2(
         a_cache_cg=a_cache_cg,
         b_cache_cg=b_cache_cg,
     )
-    a_direct_load_count: tl.constexpr = ((block_m + direct_chunk - 1) //
-                                         direct_chunk if len(a_local) == 1 else len(a_local))
-    b_direct_load_count: tl.constexpr = ((block_n + direct_chunk - 1) //
-                                         direct_chunk if len(b_local) == 1 else len(b_local))
-    direct_load_count: tl.constexpr = (a_direct_load_count + b_direct_load_count)
-    grouped_fine_loads: tl.constexpr = (direct_chunk == 32
-                                        and ((len(a_local) == 1 and len(b_local) == 1) or
-                                             (a_local[0].shape[0] == 32 and b_local[0].shape[1] == 32)))
-    fine_group_size: tl.constexpr = (2 if len(a_local) > 1 else 4)
-    direct_group_count: tl.constexpr = (((a_direct_load_count + fine_group_size - 1) // fine_group_size +
-                                         (b_direct_load_count + fine_group_size - 1) // fine_group_size)
-                                        if grouped_fine_loads else direct_load_count)
+    a_direct_load_count: tl.constexpr = (
+        (block_m + direct_chunk - 1) // direct_chunk
+        if len(a_local) == 1
+        else len(a_local)
+    )
+    b_direct_load_count: tl.constexpr = (
+        (block_n + direct_chunk - 1) // direct_chunk
+        if len(b_local) == 1
+        else len(b_local)
+    )
+    direct_load_count: tl.constexpr = a_direct_load_count + b_direct_load_count
+    grouped_fine_loads: tl.constexpr = direct_chunk == 32 and (
+        (len(a_local) == 1 and len(b_local) == 1)
+        or (a_local[0].shape[0] == 32 and b_local[0].shape[1] == 32)
+    )
+    fine_group_size: tl.constexpr = 2 if len(a_local) > 1 else 4
+    direct_group_count: tl.constexpr = (
+        (
+            (a_direct_load_count + fine_group_size - 1) // fine_group_size
+            + (b_direct_load_count + fine_group_size - 1) // fine_group_size
+        )
+        if grouped_fine_loads
+        else direct_load_count
+    )
     tlx.async_load_wait_group(direct_group_count)
     tl.debug_barrier()
     # Keep the longer-lived complete operand set on the smaller side of a
@@ -4997,8 +5343,12 @@ def _wg_logical_rect_k64_compute_tile_direct_pgr2(
         dot_b,
     )
     accumulators = tl.tuple(
-        [tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma) for _ in range(a_row_count * b_group_count)])
-    accumulators, current_a, current_b = (_wg_logical_rect_k64_direct_pgr2_step(
+        [
+            tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma)
+            for _ in range(a_row_count * b_group_count)
+        ]
+    )
+    accumulators, current_a, current_b = _wg_logical_rect_k64_direct_pgr2_step(
         a_ptr,
         b_ptr,
         pid_m,
@@ -5034,7 +5384,7 @@ def _wg_logical_rect_k64_compute_tile_direct_pgr2(
         dot_mode=dot_mode,
         a_cache_cg=a_cache_cg,
         b_cache_cg=b_cache_cg,
-    ))
+    )
     if k_blocks == 3:
         return _wg_logical_rect_k64_direct_pgr2_finish(
             a_local,
@@ -5053,7 +5403,7 @@ def _wg_logical_rect_k64_compute_tile_direct_pgr2(
             0,
             dot_mode=dot_mode,
         )
-    accumulators, current_a, current_b = (_wg_logical_rect_k64_direct_pgr2_step(
+    accumulators, current_a, current_b = _wg_logical_rect_k64_direct_pgr2_step(
         a_ptr,
         b_ptr,
         pid_m,
@@ -5088,15 +5438,15 @@ def _wg_logical_rect_k64_compute_tile_direct_pgr2(
         dot_mode=dot_mode,
         a_cache_cg=a_cache_cg,
         b_cache_cg=b_cache_cg,
-    ))
+    )
     for kb in tl.range(
-            2,
-            k_blocks - 2,
-            2,
-            num_stages=1,
-            loop_unroll_factor=loop_unroll_factor,
+        2,
+        k_blocks - 2,
+        2,
+        num_stages=1,
+        loop_unroll_factor=loop_unroll_factor,
     ):
-        accumulators, current_a, current_b = (_wg_logical_rect_k64_direct_pgr2_step(
+        accumulators, current_a, current_b = _wg_logical_rect_k64_direct_pgr2_step(
             a_ptr,
             b_ptr,
             pid_m,
@@ -5131,8 +5481,8 @@ def _wg_logical_rect_k64_compute_tile_direct_pgr2(
             dot_mode=dot_mode,
             a_cache_cg=a_cache_cg,
             b_cache_cg=b_cache_cg,
-        ))
-        accumulators, current_a, current_b = (_wg_logical_rect_k64_direct_pgr2_step(
+        )
+        accumulators, current_a, current_b = _wg_logical_rect_k64_direct_pgr2_step(
             a_ptr,
             b_ptr,
             pid_m,
@@ -5167,7 +5517,7 @@ def _wg_logical_rect_k64_compute_tile_direct_pgr2(
             dot_mode=dot_mode,
             a_cache_cg=a_cache_cg,
             b_cache_cg=b_cache_cg,
-        ))
+        )
 
     return _wg_logical_rect_k64_direct_pgr2_finish(
         a_local,
@@ -5198,8 +5548,15 @@ def _wg_logical_rect_k64_local_load_a_half(
     dot_a: tl.constexpr,
 ):
     """Load one logical A fragment from its LDS backing chunk."""
-    chunk_rows: tl.constexpr = (256 if len(a_local) == 1 else (32 if a_local[0].shape[0] == 32 else
-                                                               (64 if a_local[0].shape[0] == 64 else 128)))
+    chunk_rows: tl.constexpr = (
+        256
+        if len(a_local) == 1
+        else (
+            32
+            if a_local[0].shape[0] == 32
+            else (64 if a_local[0].shape[0] == 64 else 128)
+        )
+    )
     rows_per_chunk: tl.constexpr = chunk_rows // a_group_m
     buffer: tl.constexpr = row // rows_per_chunk
     local_row: tl.constexpr = (row % rows_per_chunk) * a_group_m
@@ -5224,8 +5581,15 @@ def _wg_logical_rect_k64_local_load_b_half(
     dot_b: tl.constexpr,
 ):
     """Load one logical B fragment from its LDS backing chunk."""
-    chunk_columns: tl.constexpr = (256 if len(b_local) == 1 else (32 if b_local[0].shape[1] == 32 else
-                                                                  (64 if b_local[0].shape[1] == 64 else 128)))
+    chunk_columns: tl.constexpr = (
+        256
+        if len(b_local) == 1
+        else (
+            32
+            if b_local[0].shape[1] == 32
+            else (64 if b_local[0].shape[1] == 64 else 128)
+        )
+    )
     groups_per_chunk: tl.constexpr = chunk_columns // b_group_n
     buffer: tl.constexpr = group // groups_per_chunk
     local_column: tl.constexpr = (group % groups_per_chunk) * b_group_n
@@ -5340,101 +5704,162 @@ def _wg_logical_rect_k64_allocate_direct_operand(
         bases128: tl.constexpr = _wg_B_BASES_64X128
         bases64: tl.constexpr = _wg_B_BASES_64X64
 
-    if (is_a and logical_extent > 128 and logical_extent < 192 and logical_extent % 32 == 0 and not pack_chunks
-            and _semantic.builder.options.num_warps == 4):
+    if (
+        is_a
+        and logical_extent > 128
+        and logical_extent < 192
+        and logical_extent % 32 == 0
+        and not pack_chunks
+        and _semantic.builder.options.num_warps == 4
+    ):
         tail_extent: tl.constexpr = logical_extent - 128
         tail_shape: tl.constexpr = [tail_extent, 64]
-        main_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases([(512, 16)], bases128, shape128)
-        tail_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_identity_for([(512, 16)], tail_shape,
-                                                                                        order=order)
-        return tl.tuple([
-            tlx.local_alloc(shape128, element_type, local_stages, layout=main_layout, _semantic=_semantic),
-            tlx.local_alloc(tail_shape, element_type, local_stages, layout=tail_layout, _semantic=_semantic),
-        ])
+        main_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+            [(512, 16)], bases128, shape128
+        )
+        tail_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_identity_for(
+            [(512, 16)], tail_shape, order=order
+        )
+        return tl.tuple(
+            [
+                tlx.local_alloc(
+                    shape128,
+                    element_type,
+                    local_stages,
+                    layout=main_layout,
+                    _semantic=_semantic,
+                ),
+                tlx.local_alloc(
+                    tail_shape,
+                    element_type,
+                    local_stages,
+                    layout=tail_layout,
+                    _semantic=_semantic,
+                ),
+            ]
+        )
 
     if logical_extent <= 128:
         if pack_chunks:
-            small_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_identity_for([(512, 16)], shape128,
-                                                                                              order=order))
+            small_layout: tl.constexpr = (
+                tlx.padded_shared_layout_encoding.with_identity_for(
+                    [(512, 16)], shape128, order=order
+                )
+            )
         else:
-            small_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_bases([(512, 16)], bases128, shape128))
+            small_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+                [(512, 16)], bases128, shape128
+            )
         return tl.tuple(
-            [tlx.local_alloc(
-                shape128,
-                element_type,
-                local_stages,
-                layout=small_layout,
-                _semantic=_semantic,
-            )])
+            [
+                tlx.local_alloc(
+                    shape128,
+                    element_type,
+                    local_stages,
+                    layout=small_layout,
+                    _semantic=_semantic,
+                )
+            ]
+        )
 
     if pack_chunks:
-        packed_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_identity_for([(512, 16)], shape256,
-                                                                                           order=order))
+        packed_layout: tl.constexpr = (
+            tlx.padded_shared_layout_encoding.with_identity_for(
+                [(512, 16)], shape256, order=order
+            )
+        )
         return tl.tuple(
-            [tlx.local_alloc(
-                shape256,
-                element_type,
-                local_stages,
-                layout=packed_layout,
-                _semantic=_semantic,
-            )])
+            [
+                tlx.local_alloc(
+                    shape256,
+                    element_type,
+                    local_stages,
+                    layout=packed_layout,
+                    _semantic=_semantic,
+                )
+            ]
+        )
 
     if logical_extent == 256 and direct_chunk == 32:
-        chunk32_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_identity_for([(512, 16)], shape32,
-                                                                                            order=order))
-        return tl.tuple([
-            tlx.local_alloc(
-                shape32,
-                element_type,
-                local_stages,
-                layout=chunk32_layout,
-                _semantic=_semantic,
-            ) for _ in range(8)
-        ])
+        chunk32_layout: tl.constexpr = (
+            tlx.padded_shared_layout_encoding.with_identity_for(
+                [(512, 16)], shape32, order=order
+            )
+        )
+        return tl.tuple(
+            [
+                tlx.local_alloc(
+                    shape32,
+                    element_type,
+                    local_stages,
+                    layout=chunk32_layout,
+                    _semantic=_semantic,
+                )
+                for _ in range(8)
+            ]
+        )
 
-    layout64: tl.constexpr = (tlx.padded_shared_layout_encoding.with_bases([(512, 16)], _wg_A_BASES_64X64, shape64) if
-                              n_contiguous else tlx.padded_shared_layout_encoding.with_bases([(512,
-                                                                                               16)], bases64, shape64))
+    layout64: tl.constexpr = (
+        tlx.padded_shared_layout_encoding.with_bases(
+            [(512, 16)], _wg_A_BASES_64X64, shape64
+        )
+        if n_contiguous
+        else tlx.padded_shared_layout_encoding.with_bases([(512, 16)], bases64, shape64)
+    )
     if logical_extent == 256 and direct_chunk == 64:
-        return tl.tuple([
-            tlx.local_alloc(
-                shape64,
-                element_type,
-                local_stages,
-                layout=layout64,
-                _semantic=_semantic,
-            ) for _ in range(4)
-        ])
+        return tl.tuple(
+            [
+                tlx.local_alloc(
+                    shape64,
+                    element_type,
+                    local_stages,
+                    layout=layout64,
+                    _semantic=_semantic,
+                )
+                for _ in range(4)
+            ]
+        )
 
-    layout128: tl.constexpr = (tlx.padded_shared_layout_encoding.with_bases([(512, 16)], _wg_N_BASES_64X128, shape128)
-                               if n_contiguous else tlx.padded_shared_layout_encoding.with_bases([(512, 16)], bases128,
-                                                                                                 shape128))
+    layout128: tl.constexpr = (
+        tlx.padded_shared_layout_encoding.with_bases(
+            [(512, 16)], _wg_N_BASES_64X128, shape128
+        )
+        if n_contiguous
+        else tlx.padded_shared_layout_encoding.with_bases(
+            [(512, 16)], bases128, shape128
+        )
+    )
     if logical_extent == 192:
-        return tl.tuple([
+        return tl.tuple(
+            [
+                tlx.local_alloc(
+                    shape128,
+                    element_type,
+                    local_stages,
+                    layout=layout128,
+                    _semantic=_semantic,
+                ),
+                tlx.local_alloc(
+                    shape64,
+                    element_type,
+                    local_stages,
+                    layout=layout64,
+                    _semantic=_semantic,
+                ),
+            ]
+        )
+    return tl.tuple(
+        [
             tlx.local_alloc(
                 shape128,
                 element_type,
                 local_stages,
                 layout=layout128,
                 _semantic=_semantic,
-            ),
-            tlx.local_alloc(
-                shape64,
-                element_type,
-                local_stages,
-                layout=layout64,
-                _semantic=_semantic,
-            ),
-        ])
-    return tl.tuple([
-        tlx.local_alloc(
-            shape128,
-            element_type,
-            local_stages,
-            layout=layout128,
-            _semantic=_semantic,
-        ) for _ in range(2)
-    ])
+            )
+            for _ in range(2)
+        ]
+    )
 
 
 @tl.core.builtin
@@ -5448,11 +5873,21 @@ def _wg_logical_rect_k128_allocate_direct_operand(
     logical_extent = tl.core._unwrap_if_constexpr(logical_extent)
     is_a = tl.core._unwrap_if_constexpr(is_a)
     if is_a and logical_extent <= 64:
-        layout64: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases([(512, 16)], _wg_A_BASES_64X64, [64, 64])
-        return tl.tuple([
-            tlx.local_alloc((64, 64), element_type, tl.constexpr(1), layout=layout64, _semantic=_semantic)
-            for _ in range(4)
-        ])
+        layout64: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+            [(512, 16)], _wg_A_BASES_64X64, [64, 64]
+        )
+        return tl.tuple(
+            [
+                tlx.local_alloc(
+                    (64, 64),
+                    element_type,
+                    tl.constexpr(1),
+                    layout=layout64,
+                    _semantic=_semantic,
+                )
+                for _ in range(4)
+            ]
+        )
     chunks_per_half = 1 if logical_extent <= 128 else 2
     buffers = []
     # A K128 stage contains two K64 halves.  Keeping each half in its own
@@ -5506,10 +5941,16 @@ def _wg_wave_grid_allocate_pgr2_operand(
         # identity preserves the intended phase separation across stages.
         identity = [(2 * block_k if is_a else 2 * group_extent, 16)]
     else:
-        identity = ([(64, 16)] if group_extent == 16 else ([(512, 16)] if group_extent == 32 else [(256, 16)]))
-    shape = ([padded_extent, block_k] if is_a else [block_k, padded_extent])
+        identity = (
+            [(64, 16)]
+            if group_extent == 16
+            else ([(512, 16)] if group_extent == 32 else [(256, 16)])
+        )
+    shape = [padded_extent, block_k] if is_a else [block_k, padded_extent]
     order = [1, 0] if is_a or n_contiguous else [0, 1]
-    layout = tlx.padded_shared_layout_encoding.with_identity_for(identity, shape, order=order)
+    layout = tlx.padded_shared_layout_encoding.with_identity_for(
+        identity, shape, order=order
+    )
     return tlx.local_alloc(
         shape,
         element_type,
@@ -5552,7 +5993,8 @@ def _wg_wave_grid_allocate_pgr2_operand_chunks(
                 element_type,
                 n_contiguous,
                 _semantic=_semantic,
-            ))
+            )
+        )
     return tl.tuple(chunks)
 
 
@@ -5573,15 +6015,28 @@ def _wg_wave_grid_allocate_pgr2_single_buffer_operand(
     contiguous = tl.core._unwrap_if_constexpr(n_contiguous)
     assert extent % group == 0 and group in (16, 32, 64)
     assert not contiguous or not left
-    identity = ([(512, 16)] if contiguous else [(64, 16)] if group == 16 else [(512, 16)] if group == 32 else [(256,
-                                                                                                                16)])
+    identity = (
+        [(512, 16)]
+        if contiguous
+        else [(64, 16)]
+        if group == 16
+        else [(512, 16)]
+        if group == 32
+        else [(256, 16)]
+    )
     shape = [group, reduction] if left else [reduction, group]
     order = [1, 0] if left or contiguous else [0, 1]
-    layout = tlx.padded_shared_layout_encoding.with_identity_for(identity, shape, order=order)
-    return tl.tuple([
-        tlx.local_alloc(shape, element_type, tl.constexpr(1), layout=layout, _semantic=_semantic)
-        for _ in range(extent // group)
-    ])
+    layout = tlx.padded_shared_layout_encoding.with_identity_for(
+        identity, shape, order=order
+    )
+    return tl.tuple(
+        [
+            tlx.local_alloc(
+                shape, element_type, tl.constexpr(1), layout=layout, _semantic=_semantic
+            )
+            for _ in range(extent // group)
+        ]
+    )
 
 
 @tl.core.builtin
@@ -5605,22 +6060,33 @@ def _wg_wave_grid_allocate_pgr2_double_buffer_operand(
     # A PGR2 group is read twice, one K32 half at a time.  Padding at two
     # contiguous rows keeps those half-tile reads on distinct LDS banks while
     # preserving a regular layout for every supported wave geometry.
-    identity = ([(512, 16)] if n_contiguous else [(
-        2 * block_k if is_a else 2 * group_extent,
-        16,
-    )])
-    shape = ([group_extent, block_k] if is_a else [block_k, group_extent])
+    identity = (
+        [(512, 16)]
+        if n_contiguous
+        else [
+            (
+                2 * block_k if is_a else 2 * group_extent,
+                16,
+            )
+        ]
+    )
+    shape = [group_extent, block_k] if is_a else [block_k, group_extent]
     order = [1, 0] if is_a or n_contiguous else [0, 1]
-    layout = tlx.padded_shared_layout_encoding.with_identity_for(identity, shape, order=order)
-    return tl.tuple([
-        tlx.local_alloc(
-            shape,
-            element_type,
-            tl.constexpr(1),
-            layout=layout,
-            _semantic=_semantic,
-        ) for _ in range(2 * group_count)
-    ])
+    layout = tlx.padded_shared_layout_encoding.with_identity_for(
+        identity, shape, order=order
+    )
+    return tl.tuple(
+        [
+            tlx.local_alloc(
+                shape,
+                element_type,
+                tl.constexpr(1),
+                layout=layout,
+                _semantic=_semantic,
+            )
+            for _ in range(2 * group_count)
+        ]
+    )
 
 
 @triton.jit
@@ -5655,8 +6121,7 @@ def _wg_logical_rect_k64_direct_load_extent(
             source += kb * 64 * stride_k
         absolute_outer = pid * block_extent + local_outer
         outer = tl.where(
-            (local_outer < block_extent)
-            & (absolute_outer < logical_extent),
+            (local_outer < block_extent) & (absolute_outer < logical_extent),
             absolute_outer - safe_outer_base,
             0,
         )
@@ -5670,15 +6135,20 @@ def _wg_logical_rect_k64_direct_load_extent(
 
     if is_a:
         if scalar_k_base:
-            offsets = (outer[:, None] * stride_outer + reduction[None, :] * stride_k)
+            offsets = outer[:, None] * stride_outer + reduction[None, :] * stride_k
         else:
-            offsets = (outer[:, None] * stride_outer + (kb * 64 + reduction[None, :]) * stride_k)
+            offsets = (
+                outer[:, None] * stride_outer
+                + (kb * 64 + reduction[None, :]) * stride_k
+            )
         offsets = tl.max_contiguous(tl.multiple_of(offsets, (1, 8)), (1, 8))
     else:
         if scalar_k_base:
-            offsets = (reduction[:, None] * stride_k + outer[None, :] * stride_outer)
+            offsets = reduction[:, None] * stride_k + outer[None, :] * stride_outer
         else:
-            offsets = ((kb * 64 + reduction[:, None]) * stride_k + outer[None, :] * stride_outer)
+            offsets = (kb * 64 + reduction[:, None]) * stride_k + outer[
+                None, :
+            ] * stride_outer
         if stride_outer == 1:
             offsets = tl.max_contiguous(tl.multiple_of(offsets, (1, 8)), (1, 8))
         else:
@@ -5688,9 +6158,15 @@ def _wg_logical_rect_k64_direct_load_extent(
     # The M279/N8192 production plan reuses its compact A working set across
     # many N tiles while B is a one-pass 32 MiB stream.  Keep A in L1 and
     # bypass L1 for B so cold-cache runs do not evict the reusable operand.
-    cache_modifier: tl.constexpr = (".cg" if (is_a and a_cache_cg) or
-                                    (not is_a and (b_cache_cg or
-                                                   (logical_extent == 8192 and block_extent == 128))) else "")
+    cache_modifier: tl.constexpr = (
+        ".cg"
+        if (is_a and a_cache_cg)
+        or (
+            not is_a
+            and (b_cache_cg or (logical_extent == 8192 and block_extent == 128))
+        )
+        else ""
+    )
     tlx.buffer_load_to_local(
         destination,
         source,
@@ -5734,8 +6210,7 @@ def _wg_logical_rect_k64_direct_load_packed_chunk(
         source += safe_outer_base.to(tl.int64) * stride_outer
         absolute_outer = pid * block_extent + local_outer
         outer = tl.where(
-            (local_outer < block_extent)
-            & (absolute_outer < logical_extent),
+            (local_outer < block_extent) & (absolute_outer < logical_extent),
             absolute_outer - safe_outer_base,
             0,
         )
@@ -5748,25 +6223,34 @@ def _wg_logical_rect_k64_direct_load_packed_chunk(
         )
 
     if is_a:
-        offsets = (outer[:, None] * stride_outer + reduction[None, :] * stride_k)
+        offsets = outer[:, None] * stride_outer + reduction[None, :] * stride_k
         offsets = tl.max_contiguous(tl.multiple_of(offsets, (1, 8)), (1, 8))
         if chunk_extent == 32:
-            offset_layout: tl.constexpr = (_wg_A_OFFSET_LAYOUT_32X64_8W
-                                           if warps_per_cta == 8 else _wg_A_OFFSET_LAYOUT_32X64_4W)
+            offset_layout: tl.constexpr = (
+                _wg_A_OFFSET_LAYOUT_32X64_8W
+                if warps_per_cta == 8
+                else _wg_A_OFFSET_LAYOUT_32X64_4W
+            )
         elif chunk_extent == 64:
-            offset_layout: tl.constexpr = (_wg_A_OFFSET_LAYOUT_64X64_8W
-                                           if warps_per_cta == 8 else _wg_A_OFFSET_LAYOUT_64X64_4W)
+            offset_layout: tl.constexpr = (
+                _wg_A_OFFSET_LAYOUT_64X64_8W
+                if warps_per_cta == 8
+                else _wg_A_OFFSET_LAYOUT_64X64_4W
+            )
         else:
             tl.static_assert(chunk_extent == 128)
-            offset_layout: tl.constexpr = (_wg_A_OFFSET_LAYOUT_128X64_8W
-                                           if warps_per_cta == 8 else _wg_A_OFFSET_LAYOUT_128X64_4W)
+            offset_layout: tl.constexpr = (
+                _wg_A_OFFSET_LAYOUT_128X64_8W
+                if warps_per_cta == 8
+                else _wg_A_OFFSET_LAYOUT_128X64_4W
+            )
         destination = tlx.local_slice(
             tlx.local_view(local, stage),
             [chunk * chunk_extent, 0],
             [chunk_extent, 64],
         )
     else:
-        offsets = (reduction[:, None] * stride_k + outer[None, :] * stride_outer)
+        offsets = reduction[:, None] * stride_k + outer[None, :] * stride_outer
         if stride_outer == 1:
             offsets = tl.max_contiguous(tl.multiple_of(offsets, (1, 8)), (1, 8))
         else:
@@ -5776,23 +6260,39 @@ def _wg_logical_rect_k64_direct_load_packed_chunk(
                 tl.static_assert(warps_per_cta == 4)
                 offset_layout: tl.constexpr = _wg_A_OFFSET_LAYOUT_64X32
             else:
-                offset_layout: tl.constexpr = (_wg_B_OFFSET_LAYOUT_64X32_8W
-                                               if warps_per_cta == 8 else _wg_B_OFFSET_LAYOUT_64X32_4W)
+                offset_layout: tl.constexpr = (
+                    _wg_B_OFFSET_LAYOUT_64X32_8W
+                    if warps_per_cta == 8
+                    else _wg_B_OFFSET_LAYOUT_64X32_4W
+                )
         elif chunk_extent == 64:
-            offset_layout: tl.constexpr = (_wg_B_OFFSET_LAYOUT_64X64_8W
-                                           if warps_per_cta == 8 else _wg_B_OFFSET_LAYOUT_64X64_4W)
+            offset_layout: tl.constexpr = (
+                _wg_B_OFFSET_LAYOUT_64X64_8W
+                if warps_per_cta == 8
+                else _wg_B_OFFSET_LAYOUT_64X64_4W
+            )
         else:
             tl.static_assert(chunk_extent == 128)
-            offset_layout: tl.constexpr = (_wg_B_OFFSET_LAYOUT_64X128_8W
-                                           if warps_per_cta == 8 else _wg_B_OFFSET_LAYOUT_64X128_4W)
+            offset_layout: tl.constexpr = (
+                _wg_B_OFFSET_LAYOUT_64X128_8W
+                if warps_per_cta == 8
+                else _wg_B_OFFSET_LAYOUT_64X128_4W
+            )
         destination = tlx.local_slice(
             tlx.local_view(local, stage),
             [0, chunk * chunk_extent],
             [64, chunk_extent],
         )
     offsets = tlx.require_layout(offsets, offset_layout)
-    tlx.buffer_load_to_local(destination, source, offsets, cache_modifier=".cg" if
-                             (is_a and a_cache_cg) or (not is_a and b_cache_cg) else "", contiguity=8)
+    tlx.buffer_load_to_local(
+        destination,
+        source,
+        offsets,
+        cache_modifier=".cg"
+        if (is_a and a_cache_cg) or (not is_a and b_cache_cg)
+        else "",
+        contiguity=8,
+    )
 
 
 @triton.jit
@@ -5835,8 +6335,12 @@ def _wg_logical_rect_k64_direct_load_chunk(
     # remaining LDS capacity is address padding, not extra global traffic.
     packed_a: tl.constexpr = len(a_local) == 1 and direct_chunk < 128
     packed_b: tl.constexpr = len(b_local) == 1 and direct_chunk < 128
-    b_chunk_count: tl.constexpr = ((block_n + direct_chunk - 1) // direct_chunk if packed_b else len(b_local))
-    a_chunk_count: tl.constexpr = ((block_m + direct_chunk - 1) // direct_chunk if packed_a else len(a_local))
+    b_chunk_count: tl.constexpr = (
+        (block_n + direct_chunk - 1) // direct_chunk if packed_b else len(b_local)
+    )
+    a_chunk_count: tl.constexpr = (
+        (block_m + direct_chunk - 1) // direct_chunk if packed_a else len(a_local)
+    )
     if chunk < b_chunk_count:
         commit_index: tl.constexpr = chunk
         commit_count: tl.constexpr = b_chunk_count
@@ -5862,9 +6366,17 @@ def _wg_logical_rect_k64_direct_load_chunk(
             # Fine 32-wide backing is selected only for deep K. Moving the
             # common K coordinate into the scalar resource base removes one
             # repeated vector add per lane and per backing chunk.
-            offset_layout: tl.constexpr = (None if b_chunk_count == 8 and a_chunk_count == 5 else (
-                _wg_A_OFFSET_LAYOUT_32X64_8W if warps_per_cta == 8 else _wg_A_OFFSET_LAYOUT_64X32)
-                                           if stride_bn == 1 else _wg_B_OFFSET_LAYOUT_64X32_4W)
+            offset_layout: tl.constexpr = (
+                None
+                if b_chunk_count == 8 and a_chunk_count == 5
+                else (
+                    _wg_A_OFFSET_LAYOUT_32X64_8W
+                    if warps_per_cta == 8
+                    else _wg_A_OFFSET_LAYOUT_64X32
+                )
+                if stride_bn == 1
+                else _wg_B_OFFSET_LAYOUT_64X32_4W
+            )
             _wg_logical_rect_k64_direct_load_extent(
                 b_ptr,
                 pid_n,
@@ -5884,9 +6396,18 @@ def _wg_logical_rect_k64_direct_load_chunk(
             )
         elif b_chunk_count == 4:
             offset_layout: tl.constexpr = (
-                (_wg_A_OFFSET_LAYOUT_64X64_8W if warps_per_cta == 8 else _wg_N_CONTIG_OFFSET_LAYOUT_64X64_4W)
-                if stride_bn == 1 else
-                (_wg_B_OFFSET_LAYOUT_64X64_8W if warps_per_cta == 8 else _wg_B_OFFSET_LAYOUT_64X64_4W))
+                (
+                    _wg_A_OFFSET_LAYOUT_64X64_8W
+                    if warps_per_cta == 8
+                    else _wg_N_CONTIG_OFFSET_LAYOUT_64X64_4W
+                )
+                if stride_bn == 1
+                else (
+                    _wg_B_OFFSET_LAYOUT_64X64_8W
+                    if warps_per_cta == 8
+                    else _wg_B_OFFSET_LAYOUT_64X64_4W
+                )
+            )
             _wg_logical_rect_k64_direct_load_extent(
                 b_ptr,
                 pid_n,
@@ -5904,8 +6425,11 @@ def _wg_logical_rect_k64_direct_load_chunk(
                 b_cache_cg=b_cache_cg,
             )
         elif block_n == 192 and chunk == 1:
-            offset_layout: tl.constexpr = (_wg_B_OFFSET_LAYOUT_64X64_8W
-                                           if warps_per_cta == 8 else _wg_B_OFFSET_LAYOUT_64X64_4W)
+            offset_layout: tl.constexpr = (
+                _wg_B_OFFSET_LAYOUT_64X64_8W
+                if warps_per_cta == 8
+                else _wg_B_OFFSET_LAYOUT_64X64_4W
+            )
             _wg_logical_rect_k64_direct_load_extent(
                 b_ptr,
                 pid_n,
@@ -5924,9 +6448,18 @@ def _wg_logical_rect_k64_direct_load_chunk(
             )
         else:
             offset_layout: tl.constexpr = (
-                (_wg_N_CONTIG_OFFSET_LAYOUT_64X128_8W if warps_per_cta == 8 else _wg_N_CONTIG_OFFSET_LAYOUT_64X128_4W)
-                if stride_bn == 1 else
-                (_wg_B_OFFSET_LAYOUT_64X128_8W if warps_per_cta == 8 else _wg_B_OFFSET_LAYOUT_64X128_4W))
+                (
+                    _wg_N_CONTIG_OFFSET_LAYOUT_64X128_8W
+                    if warps_per_cta == 8
+                    else _wg_N_CONTIG_OFFSET_LAYOUT_64X128_4W
+                )
+                if stride_bn == 1
+                else (
+                    _wg_B_OFFSET_LAYOUT_64X128_8W
+                    if warps_per_cta == 8
+                    else _wg_B_OFFSET_LAYOUT_64X128_4W
+                )
+            )
             _wg_logical_rect_k64_direct_load_extent(
                 b_ptr,
                 pid_n,
@@ -5977,15 +6510,20 @@ def _wg_logical_rect_k64_direct_load_chunk(
                 stride_am,
                 stride_ak,
                 m,
-                None if a_chunk_count == 5 and b_chunk_count == 8 else _wg_A_OFFSET_LAYOUT_32X64_4W,
+                None
+                if a_chunk_count == 5 and b_chunk_count == 8
+                else _wg_A_OFFSET_LAYOUT_32X64_4W,
                 True,
                 True,
                 a_cache_cg=a_cache_cg,
                 b_cache_cg=b_cache_cg,
             )
         elif a_chunk_count == 4:
-            offset_layout: tl.constexpr = (_wg_A_OFFSET_LAYOUT_64X64_8W
-                                           if warps_per_cta == 8 else _wg_A_OFFSET_LAYOUT_64X64_4W)
+            offset_layout: tl.constexpr = (
+                _wg_A_OFFSET_LAYOUT_64X64_8W
+                if warps_per_cta == 8
+                else _wg_A_OFFSET_LAYOUT_64X64_4W
+            )
             _wg_logical_rect_k64_direct_load_extent(
                 a_ptr,
                 pid_m,
@@ -6002,15 +6540,23 @@ def _wg_logical_rect_k64_direct_load_chunk(
                 a_cache_cg=a_cache_cg,
                 b_cache_cg=b_cache_cg,
             )
-        elif (block_m > 128 and block_m <= 192 and block_m % 32 == 0 and a_chunk == 1
-              and (block_m == 192 or warps_per_cta == 4)):
+        elif (
+            block_m > 128
+            and block_m <= 192
+            and block_m % 32 == 0
+            and a_chunk == 1
+            and (block_m == 192 or warps_per_cta == 4)
+        ):
             tail_extent: tl.constexpr = block_m - 128
             if tail_extent == 32:
                 tl.static_assert(warps_per_cta == 4)
                 offset_layout: tl.constexpr = _wg_A_OFFSET_LAYOUT_32X64_4W
             else:
-                offset_layout: tl.constexpr = (_wg_A_OFFSET_LAYOUT_64X64_8W
-                                               if warps_per_cta == 8 else _wg_A_OFFSET_LAYOUT_64X64_4W)
+                offset_layout: tl.constexpr = (
+                    _wg_A_OFFSET_LAYOUT_64X64_8W
+                    if warps_per_cta == 8
+                    else _wg_A_OFFSET_LAYOUT_64X64_4W
+                )
             _wg_logical_rect_k64_direct_load_extent(
                 a_ptr,
                 pid_m,
@@ -6028,8 +6574,11 @@ def _wg_logical_rect_k64_direct_load_chunk(
                 b_cache_cg=b_cache_cg,
             )
         else:
-            offset_layout: tl.constexpr = (_wg_A_OFFSET_LAYOUT_128X64_8W
-                                           if warps_per_cta == 8 else _wg_A_OFFSET_LAYOUT_128X64_4W)
+            offset_layout: tl.constexpr = (
+                _wg_A_OFFSET_LAYOUT_128X64_8W
+                if warps_per_cta == 8
+                else _wg_A_OFFSET_LAYOUT_128X64_4W
+            )
             _wg_logical_rect_k64_direct_load_extent(
                 a_ptr,
                 pid_m,
@@ -6049,11 +6598,16 @@ def _wg_logical_rect_k64_direct_load_chunk(
     # A 32-wide packed window lowers to one LDSDMA instruction. Keep those
     # windows individually schedulable, but commit four together so the async
     # pipeline retains the same 128-wide group granularity as the mature path.
-    packed_fine_loads: tl.constexpr = (direct_chunk == 32
-                                       and ((packed_a and packed_b) or
-                                            (a_local[0].shape[0] == 32 and b_local[0].shape[1] == 32)))
-    fine_group_size: tl.constexpr = (2 if len(a_local) > 1 else 4)
-    if (not packed_fine_loads or (commit_index + 1) % fine_group_size == 0 or commit_index + 1 == commit_count):
+    packed_fine_loads: tl.constexpr = direct_chunk == 32 and (
+        (packed_a and packed_b)
+        or (a_local[0].shape[0] == 32 and b_local[0].shape[1] == 32)
+    )
+    fine_group_size: tl.constexpr = 2 if len(a_local) > 1 else 4
+    if (
+        not packed_fine_loads
+        or (commit_index + 1) % fine_group_size == 0
+        or commit_index + 1 == commit_count
+    ):
         tlx.async_load_commit_group()
 
 
@@ -6081,8 +6635,14 @@ def _wg_logical_rect_k64_direct_load_stage(
     b_cache_cg: tl.constexpr = False,
 ):
     direct_load_count: tl.constexpr = (
-        ((block_m + direct_chunk - 1) // direct_chunk if len(a_local) == 1 else len(a_local)) +
-        ((block_n + direct_chunk - 1) // direct_chunk if len(b_local) == 1 else len(b_local)))
+        (block_m + direct_chunk - 1) // direct_chunk
+        if len(a_local) == 1
+        else len(a_local)
+    ) + (
+        (block_n + direct_chunk - 1) // direct_chunk
+        if len(b_local) == 1
+        else len(b_local)
+    )
     for chunk in tl.static_range(direct_load_count):
         _wg_logical_rect_k64_direct_load_chunk(
             a_ptr,
@@ -6144,7 +6704,11 @@ def _wg_logical_rect_k128_direct_load_stage(
                 stride_bn,
                 stride_bk,
                 n,
-                (_wg_B_OFFSET_LAYOUT_64X64_4W if block_n == 192 and chunk == 1 else _wg_B_OFFSET_LAYOUT_64X128_4W),
+                (
+                    _wg_B_OFFSET_LAYOUT_64X64_4W
+                    if block_n == 192 and chunk == 1
+                    else _wg_B_OFFSET_LAYOUT_64X128_4W
+                ),
                 False,
                 scalar_k_base=(block_m <= 64 and block_n <= 96),
             )
@@ -6161,8 +6725,11 @@ def _wg_logical_rect_k128_direct_load_stage(
                 stride_am,
                 stride_ak,
                 m,
-                (_wg_A_OFFSET_LAYOUT_64X64_4W if block_m <= 64 or
-                 (block_m == 192 and chunk == 1) else _wg_A_OFFSET_LAYOUT_128X64_4W),
+                (
+                    _wg_A_OFFSET_LAYOUT_64X64_4W
+                    if block_m <= 64 or (block_m == 192 and chunk == 1)
+                    else _wg_A_OFFSET_LAYOUT_128X64_4W
+                ),
                 True,
                 scalar_k_base=(block_m <= 64 and block_n <= 96),
             )
@@ -6194,78 +6761,86 @@ def _wg_logical_rect_k128_local_load_quarter(
     a_is_smaller: tl.constexpr = a_row_count < b_group_count
     if a_is_smaller:
         for row in tl.static_range(a_row_count):
-            a_operands += tl.tuple([
-                tlx.local_load(
-                    tlx.local_slice(
-                        tlx.local_view(
-                            a_local[bank * a_chunks + row // a_rows_per_chunk],
-                            0,
+            a_operands += tl.tuple(
+                [
+                    tlx.local_load(
+                        tlx.local_slice(
+                            tlx.local_view(
+                                a_local[bank * a_chunks + row // a_rows_per_chunk],
+                                0,
+                            ),
+                            [
+                                (row % a_rows_per_chunk) * a_group_m,
+                                half * 32,
+                            ],
+                            [a_group_m, 32],
                         ),
-                        [
-                            (row % a_rows_per_chunk) * a_group_m,
-                            half * 32,
-                        ],
-                        [a_group_m, 32],
-                    ),
-                    layout=dot_a,
-                    relaxed=True,
-                )
-            ])
+                        layout=dot_a,
+                        relaxed=True,
+                    )
+                ]
+            )
         for group in tl.static_range(b_group_count):
-            b_operands += tl.tuple([
-                tlx.local_load(
-                    tlx.local_slice(
-                        tlx.local_view(
-                            b_local[bank * b_chunks + group // b_groups_per_chunk],
-                            0,
+            b_operands += tl.tuple(
+                [
+                    tlx.local_load(
+                        tlx.local_slice(
+                            tlx.local_view(
+                                b_local[bank * b_chunks + group // b_groups_per_chunk],
+                                0,
+                            ),
+                            [
+                                half * 32,
+                                (group % b_groups_per_chunk) * b_group_n,
+                            ],
+                            [32, b_group_n],
                         ),
-                        [
-                            half * 32,
-                            (group % b_groups_per_chunk) * b_group_n,
-                        ],
-                        [32, b_group_n],
-                    ),
-                    layout=dot_b,
-                    relaxed=True,
-                )
-            ])
+                        layout=dot_b,
+                        relaxed=True,
+                    )
+                ]
+            )
     else:
         for group in tl.static_range(b_group_count):
-            b_operands += tl.tuple([
-                tlx.local_load(
-                    tlx.local_slice(
-                        tlx.local_view(
-                            b_local[bank * b_chunks + group // b_groups_per_chunk],
-                            0,
+            b_operands += tl.tuple(
+                [
+                    tlx.local_load(
+                        tlx.local_slice(
+                            tlx.local_view(
+                                b_local[bank * b_chunks + group // b_groups_per_chunk],
+                                0,
+                            ),
+                            [
+                                half * 32,
+                                (group % b_groups_per_chunk) * b_group_n,
+                            ],
+                            [32, b_group_n],
                         ),
-                        [
-                            half * 32,
-                            (group % b_groups_per_chunk) * b_group_n,
-                        ],
-                        [32, b_group_n],
-                    ),
-                    layout=dot_b,
-                    relaxed=True,
-                )
-            ])
+                        layout=dot_b,
+                        relaxed=True,
+                    )
+                ]
+            )
         for row in tl.static_range(a_row_count):
-            a_operands += tl.tuple([
-                tlx.local_load(
-                    tlx.local_slice(
-                        tlx.local_view(
-                            a_local[bank * a_chunks + row // a_rows_per_chunk],
-                            0,
+            a_operands += tl.tuple(
+                [
+                    tlx.local_load(
+                        tlx.local_slice(
+                            tlx.local_view(
+                                a_local[bank * a_chunks + row // a_rows_per_chunk],
+                                0,
+                            ),
+                            [
+                                (row % a_rows_per_chunk) * a_group_m,
+                                half * 32,
+                            ],
+                            [a_group_m, 32],
                         ),
-                        [
-                            (row % a_rows_per_chunk) * a_group_m,
-                            half * 32,
-                        ],
-                        [a_group_m, 32],
-                    ),
-                    layout=dot_a,
-                    relaxed=True,
-                )
-            ])
+                        layout=dot_a,
+                        relaxed=True,
+                    )
+                ]
+            )
     return a_operands, b_operands
 
 
@@ -6303,8 +6878,8 @@ def _wg_logical_rect_k128_direct_pgr2_step(
     """Advance one K128 stage while publishing the stage after next."""
     mfma_count: tl.constexpr = a_row_count * b_group_count
     with tlx.warp_pipeline_stage(
-            "direct_k128_read",
-            scope="intra_wave",
+        "direct_k128_read",
+        scope="intra_wave",
     ):
         accumulators = _wg_wave_grid_dot_column_major_range(
             current_a,
@@ -6376,7 +6951,9 @@ def _wg_logical_rect_k128_direct_pgr2_step(
             m,
             n,
         )
-    with tlx.warp_pipeline_stage("direct_k128_compute_refill", scope="intra_wave", pair=0):
+    with tlx.warp_pipeline_stage(
+        "direct_k128_compute_refill", scope="intra_wave", pair=0
+    ):
         accumulators = _wg_wave_grid_dot_column_major_range(
             q1_a,
             q1_b,
@@ -6406,8 +6983,8 @@ def _wg_logical_rect_k128_direct_pgr2_step(
     tlx.async_load_wait_group(groups_per_stage)
     tl.debug_barrier()
     with tlx.warp_pipeline_stage(
-            "direct_k128_next",
-            scope="intra_wave",
+        "direct_k128_next",
+        scope="intra_wave",
     ):
         accumulators = _wg_wave_grid_dot_column_major_range(
             q3_a,
@@ -6574,8 +7151,12 @@ def _wg_logical_rect_k128_compute_tile_direct_pgr2(
         dot_b,
     )
     accumulators = tl.tuple(
-        [tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma) for _ in range(a_row_count * b_group_count)])
-    accumulators, current_a, current_b = (_wg_logical_rect_k128_direct_pgr2_step(
+        [
+            tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma)
+            for _ in range(a_row_count * b_group_count)
+        ]
+    )
+    accumulators, current_a, current_b = _wg_logical_rect_k128_direct_pgr2_step(
         a_ptr,
         b_ptr,
         pid_m,
@@ -6604,8 +7185,8 @@ def _wg_logical_rect_k128_compute_tile_direct_pgr2(
         m,
         n,
         initialize=True,
-    ))
-    accumulators, current_a, current_b = (_wg_logical_rect_k128_direct_pgr2_step(
+    )
+    accumulators, current_a, current_b = _wg_logical_rect_k128_direct_pgr2_step(
         a_ptr,
         b_ptr,
         pid_m,
@@ -6633,9 +7214,9 @@ def _wg_logical_rect_k128_compute_tile_direct_pgr2(
         stride_bn,
         m,
         n,
-    ))
+    )
     for macro in tl.range(2, macro_blocks - 2, 2, num_stages=1):
-        accumulators, current_a, current_b = (_wg_logical_rect_k128_direct_pgr2_step(
+        accumulators, current_a, current_b = _wg_logical_rect_k128_direct_pgr2_step(
             a_ptr,
             b_ptr,
             pid_m,
@@ -6663,8 +7244,8 @@ def _wg_logical_rect_k128_compute_tile_direct_pgr2(
             stride_bn,
             m,
             n,
-        ))
-        accumulators, current_a, current_b = (_wg_logical_rect_k128_direct_pgr2_step(
+        )
+        accumulators, current_a, current_b = _wg_logical_rect_k128_direct_pgr2_step(
             a_ptr,
             b_ptr,
             pid_m,
@@ -6692,7 +7273,7 @@ def _wg_logical_rect_k128_compute_tile_direct_pgr2(
             stride_bn,
             m,
             n,
-        ))
+        )
     accumulators = _wg_logical_rect_k128_direct_pgr2_finish_stage(
         a_local,
         b_local,
@@ -6755,14 +7336,22 @@ def _wg_logical_rect_k64_compute_stage(
     dot_mode: tl.constexpr = "persistent",
 ):
     for half in tl.static_range(2):
-        a_operands = tl.tuple([
-            _wg_logical_rect_k64_local_load_a_half(a_local, stage, row, half, a_group_m, dot_a)
-            for row in range(a_row_count)
-        ])
-        b_operands = tl.tuple([
-            _wg_logical_rect_k64_local_load_b_half(b_local, stage, group, half, b_group_n, dot_b)
-            for group in range(b_group_count)
-        ])
+        a_operands = tl.tuple(
+            [
+                _wg_logical_rect_k64_local_load_a_half(
+                    a_local, stage, row, half, a_group_m, dot_a
+                )
+                for row in range(a_row_count)
+            ]
+        )
+        b_operands = tl.tuple(
+            [
+                _wg_logical_rect_k64_local_load_b_half(
+                    b_local, stage, group, half, b_group_n, dot_b
+                )
+                for group in range(b_group_count)
+            ]
+        )
         for mfma in tl.static_range(a_row_count * b_group_count):
             accumulators = _wg_wave_grid_dot_column_major_at(
                 a_operands,
@@ -6816,20 +7405,30 @@ def _wg_logical_rect_k64_compute_and_prefetch_direct(
     mfma_count: tl.constexpr = a_row_count * b_group_count
     tl.static_assert(mfma_count >= operand_count)
 
-    current_a = tl.tuple([
-        _wg_logical_rect_k64_local_load_a_half(a_local, current_stage, row, 0, a_group_m, dot_a)
-        for row in range(a_row_count)
-    ])
-    current_b = tl.tuple([
-        _wg_logical_rect_k64_local_load_b_half(b_local, current_stage, group, 0, b_group_n, dot_b)
-        for group in range(b_group_count)
-    ])
+    current_a = tl.tuple(
+        [
+            _wg_logical_rect_k64_local_load_a_half(
+                a_local, current_stage, row, 0, a_group_m, dot_a
+            )
+            for row in range(a_row_count)
+        ]
+    )
+    current_b = tl.tuple(
+        [
+            _wg_logical_rect_k64_local_load_b_half(
+                b_local, current_stage, group, 0, b_group_n, dot_b
+            )
+            for group in range(b_group_count)
+        ]
+    )
 
     second_values = tl.tuple([])
     with tlx.warp_pipeline_stage("logical_rect_read_and_consume", scope="intra_wave"):
         for read in tl.static_range(operand_count):
             if read < b_group_count:
-                value = _wg_logical_rect_k64_local_load_b_half(b_local, current_stage, read, 1, b_group_n, dot_b)
+                value = _wg_logical_rect_k64_local_load_b_half(
+                    b_local, current_stage, read, 1, b_group_n, dot_b
+                )
             else:
                 value = _wg_logical_rect_k64_local_load_a_half(
                     a_local,
@@ -6855,12 +7454,22 @@ def _wg_logical_rect_k64_compute_and_prefetch_direct(
             dot_mode=dot_mode,
         )
     second_b = tl.tuple([second_values[index] for index in range(b_group_count)])
-    second_a = tl.tuple([second_values[b_group_count + index] for index in range(a_row_count)])
+    second_a = tl.tuple(
+        [second_values[b_group_count + index] for index in range(a_row_count)]
+    )
 
     direct_load_count: tl.constexpr = (
-        ((block_m + direct_chunk - 1) // direct_chunk if len(a_local) == 1 else len(a_local)) +
-        ((block_n + direct_chunk - 1) // direct_chunk if len(b_local) == 1 else len(b_local)))
-    with tlx.warp_pipeline_stage("logical_rect_prefetch_chunk", scope="intra_wave", pair=0):
+        (block_m + direct_chunk - 1) // direct_chunk
+        if len(a_local) == 1
+        else len(a_local)
+    ) + (
+        (block_n + direct_chunk - 1) // direct_chunk
+        if len(b_local) == 1
+        else len(b_local)
+    )
+    with tlx.warp_pipeline_stage(
+        "logical_rect_prefetch_chunk", scope="intra_wave", pair=0
+    ):
         for chunk in tl.static_range(direct_load_count):
             _wg_logical_rect_k64_direct_load_chunk(
                 a_ptr,
@@ -6883,7 +7492,9 @@ def _wg_logical_rect_k64_compute_and_prefetch_direct(
                 n,
                 warps_per_cta,
             )
-    with tlx.warp_pipeline_stage("logical_rect_mfma_second_half", scope="intra_wave", pair=0):
+    with tlx.warp_pipeline_stage(
+        "logical_rect_mfma_second_half", scope="intra_wave", pair=0
+    ):
         accumulators = _wg_wave_grid_dot_column_major_range(
             second_a,
             second_b,
@@ -6929,14 +7540,25 @@ def _wg_logical_rect_k64_compute_tile_direct(
     preloaded: tl.constexpr = False,
 ):
     """Two-stage direct-to-LDS pipeline for one logical regular MI16 grid."""
-    dot_mode: tl.constexpr = ("logical" if a_ptr.dtype.element_ty == tl.float16 and block_m == 256 and block_n == 256
-                              and k <= 512 and warps_per_cta == 4 else "persistent")
+    dot_mode: tl.constexpr = (
+        "logical"
+        if a_ptr.dtype.element_ty == tl.float16
+        and block_m == 256
+        and block_n == 256
+        and k <= 512
+        and warps_per_cta == 4
+        else "persistent"
+    )
     k_blocks: tl.constexpr = k // 64
     tl.static_assert(block_m <= 256 and block_n <= 256)
     tl.static_assert(block_m >= 32 and block_n >= 32)
     tl.static_assert(k_blocks >= 4 and k_blocks % 2 == 0)
     accumulators = tl.tuple(
-        [tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma) for _ in range(a_row_count * b_group_count)])
+        [
+            tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma)
+            for _ in range(a_row_count * b_group_count)
+        ]
+    )
     if not preloaded:
         _wg_logical_rect_k64_direct_load_stage(
             a_ptr,
@@ -6978,13 +7600,21 @@ def _wg_logical_rect_k64_compute_tile_direct(
             n,
             warps_per_cta,
         )
-    a_direct_load_count: tl.constexpr = ((block_m + direct_chunk - 1) //
-                                         direct_chunk if len(a_local) == 1 else len(a_local))
-    b_direct_load_count: tl.constexpr = ((block_n + direct_chunk - 1) //
-                                         direct_chunk if len(b_local) == 1 else len(b_local))
-    direct_group_count: tl.constexpr = (((a_direct_load_count + 3) // 4 +
-                                         (b_direct_load_count + 3) // 4) if direct_chunk == 32 and len(a_local) == 1
-                                        and len(b_local) == 1 else a_direct_load_count + b_direct_load_count)
+    a_direct_load_count: tl.constexpr = (
+        (block_m + direct_chunk - 1) // direct_chunk
+        if len(a_local) == 1
+        else len(a_local)
+    )
+    b_direct_load_count: tl.constexpr = (
+        (block_n + direct_chunk - 1) // direct_chunk
+        if len(b_local) == 1
+        else len(b_local)
+    )
+    direct_group_count: tl.constexpr = (
+        ((a_direct_load_count + 3) // 4 + (b_direct_load_count + 3) // 4)
+        if direct_chunk == 32 and len(a_local) == 1 and len(b_local) == 1
+        else a_direct_load_count + b_direct_load_count
+    )
     tlx.async_load_wait_group(direct_group_count)
     tl.debug_barrier()
 
@@ -7197,7 +7827,9 @@ def _wg_wave_grid_pipeline_step_rect_k64(
     operand_count: tl.constexpr = a_row_count + b_group_count
     mfma_per_half: tl.constexpr = a_row_count * b_group_count
     pre_publish_count: tl.constexpr = (mfma_per_half - operand_count) // 4
-    publish_cover_count: tl.constexpr = (2 * (mfma_per_half - operand_count) - pre_publish_count)
+    publish_cover_count: tl.constexpr = (
+        2 * (mfma_per_half - operand_count) - pre_publish_count
+    )
     tl.static_assert(mfma_per_half >= operand_count)
 
     second_values = tl.tuple([])
@@ -7236,7 +7868,9 @@ def _wg_wave_grid_pipeline_step_rect_k64(
             dot_mode=dot_mode,
         )
     second_b = tl.tuple([second_values[index] for index in range(b_group_count)])
-    second_a = tl.tuple([second_values[b_group_count + index] for index in range(a_row_count)])
+    second_a = tl.tuple(
+        [second_values[b_group_count + index] for index in range(a_row_count)]
+    )
 
     accumulators = _wg_wave_grid_dot_two_half_range(
         current_a,
@@ -7271,36 +7905,40 @@ def _wg_wave_grid_pipeline_step_rect_k64(
                 b_group_n,
             )
             if fragment < b_group_count:
-                future_b += tl.tuple([
-                    _wg_wave_grid_global_load_b(
-                        b_ptr,
-                        pid_n,
-                        future_kb,
-                        fragment,
-                        block_n,
-                        block_k,
-                        b_group_n,
-                        stride_bk,
-                        stride_bn,
-                        n,
-                    )
-                ])
+                future_b += tl.tuple(
+                    [
+                        _wg_wave_grid_global_load_b(
+                            b_ptr,
+                            pid_n,
+                            future_kb,
+                            fragment,
+                            block_n,
+                            block_k,
+                            b_group_n,
+                            stride_bk,
+                            stride_bn,
+                            n,
+                        )
+                    ]
+                )
             else:
-                future_a += tl.tuple([
-                    _wg_wave_grid_global_load_a(
-                        a_ptr,
-                        pid_m,
-                        future_kb,
-                        fragment - b_group_count,
-                        a_group_m,
-                        b_group_n,
-                        block_m,
-                        block_k,
-                        stride_am,
-                        stride_ak,
-                        m,
-                    )
-                ])
+                future_a += tl.tuple(
+                    [
+                        _wg_wave_grid_global_load_a(
+                            a_ptr,
+                            pid_m,
+                            future_kb,
+                            fragment - b_group_count,
+                            a_group_m,
+                            b_group_n,
+                            block_m,
+                            block_k,
+                            stride_am,
+                            stride_ak,
+                            m,
+                        )
+                    ]
+                )
     with tlx.warp_pipeline_stage("cover_publish", scope="intra_wave", pair=0):
         accumulators = _wg_wave_grid_dot_two_half_range(
             current_a,
@@ -7320,7 +7958,7 @@ def _wg_wave_grid_pipeline_step_rect_k64(
 
     tl.debug_barrier()
     next_values = tl.tuple([])
-    second_mfma_start: tl.constexpr = (mfma_per_half - operand_count)
+    second_mfma_start: tl.constexpr = mfma_per_half - operand_count
     with tlx.warp_pipeline_stage("read_and_cover_next_kh0", scope="intra_wave"):
         for read in tl.static_range(operand_count):
             if read < b_group_count:
@@ -7356,7 +7994,9 @@ def _wg_wave_grid_pipeline_step_rect_k64(
             dot_mode=dot_mode,
         )
     next_b = tl.tuple([next_values[index] for index in range(b_group_count)])
-    next_a = tl.tuple([next_values[b_group_count + index] for index in range(a_row_count)])
+    next_a = tl.tuple(
+        [next_values[b_group_count + index] for index in range(a_row_count)]
+    )
 
     return accumulators, future_a, future_b, next_a, next_b
 
@@ -7474,7 +8114,7 @@ def _wg_wave_grid_pipeline_step_vendor_square_k64(
     operand_count: tl.constexpr = a_row_count + b_group_count
     mfma_per_half: tl.constexpr = a_row_count * b_group_count
     final_publish: tl.constexpr = operand_count - 2
-    second_read_start: tl.constexpr = (mfma_per_half - 3 * a_row_count + 1)
+    second_read_start: tl.constexpr = mfma_per_half - 3 * a_row_count + 1
     tl.static_assert(block_k == 64)
     tl.static_assert(a_row_count == b_group_count)
     tl.static_assert(a_row_count >= 5 and a_row_count <= 8)
@@ -7491,11 +8131,13 @@ def _wg_wave_grid_pipeline_step_vendor_square_k64(
     with tlx.warp_pipeline_stage("read_and_consume_current", scope="intra_wave"):
         for mfma_index in tl.static_range(operand_count):
             if mfma_index == 0:
-                second_value = _wg_grouped_square_k64_local_load_a_half(a_local, current_stage, 0, 1, a_row_count,
-                                                                        dot_a)
+                second_value = _wg_grouped_square_k64_local_load_a_half(
+                    a_local, current_stage, 0, 1, a_row_count, dot_a
+                )
             elif mfma_index == 1:
-                second_value = _wg_grouped_square_k64_local_load_b_half(b_local, current_stage, 0, 1, b_group_count,
-                                                                        dot_b)
+                second_value = _wg_grouped_square_k64_local_load_b_half(
+                    b_local, current_stage, 0, 1, b_group_count, dot_b
+                )
             elif mfma_index <= a_row_count:
                 second_value = _wg_grouped_square_k64_local_load_a_half(
                     a_local,
@@ -7630,9 +8272,13 @@ def _wg_wave_grid_pipeline_step_vendor_square_k64(
     with tlx.warp_pipeline_stage("read_and_cover_next_kh0", scope="intra_wave"):
         for read in tl.static_range(operand_count):
             if read == 0:
-                next_value = _wg_grouped_square_k64_local_load_a_half(a_local, next_stage, 0, 0, a_row_count, dot_a)
+                next_value = _wg_grouped_square_k64_local_load_a_half(
+                    a_local, next_stage, 0, 0, a_row_count, dot_a
+                )
             elif read == 1:
-                next_value = _wg_grouped_square_k64_local_load_b_half(b_local, next_stage, 0, 0, b_group_count, dot_b)
+                next_value = _wg_grouped_square_k64_local_load_b_half(
+                    b_local, next_stage, 0, 0, b_group_count, dot_b
+                )
             elif read <= a_row_count:
                 next_value = _wg_grouped_square_k64_local_load_a_half(
                     a_local,
@@ -7715,8 +8361,11 @@ def _wg_wave_grid_compute_tile_rect_k64(
     accumulator_register_class: tl.constexpr = None,
 ):
     """Compute one tile using the geometry-derived rectangular K64 pipeline."""
-    dot_mode: tl.constexpr = ("logical"
-                              if a_ptr.dtype.element_ty == tl.float16 and k >= 128 and k <= 512 else "persistent")
+    dot_mode: tl.constexpr = (
+        "logical"
+        if a_ptr.dtype.element_ty == tl.float16 and k >= 128 and k <= 512
+        else "persistent"
+    )
     tl.static_assert(block_k == 64)
     a_group_m: tl.constexpr = block_m // a_row_count
     k_blocks: tl.constexpr = k // block_k
@@ -7735,7 +8384,11 @@ def _wg_wave_grid_compute_tile_rect_k64(
     )
     tl.debug_barrier()
     accumulators = tl.tuple(
-        [tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma) for _ in range(a_row_count * b_group_count)])
+        [
+            tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma)
+            for _ in range(a_row_count * b_group_count)
+        ]
+    )
     if k_blocks == 1:
         return _wg_wave_grid_compute_stage_k64(
             a_local,
@@ -7775,9 +8428,17 @@ def _wg_wave_grid_compute_tile_rect_k64(
         n,
     )
     current_a = tl.tuple(
-        [_wg_wave_grid_local_load_a_half(a_local, 0, row, 0, a_group_m, dot_a) for row in range(a_row_count)])
+        [
+            _wg_wave_grid_local_load_a_half(a_local, 0, row, 0, a_group_m, dot_a)
+            for row in range(a_row_count)
+        ]
+    )
     current_b = tl.tuple(
-        [_wg_wave_grid_local_load_b_half(b_local, 0, group, 0, b_group_n, dot_b) for group in range(b_group_count)])
+        [
+            _wg_wave_grid_local_load_b_half(b_local, 0, group, 0, b_group_n, dot_b)
+            for group in range(b_group_count)
+        ]
+    )
     if local_stages == 2:
         for kb in tl.range(0, k_blocks - 2, 2, num_stages=1):
             state = _wg_wave_grid_pipeline_pair_rect_k64(
@@ -7875,14 +8536,22 @@ def _wg_wave_grid_compute_tile_rect_k64(
             accumulator_register_class,
             dot_mode=dot_mode,
         )
-    second_a = tl.tuple([
-        _wg_wave_grid_local_load_a_half(a_local, (k_blocks - 2) % local_stages, row, 1, a_group_m, dot_a)
-        for row in range(a_row_count)
-    ])
-    second_b = tl.tuple([
-        _wg_wave_grid_local_load_b_half(b_local, (k_blocks - 2) % local_stages, group, 1, b_group_n, dot_b)
-        for group in range(b_group_count)
-    ])
+    second_a = tl.tuple(
+        [
+            _wg_wave_grid_local_load_a_half(
+                a_local, (k_blocks - 2) % local_stages, row, 1, a_group_m, dot_a
+            )
+            for row in range(a_row_count)
+        ]
+    )
+    second_b = tl.tuple(
+        [
+            _wg_wave_grid_local_load_b_half(
+                b_local, (k_blocks - 2) % local_stages, group, 1, b_group_n, dot_b
+            )
+            for group in range(b_group_count)
+        ]
+    )
     for mfma_index in tl.static_range(mfma_per_half):
         accumulators = _wg_wave_grid_dot_column_major_at(
             second_a,
@@ -7971,34 +8640,38 @@ def _wg_wave_grid_pgr2_compact_stage_k64(
     second_a = tl.tuple([])
     second_b = tl.tuple([])
     with tlx.warp_pipeline_stage(
-            "pgr2_compact_k64_read_current",
-            scope="intra_wave",
+        "pgr2_compact_k64_read_current",
+        scope="intra_wave",
     ):
         for read in tl.static_range(a_row_count + b_group_count):
             if read < b_group_count:
-                second_b += tl.tuple([
-                    _wg_wave_grid_local_load_pgr2_b_half(
-                        b_local,
-                        read,
-                        1,
-                        b_group_n,
-                        b_group_count,
-                        dot_b,
-                        current_stage,
-                    )
-                ])
+                second_b += tl.tuple(
+                    [
+                        _wg_wave_grid_local_load_pgr2_b_half(
+                            b_local,
+                            read,
+                            1,
+                            b_group_n,
+                            b_group_count,
+                            dot_b,
+                            current_stage,
+                        )
+                    ]
+                )
             else:
-                second_a += tl.tuple([
-                    _wg_wave_grid_local_load_pgr2_a_half(
-                        a_local,
-                        read - b_group_count,
-                        1,
-                        a_group_m,
-                        a_row_count,
-                        dot_a,
-                        current_stage,
-                    )
-                ])
+                second_a += tl.tuple(
+                    [
+                        _wg_wave_grid_local_load_pgr2_a_half(
+                            a_local,
+                            read - b_group_count,
+                            1,
+                            a_group_m,
+                            a_row_count,
+                            dot_a,
+                            current_stage,
+                        )
+                    ]
+                )
         for mfma_index in tl.static_range(a_row_count * b_group_count):
             accumulators = _wg_wave_grid_dot_column_major_at(
                 current_a,
@@ -8017,12 +8690,12 @@ def _wg_wave_grid_pgr2_compact_stage_k64(
     tl.debug_barrier()
     future_a = tl.tuple([])
     future_b = tl.tuple([])
-    b_fragment_count: tl.constexpr = ((b_group_n // 32) * b_group_count)
+    b_fragment_count: tl.constexpr = (b_group_n // 32) * b_group_count
     publish_count: tl.constexpr = b_fragment_count + a_row_count
     with tlx.warp_pipeline_stage(
-            "pgr2_compact_k64_publish",
-            scope="intra_wave",
-            pair=0,
+        "pgr2_compact_k64_publish",
+        scope="intra_wave",
+        pair=0,
     ):
         for publish in tl.static_range(publish_count):
             _wg_wave_grid_local_store_pgr2_fragment(
@@ -8040,44 +8713,48 @@ def _wg_wave_grid_pgr2_compact_stage_k64(
             )
             if prefetch_future:
                 if publish < b_fragment_count:
-                    future_b += tl.tuple([
-                        _wg_wave_grid_global_load_pgr2_b_half(
-                            b_ptr,
-                            pid_n,
-                            future_kb,
-                            publish // (b_group_n // 32),
-                            publish % (b_group_n // 32),
-                            block_m,
-                            block_n,
-                            a_row_count,
-                            block_k,
-                            b_group_n,
-                            stride_bk,
-                            stride_bn,
-                            m,
-                            n,
-                        )
-                    ])
+                    future_b += tl.tuple(
+                        [
+                            _wg_wave_grid_global_load_pgr2_b_half(
+                                b_ptr,
+                                pid_n,
+                                future_kb,
+                                publish // (b_group_n // 32),
+                                publish % (b_group_n // 32),
+                                block_m,
+                                block_n,
+                                a_row_count,
+                                block_k,
+                                b_group_n,
+                                stride_bk,
+                                stride_bn,
+                                m,
+                                n,
+                            )
+                        ]
+                    )
                 else:
-                    future_a += tl.tuple([
-                        _wg_wave_grid_global_load_a(
-                            a_ptr,
-                            pid_m,
-                            future_kb,
-                            publish - b_fragment_count,
-                            a_group_m,
-                            b_group_n,
-                            block_m,
-                            block_k,
-                            stride_am,
-                            stride_ak,
-                            m,
-                        )
-                    ])
+                    future_a += tl.tuple(
+                        [
+                            _wg_wave_grid_global_load_a(
+                                a_ptr,
+                                pid_m,
+                                future_kb,
+                                publish - b_fragment_count,
+                                a_group_m,
+                                b_group_n,
+                                block_m,
+                                block_k,
+                                stride_am,
+                                stride_ak,
+                                m,
+                            )
+                        ]
+                    )
     with tlx.warp_pipeline_stage(
-            "pgr2_compact_k64_cover_publish",
-            scope="intra_wave",
-            pair=0,
+        "pgr2_compact_k64_cover_publish",
+        scope="intra_wave",
+        pair=0,
     ):
         for mfma_index in tl.static_range(a_row_count * b_group_count):
             accumulators = _wg_wave_grid_dot_column_major_at(
@@ -8094,21 +8771,28 @@ def _wg_wave_grid_pgr2_compact_stage_k64(
             )
 
     tl.debug_barrier()
-    next_a = tl.tuple([
-        _wg_wave_grid_local_load_pgr2_a_half(a_local, row, 0, a_group_m, a_row_count, dot_a, next_stage)
-        for row in range(a_row_count)
-    ])
-    next_b = tl.tuple([
-        _wg_wave_grid_local_load_pgr2_b_half(
-            b_local,
-            group,
-            0,
-            b_group_n,
-            b_group_count,
-            dot_b,
-            next_stage,
-        ) for group in range(b_group_count)
-    ])
+    next_a = tl.tuple(
+        [
+            _wg_wave_grid_local_load_pgr2_a_half(
+                a_local, row, 0, a_group_m, a_row_count, dot_a, next_stage
+            )
+            for row in range(a_row_count)
+        ]
+    )
+    next_b = tl.tuple(
+        [
+            _wg_wave_grid_local_load_pgr2_b_half(
+                b_local,
+                group,
+                0,
+                b_group_n,
+                b_group_count,
+                dot_b,
+                next_stage,
+            )
+            for group in range(b_group_count)
+        ]
+    )
     return accumulators, future_a, future_b, next_a, next_b
 
 
@@ -8162,14 +8846,18 @@ def _wg_wave_grid_pgr2_regular_stage_k64(
     b_group_n: tl.constexpr = block_n // b_group_count
     operand_count: tl.constexpr = a_row_count + b_group_count
     b_fragments_per_group: tl.constexpr = b_group_n // 32
-    publish_count: tl.constexpr = (a_row_count + b_fragments_per_group * b_group_count)
+    publish_count: tl.constexpr = a_row_count + b_fragments_per_group * b_group_count
     mfma_count: tl.constexpr = a_row_count * b_group_count
     cover_count: tl.constexpr = 2 * (mfma_count - operand_count)
     cover_windows: tl.constexpr = 2 * publish_count
     # Preserve the selected MT256x192 vendor kernel's full publish cadence.
-    vendor_rect: tl.constexpr = (a_row_count == 8 and b_group_count == 3 and a_group_m == 16 and b_group_n == 64)
+    vendor_rect: tl.constexpr = (
+        a_row_count == 8 and b_group_count == 3 and a_group_m == 16 and b_group_n == 64
+    )
     compact_publish: tl.constexpr = cover_count < cover_windows and not vendor_rect
-    overlap_late_reads: tl.constexpr = (double_buffered and not compact_publish and late_read_count > 0)
+    overlap_late_reads: tl.constexpr = (
+        double_buffered and not compact_publish and late_read_count > 0
+    )
     tl.static_assert(b_group_n == 32 or b_group_n == 64)
     tl.static_assert(mfma_count >= operand_count)
     tl.static_assert(not compact_publish or cover_count >= publish_count)
@@ -8196,32 +8884,38 @@ def _wg_wave_grid_pgr2_regular_stage_k64(
             initialize,
             dot_mode=dot_mode,
         )
-        with tlx.warp_pipeline_stage("pgr2_compact_read_and_compute", scope="intra_wave"):
+        with tlx.warp_pipeline_stage(
+            "pgr2_compact_read_and_compute", scope="intra_wave"
+        ):
             for read in tl.static_range(operand_count):
                 if read < b_group_count:
-                    second_b += tl.tuple([
-                        _wg_wave_grid_local_load_pgr2_b_half(
-                            b_local,
-                            read,
-                            1,
-                            b_group_n,
-                            b_group_count,
-                            dot_b,
-                            current_stage,
-                        )
-                    ])
+                    second_b += tl.tuple(
+                        [
+                            _wg_wave_grid_local_load_pgr2_b_half(
+                                b_local,
+                                read,
+                                1,
+                                b_group_n,
+                                b_group_count,
+                                dot_b,
+                                current_stage,
+                            )
+                        ]
+                    )
                 else:
-                    second_a += tl.tuple([
-                        _wg_wave_grid_local_load_pgr2_a_half(
-                            a_local,
-                            read - b_group_count,
-                            1,
-                            a_group_m,
-                            a_row_count,
-                            dot_a,
-                            current_stage,
-                        )
-                    ])
+                    second_a += tl.tuple(
+                        [
+                            _wg_wave_grid_local_load_pgr2_a_half(
+                                a_local,
+                                read - b_group_count,
+                                1,
+                                a_group_m,
+                                a_row_count,
+                                dot_a,
+                                current_stage,
+                            )
+                        ]
+                    )
             for read in tl.static_range(operand_count):
                 accumulators = _wg_wave_grid_dot_column_major_at(
                     current_a,
@@ -8251,8 +8945,12 @@ def _wg_wave_grid_pgr2_regular_stage_k64(
                 dot_mode=dot_mode,
             )
     else:
-        early_read_count: tl.constexpr = (operand_count - late_read_count if overlap_late_reads else operand_count)
-        with tlx.warp_pipeline_stage("pgr2_regular_read_and_compute", scope="intra_wave"):
+        early_read_count: tl.constexpr = (
+            operand_count - late_read_count if overlap_late_reads else operand_count
+        )
+        with tlx.warp_pipeline_stage(
+            "pgr2_regular_read_and_compute", scope="intra_wave"
+        ):
             for read in tl.static_range(early_read_count):
                 if read < b_group_count:
                     second_value = _wg_wave_grid_local_load_pgr2_b_half(
@@ -8303,7 +9001,9 @@ def _wg_wave_grid_pgr2_regular_stage_k64(
         # register allocation reuse the four VGPRs immediately after each LDS
         # write for the corresponding future global load, matching PGR2's
         # short prefetched-operand lifetime.
-        with tlx.warp_pipeline_stage("pgr2_compact_publish", scope="intra_wave", pair=0):
+        with tlx.warp_pipeline_stage(
+            "pgr2_compact_publish", scope="intra_wave", pair=0
+        ):
             for publish in tl.static_range(publish_count):
                 _wg_wave_grid_local_store_pgr2_fragment(
                     a_local,
@@ -8320,41 +9020,47 @@ def _wg_wave_grid_pgr2_regular_stage_k64(
                 )
                 if prefetch_future:
                     if publish < b_fragments_per_group * b_group_count:
-                        future_b += tl.tuple([
-                            _wg_wave_grid_global_load_pgr2_b_half(
-                                b_ptr,
-                                pid_n,
-                                future_kb,
-                                publish // b_fragments_per_group,
-                                publish % b_fragments_per_group,
-                                block_m,
-                                block_n,
-                                a_row_count,
-                                block_k,
-                                b_group_n,
-                                stride_bk,
-                                stride_bn,
-                                m,
-                                n,
-                            )
-                        ])
+                        future_b += tl.tuple(
+                            [
+                                _wg_wave_grid_global_load_pgr2_b_half(
+                                    b_ptr,
+                                    pid_n,
+                                    future_kb,
+                                    publish // b_fragments_per_group,
+                                    publish % b_fragments_per_group,
+                                    block_m,
+                                    block_n,
+                                    a_row_count,
+                                    block_k,
+                                    b_group_n,
+                                    stride_bk,
+                                    stride_bn,
+                                    m,
+                                    n,
+                                )
+                            ]
+                        )
                     else:
-                        future_a += tl.tuple([
-                            _wg_wave_grid_global_load_a(
-                                a_ptr,
-                                pid_m,
-                                future_kb,
-                                publish - (b_fragments_per_group * b_group_count),
-                                a_group_m,
-                                b_group_n,
-                                block_m,
-                                block_k,
-                                stride_am,
-                                stride_ak,
-                                m,
-                            )
-                        ])
-        with tlx.warp_pipeline_stage("pgr2_compact_cover_publish", scope="intra_wave", pair=0):
+                        future_a += tl.tuple(
+                            [
+                                _wg_wave_grid_global_load_a(
+                                    a_ptr,
+                                    pid_m,
+                                    future_kb,
+                                    publish - (b_fragments_per_group * b_group_count),
+                                    a_group_m,
+                                    b_group_n,
+                                    block_m,
+                                    block_k,
+                                    stride_am,
+                                    stride_ak,
+                                    m,
+                                )
+                            ]
+                        )
+        with tlx.warp_pipeline_stage(
+            "pgr2_compact_cover_publish", scope="intra_wave", pair=0
+        ):
             for window in tl.static_range(4):
                 accumulators = _wg_wave_grid_dot_two_half_range(
                     current_a,
@@ -8376,16 +9082,20 @@ def _wg_wave_grid_pgr2_regular_stage_k64(
         # Source preserves the stage-reuse boundary and the independent work
         # streams. The scheduler derives per-store/load cover from the actual
         # lowering instead of requiring one source pair per fragment.
-        publish_start: tl.constexpr = (late_read_count if overlap_late_reads else 0)
-        publish_cover_first: tl.constexpr = (mfma_count if overlap_late_reads else operand_count)
-        publish_cover_count: tl.constexpr = (mfma_count - operand_count if overlap_late_reads else cover_count)
+        publish_start: tl.constexpr = late_read_count if overlap_late_reads else 0
+        publish_cover_first: tl.constexpr = (
+            mfma_count if overlap_late_reads else operand_count
+        )
+        publish_cover_count: tl.constexpr = (
+            mfma_count - operand_count if overlap_late_reads else cover_count
+        )
         if overlap_late_reads:
             late_cover_count: tl.constexpr = mfma_count - early_read_count
             for late in tl.static_range(late_read_count):
                 with tlx.warp_pipeline_stage(
-                        "pgr2_late_read_publish",
-                        scope="intra_wave",
-                        pair=1,
+                    "pgr2_late_read_publish",
+                    scope="intra_wave",
+                    pair=1,
                 ):
                     if early_read_count + late < b_group_count:
                         second_value = _wg_wave_grid_local_load_pgr2_b_half(
@@ -8426,44 +9136,48 @@ def _wg_wave_grid_pgr2_regular_stage_k64(
                     )
                     if prefetch_future:
                         if late < b_fragments_per_group * b_group_count:
-                            future_b += tl.tuple([
-                                _wg_wave_grid_global_load_pgr2_b_half(
-                                    b_ptr,
-                                    pid_n,
-                                    future_kb,
-                                    late // b_fragments_per_group,
-                                    late % b_fragments_per_group,
-                                    block_m,
-                                    block_n,
-                                    a_row_count,
-                                    block_k,
-                                    b_group_n,
-                                    stride_bk,
-                                    stride_bn,
-                                    m,
-                                    n,
-                                )
-                            ])
+                            future_b += tl.tuple(
+                                [
+                                    _wg_wave_grid_global_load_pgr2_b_half(
+                                        b_ptr,
+                                        pid_n,
+                                        future_kb,
+                                        late // b_fragments_per_group,
+                                        late % b_fragments_per_group,
+                                        block_m,
+                                        block_n,
+                                        a_row_count,
+                                        block_k,
+                                        b_group_n,
+                                        stride_bk,
+                                        stride_bn,
+                                        m,
+                                        n,
+                                    )
+                                ]
+                            )
                         else:
-                            future_a += tl.tuple([
-                                _wg_wave_grid_global_load_a(
-                                    a_ptr,
-                                    pid_m,
-                                    future_kb,
-                                    late - (b_fragments_per_group * b_group_count),
-                                    a_group_m,
-                                    b_group_n,
-                                    block_m,
-                                    block_k,
-                                    stride_am,
-                                    stride_ak,
-                                    m,
-                                )
-                            ])
+                            future_a += tl.tuple(
+                                [
+                                    _wg_wave_grid_global_load_a(
+                                        a_ptr,
+                                        pid_m,
+                                        future_kb,
+                                        late - (b_fragments_per_group * b_group_count),
+                                        a_group_m,
+                                        b_group_n,
+                                        block_m,
+                                        block_k,
+                                        stride_am,
+                                        stride_ak,
+                                        m,
+                                    )
+                                ]
+                            )
                 with tlx.warp_pipeline_stage(
-                        "pgr2_late_read_cover",
-                        scope="intra_wave",
-                        pair=1,
+                    "pgr2_late_read_cover",
+                    scope="intra_wave",
+                    pair=1,
                 ):
                     accumulators = _wg_wave_grid_dot_two_half_range(
                         current_a,
@@ -8472,7 +9186,8 @@ def _wg_wave_grid_pgr2_regular_stage_k64(
                         second_b,
                         accumulators,
                         early_read_count + late * late_cover_count // late_read_count,
-                        (late + 1) * late_cover_count // late_read_count - late * late_cover_count // late_read_count,
+                        (late + 1) * late_cover_count // late_read_count
+                        - late * late_cover_count // late_read_count,
                         a_row_count,
                         b_group_count,
                         mma,
@@ -8482,9 +9197,9 @@ def _wg_wave_grid_pgr2_regular_stage_k64(
                         dot_mode=dot_mode,
                     )
         with tlx.warp_pipeline_stage(
-                "pgr2_regular_publish_and_prefetch",
-                scope="intra_wave",
-                pair=2,
+            "pgr2_regular_publish_and_prefetch",
+            scope="intra_wave",
+            pair=2,
         ):
             for publish in tl.static_range(publish_start, publish_count):
                 _wg_wave_grid_local_store_pgr2_fragment(
@@ -8502,44 +9217,48 @@ def _wg_wave_grid_pgr2_regular_stage_k64(
                 )
                 if prefetch_future:
                     if publish < b_fragments_per_group * b_group_count:
-                        future_b += tl.tuple([
-                            _wg_wave_grid_global_load_pgr2_b_half(
-                                b_ptr,
-                                pid_n,
-                                future_kb,
-                                publish // b_fragments_per_group,
-                                publish % b_fragments_per_group,
-                                block_m,
-                                block_n,
-                                a_row_count,
-                                block_k,
-                                b_group_n,
-                                stride_bk,
-                                stride_bn,
-                                m,
-                                n,
-                            )
-                        ])
+                        future_b += tl.tuple(
+                            [
+                                _wg_wave_grid_global_load_pgr2_b_half(
+                                    b_ptr,
+                                    pid_n,
+                                    future_kb,
+                                    publish // b_fragments_per_group,
+                                    publish % b_fragments_per_group,
+                                    block_m,
+                                    block_n,
+                                    a_row_count,
+                                    block_k,
+                                    b_group_n,
+                                    stride_bk,
+                                    stride_bn,
+                                    m,
+                                    n,
+                                )
+                            ]
+                        )
                     else:
-                        future_a += tl.tuple([
-                            _wg_wave_grid_global_load_a(
-                                a_ptr,
-                                pid_m,
-                                future_kb,
-                                publish - b_fragments_per_group * b_group_count,
-                                a_group_m,
-                                b_group_n,
-                                block_m,
-                                block_k,
-                                stride_am,
-                                stride_ak,
-                                m,
-                            )
-                        ])
+                        future_a += tl.tuple(
+                            [
+                                _wg_wave_grid_global_load_a(
+                                    a_ptr,
+                                    pid_m,
+                                    future_kb,
+                                    publish - b_fragments_per_group * b_group_count,
+                                    a_group_m,
+                                    b_group_n,
+                                    block_m,
+                                    block_k,
+                                    stride_am,
+                                    stride_ak,
+                                    m,
+                                )
+                            ]
+                        )
         with tlx.warp_pipeline_stage(
-                "pgr2_regular_cover_publish",
-                scope="intra_wave",
-                pair=2,
+            "pgr2_regular_cover_publish",
+            scope="intra_wave",
+            pair=2,
         ):
             accumulators = _wg_wave_grid_dot_two_half_range(
                 current_a,
@@ -8563,7 +9282,7 @@ def _wg_wave_grid_pgr2_regular_stage_k64(
     tl.debug_barrier()
     next_a = tl.tuple([])
     next_b = tl.tuple([])
-    final_first: tl.constexpr = (2 if compact_publish else 2 * mfma_count - operand_count)
+    final_first: tl.constexpr = 2 if compact_publish else 2 * mfma_count - operand_count
     if compact_publish:
         accumulators = _wg_wave_grid_dot_column_major_at(
             second_a,
@@ -8578,32 +9297,38 @@ def _wg_wave_grid_pgr2_regular_stage_k64(
             dot_mode=dot_mode,
         )
     if compact_publish:
-        with tlx.warp_pipeline_stage("pgr2_compact_read_and_compute_next", scope="intra_wave"):
+        with tlx.warp_pipeline_stage(
+            "pgr2_compact_read_and_compute_next", scope="intra_wave"
+        ):
             for read in tl.static_range(operand_count):
                 if read < b_group_count:
-                    next_b += tl.tuple([
-                        _wg_wave_grid_local_load_pgr2_b_half(
-                            b_local,
-                            read,
-                            0,
-                            b_group_n,
-                            b_group_count,
-                            dot_b,
-                            next_stage,
-                        )
-                    ])
+                    next_b += tl.tuple(
+                        [
+                            _wg_wave_grid_local_load_pgr2_b_half(
+                                b_local,
+                                read,
+                                0,
+                                b_group_n,
+                                b_group_count,
+                                dot_b,
+                                next_stage,
+                            )
+                        ]
+                    )
                 else:
-                    next_a += tl.tuple([
-                        _wg_wave_grid_local_load_pgr2_a_half(
-                            a_local,
-                            read - b_group_count,
-                            0,
-                            a_group_m,
-                            a_row_count,
-                            dot_a,
-                            next_stage,
-                        )
-                    ])
+                    next_a += tl.tuple(
+                        [
+                            _wg_wave_grid_local_load_pgr2_a_half(
+                                a_local,
+                                read - b_group_count,
+                                0,
+                                a_group_m,
+                                a_row_count,
+                                dot_a,
+                                next_stage,
+                            )
+                        ]
+                    )
             for read in tl.static_range(operand_count):
                 accumulators = _wg_wave_grid_dot_column_major_at(
                     second_a,
@@ -8618,7 +9343,9 @@ def _wg_wave_grid_pgr2_regular_stage_k64(
                     dot_mode=dot_mode,
                 )
     else:
-        with tlx.warp_pipeline_stage("pgr2_regular_read_and_compute_next", scope="intra_wave"):
+        with tlx.warp_pipeline_stage(
+            "pgr2_regular_read_and_compute_next", scope="intra_wave"
+        ):
             for read in tl.static_range(operand_count):
                 if read < b_group_count:
                     next_value = _wg_wave_grid_local_load_pgr2_b_half(
@@ -8920,14 +9647,22 @@ def _wg_wave_grid_consume_final_pgr2_k64(
     dot_mode: tl.constexpr = "persistent",
 ):
     """Consume the final K64 after its first operand bank was preloaded."""
-    second_a = tl.tuple([
-        _wg_wave_grid_local_load_pgr2_a_half(a_local, row, 1, a_group_m, a_row_count, dot_a, stage)
-        for row in range(a_row_count)
-    ])
-    second_b = tl.tuple([
-        _wg_wave_grid_local_load_pgr2_b_half(b_local, group, 1, b_group_n, b_group_count, dot_b, stage)
-        for group in range(b_group_count)
-    ])
+    second_a = tl.tuple(
+        [
+            _wg_wave_grid_local_load_pgr2_a_half(
+                a_local, row, 1, a_group_m, a_row_count, dot_a, stage
+            )
+            for row in range(a_row_count)
+        ]
+    )
+    second_b = tl.tuple(
+        [
+            _wg_wave_grid_local_load_pgr2_b_half(
+                b_local, group, 1, b_group_n, b_group_count, dot_b, stage
+            )
+            for group in range(b_group_count)
+        ]
+    )
     mfma_count: tl.constexpr = a_row_count * b_group_count
     for mfma_index in tl.static_range(mfma_count):
         accumulators = _wg_wave_grid_dot_column_major_at(
@@ -8999,7 +9734,9 @@ def _wg_wave_grid_compute_tile_pgr2_k64(
     # one additional K64 block.
     tl.static_assert(not double_buffered or k_blocks >= 4)
     b_fragments_per_group: tl.constexpr = b_group_n // 32
-    for fragment in tl.static_range(b_fragments_per_group * b_group_count + a_row_count):
+    for fragment in tl.static_range(
+        b_fragments_per_group * b_group_count + a_row_count
+    ):
         _wg_wave_grid_local_store_pgr2_fragment(
             a_local,
             b_local,
@@ -9013,14 +9750,22 @@ def _wg_wave_grid_compute_tile_pgr2_k64(
             block_k,
         )
     tl.debug_barrier()
-    current_a = tl.tuple([
-        _wg_wave_grid_local_load_pgr2_a_half(a_local, row, 0, a_group_m, a_row_count, dot_a)
-        for row in range(a_row_count)
-    ])
-    current_b = tl.tuple([
-        _wg_wave_grid_local_load_pgr2_b_half(b_local, group, 0, b_group_n, b_group_count, dot_b)
-        for group in range(b_group_count)
-    ])
+    current_a = tl.tuple(
+        [
+            _wg_wave_grid_local_load_pgr2_a_half(
+                a_local, row, 0, a_group_m, a_row_count, dot_a
+            )
+            for row in range(a_row_count)
+        ]
+    )
+    current_b = tl.tuple(
+        [
+            _wg_wave_grid_local_load_pgr2_b_half(
+                b_local, group, 0, b_group_n, b_group_count, dot_b
+            )
+            for group in range(b_group_count)
+        ]
+    )
     prefetched_a, prefetched_b = _wg_wave_grid_global_loads_pgr2(
         a_ptr,
         b_ptr,
@@ -9041,7 +9786,11 @@ def _wg_wave_grid_compute_tile_pgr2_k64(
         n,
     )
     accumulators = tl.tuple(
-        [tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma) for _ in range(a_row_count * b_group_count)])
+        [
+            tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma)
+            for _ in range(a_row_count * b_group_count)
+        ]
+    )
 
     # The first K64 initializes every persistent accumulator directly in its
     # MFMA destination.  Peeling this stage avoids materializing a zero tensor
@@ -9089,7 +9838,7 @@ def _wg_wave_grid_compute_tile_pgr2_k64(
         # whose second stage prefetched K[k_blocks], then consumed it as the
         # tail.  Leave three blocks for the odd tail and advance one stage
         # below before entering the common two-block epilogue.
-        paired_loop_end: tl.constexpr = (k_blocks - 2 - (k_blocks % 2))
+        paired_loop_end: tl.constexpr = k_blocks - 2 - (k_blocks % 2)
         for kb in tl.range(2, paired_loop_end, 2, num_stages=1):
             (
                 accumulators,
@@ -9334,9 +10083,18 @@ def _wg_wave_grid_global_loads_pgr2_k128(
     n: tl.constexpr,
 ):
     """Load one logical K128 macro as two bank-safe K64 fragments."""
-    shared_macro_base: tl.constexpr = (m == 128 and block_m == 128 and block_n == 128 and a_row_count == 4
-                                       and b_group_count == 4 and b_group_n == 32 and stride_am == 20926
-                                       and stride_ak == 1 and stride_bk == 1 and stride_bn == 20926)
+    shared_macro_base: tl.constexpr = (
+        m == 128
+        and block_m == 128
+        and block_n == 128
+        and a_row_count == 4
+        and b_group_count == 4
+        and b_group_n == 32
+        and stride_am == 20926
+        and stride_ak == 1
+        and stride_bk == 1
+        and stride_bn == 20926
+    )
     first_a, first_b = _wg_wave_grid_global_loads_pgr2(
         a_ptr,
         b_ptr,
@@ -9418,7 +10176,7 @@ def _wg_wave_grid_local_store_pgr2_k128_fragment(
     else:
         a_fragment: tl.constexpr = fragment - 2 * b_fragment_count
         k_half: tl.constexpr = a_fragment // a_fragment_count
-        local_fragment: tl.constexpr = (b_fragment_count + a_fragment % a_fragment_count)
+        local_fragment: tl.constexpr = b_fragment_count + a_fragment % a_fragment_count
         _wg_wave_grid_local_store_pgr2_fragment(
             a_local,
             b_local,
@@ -9450,28 +10208,34 @@ def _wg_wave_grid_local_load_pgr2_quarter_k128(
 ):
     """Read one K32 quarter from a one-stage K128 PGR2 allocation."""
     return (
-        tl.tuple([
-            _wg_wave_grid_local_load_pgr2_a_half(
-                a_local,
-                row,
-                quarter % 2,
-                a_group_m,
-                a_row_count,
-                dot_a,
-                quarter // 2,
-            ) for row in range(a_row_count)
-        ]),
-        tl.tuple([
-            _wg_wave_grid_local_load_pgr2_b_half(
-                b_local,
-                group,
-                quarter % 2,
-                b_group_n,
-                b_group_count,
-                dot_b,
-                quarter // 2,
-            ) for group in range(b_group_count)
-        ]),
+        tl.tuple(
+            [
+                _wg_wave_grid_local_load_pgr2_a_half(
+                    a_local,
+                    row,
+                    quarter % 2,
+                    a_group_m,
+                    a_row_count,
+                    dot_a,
+                    quarter // 2,
+                )
+                for row in range(a_row_count)
+            ]
+        ),
+        tl.tuple(
+            [
+                _wg_wave_grid_local_load_pgr2_b_half(
+                    b_local,
+                    group,
+                    quarter % 2,
+                    b_group_n,
+                    b_group_count,
+                    dot_b,
+                    quarter // 2,
+                )
+                for group in range(b_group_count)
+            ]
+        ),
     )
 
 
@@ -9490,18 +10254,47 @@ def _wg_wave_grid_local_load_pgr2_quarter_k128_b_group_major(
     """Read operands in the next-use order of a dense B-major MFMA grid."""
     tl.static_assert(a_row_count == 4 and (b_group_count == 3 or b_group_count == 4))
     a_values = tl.tuple(
-        [_wg_wave_grid_local_load_pgr2_a_half(a_local, 0, quarter % 2, a_group_m, a_row_count, dot_a, quarter // 2)])
+        [
+            _wg_wave_grid_local_load_pgr2_a_half(
+                a_local, 0, quarter % 2, a_group_m, a_row_count, dot_a, quarter // 2
+            )
+        ]
+    )
     b_values = tl.tuple(
-        [_wg_wave_grid_local_load_pgr2_b_half(b_local, 0, quarter % 2, b_group_n, b_group_count, dot_b, quarter // 2)])
+        [
+            _wg_wave_grid_local_load_pgr2_b_half(
+                b_local, 0, quarter % 2, b_group_n, b_group_count, dot_b, quarter // 2
+            )
+        ]
+    )
     for row in tl.static_range(1, a_row_count):
-        a_values += tl.tuple([
-            _wg_wave_grid_local_load_pgr2_a_half(a_local, row, quarter % 2, a_group_m, a_row_count, dot_a, quarter // 2)
-        ])
+        a_values += tl.tuple(
+            [
+                _wg_wave_grid_local_load_pgr2_a_half(
+                    a_local,
+                    row,
+                    quarter % 2,
+                    a_group_m,
+                    a_row_count,
+                    dot_a,
+                    quarter // 2,
+                )
+            ]
+        )
     for group in tl.static_range(1, b_group_count):
-        b_values += tl.tuple([
-            _wg_wave_grid_local_load_pgr2_b_half(b_local, group, quarter % 2, b_group_n, b_group_count, dot_b,
-                                                 quarter // 2)
-        ])
+        b_values += tl.tuple(
+            [
+                _wg_wave_grid_local_load_pgr2_b_half(
+                    b_local,
+                    group,
+                    quarter % 2,
+                    b_group_n,
+                    b_group_count,
+                    dot_b,
+                    quarter // 2,
+                )
+            ]
+        )
     return a_values, b_values
 
 
@@ -9529,34 +10322,38 @@ def _wg_wave_grid_read_quarter_and_compute_k128(
     next_a = tl.tuple([])
     next_b = tl.tuple([])
     with tlx.warp_pipeline_stage(
-            "pgr2_k128_read_and_compute",
-            scope="intra_wave",
+        "pgr2_k128_read_and_compute",
+        scope="intra_wave",
     ):
         for read in tl.static_range(operand_count):
             if read < b_group_count:
-                next_b += tl.tuple([
-                    _wg_wave_grid_local_load_pgr2_b_half(
-                        b_local,
-                        read,
-                        quarter % 2,
-                        b_group_n,
-                        b_group_count,
-                        dot_b,
-                        quarter // 2,
-                    )
-                ])
+                next_b += tl.tuple(
+                    [
+                        _wg_wave_grid_local_load_pgr2_b_half(
+                            b_local,
+                            read,
+                            quarter % 2,
+                            b_group_n,
+                            b_group_count,
+                            dot_b,
+                            quarter // 2,
+                        )
+                    ]
+                )
             else:
-                next_a += tl.tuple([
-                    _wg_wave_grid_local_load_pgr2_a_half(
-                        a_local,
-                        read - b_group_count,
-                        quarter % 2,
-                        a_group_m,
-                        a_row_count,
-                        dot_a,
-                        quarter // 2,
-                    )
-                ])
+                next_a += tl.tuple(
+                    [
+                        _wg_wave_grid_local_load_pgr2_a_half(
+                            a_local,
+                            read - b_group_count,
+                            quarter % 2,
+                            a_group_m,
+                            a_row_count,
+                            dot_a,
+                            quarter // 2,
+                        )
+                    ]
+                )
         accumulators = _wg_wave_grid_dot_b_group_major_range(
             current_a,
             current_b,
@@ -9600,8 +10397,8 @@ def _wg_wave_grid_read_two_quarters_and_compute_k128(
     next_q1_a = tl.tuple([])
     next_q1_b = tl.tuple([])
     with tlx.warp_pipeline_stage(
-            "pgr2_k128_read_two_and_compute",
-            scope="intra_wave",
+        "pgr2_k128_read_two_and_compute",
+        scope="intra_wave",
     ):
         for read in tl.static_range(2 * operand_count):
             if read % operand_count < b_group_count:
@@ -9686,10 +10483,10 @@ def _wg_wave_grid_pgr2_stage_k128(
     a_group_m: tl.constexpr = block_m // a_row_count
     b_group_n: tl.constexpr = block_n // b_group_count
     b_fragments_per_group: tl.constexpr = b_group_n // 32
-    b_fragment_count: tl.constexpr = (b_fragments_per_group * b_group_count)
+    b_fragment_count: tl.constexpr = b_fragments_per_group * b_group_count
     publish_count: tl.constexpr = 2 * (b_fragment_count + a_row_count)
 
-    accumulators, q2_a, q2_b = (_wg_wave_grid_read_quarter_and_compute_k128(
+    accumulators, q2_a, q2_b = _wg_wave_grid_read_quarter_and_compute_k128(
         a_local,
         b_local,
         2,
@@ -9705,8 +10502,8 @@ def _wg_wave_grid_pgr2_stage_k128(
         b_group_count,
         initialize,
         dot_mode,
-    ))
-    accumulators, q3_a, q3_b = (_wg_wave_grid_read_quarter_and_compute_k128(
+    )
+    accumulators, q3_a, q3_b = _wg_wave_grid_read_quarter_and_compute_k128(
         a_local,
         b_local,
         3,
@@ -9722,7 +10519,7 @@ def _wg_wave_grid_pgr2_stage_k128(
         b_group_count,
         False,
         dot_mode,
-    ))
+    )
 
     # The last two K32 quarters of the old macro tile are now resident in
     # VGPRs. Refill both physical K64 stages while maintaining a rolling window
@@ -9731,9 +10528,9 @@ def _wg_wave_grid_pgr2_stage_k128(
     future_a = tl.tuple([])
     future_b = tl.tuple([])
     with tlx.warp_pipeline_stage(
-            "pgr2_k128_publish_and_prefetch",
-            scope="intra_wave",
-            pair=0,
+        "pgr2_k128_publish_and_prefetch",
+        scope="intra_wave",
+        pair=0,
     ):
         for publish in tl.static_range(publish_count):
             _wg_wave_grid_local_store_pgr2_k128_fragment(
@@ -9749,45 +10546,50 @@ def _wg_wave_grid_pgr2_stage_k128(
             )
             if prefetch_future:
                 if publish < 2 * b_fragment_count:
-                    future_b += tl.tuple([
-                        _wg_wave_grid_global_load_pgr2_b_half(
-                            b_ptr,
-                            pid_n,
-                            2 * future_macro + publish // b_fragment_count,
-                            (publish % b_fragment_count) // b_fragments_per_group,
-                            (publish % b_fragment_count) % b_fragments_per_group,
-                            block_m,
-                            block_n,
-                            a_row_count,
-                            64,
-                            b_group_n,
-                            stride_bk,
-                            stride_bn,
-                            m,
-                            n,
-                        )
-                    ])
+                    future_b += tl.tuple(
+                        [
+                            _wg_wave_grid_global_load_pgr2_b_half(
+                                b_ptr,
+                                pid_n,
+                                2 * future_macro + publish // b_fragment_count,
+                                (publish % b_fragment_count) // b_fragments_per_group,
+                                (publish % b_fragment_count) % b_fragments_per_group,
+                                block_m,
+                                block_n,
+                                a_row_count,
+                                64,
+                                b_group_n,
+                                stride_bk,
+                                stride_bn,
+                                m,
+                                n,
+                            )
+                        ]
+                    )
                 else:
-                    future_a += tl.tuple([
-                        _wg_wave_grid_global_load_a(
-                            a_ptr,
-                            pid_m,
-                            2 * future_macro + (publish - 2 * b_fragment_count) // a_row_count,
-                            (publish - 2 * b_fragment_count) % a_row_count,
-                            a_group_m,
-                            b_group_n,
-                            block_m,
-                            64,
-                            stride_am,
-                            stride_ak,
-                            m,
-                            True,
-                        )
-                    ])
+                    future_a += tl.tuple(
+                        [
+                            _wg_wave_grid_global_load_a(
+                                a_ptr,
+                                pid_m,
+                                2 * future_macro
+                                + (publish - 2 * b_fragment_count) // a_row_count,
+                                (publish - 2 * b_fragment_count) % a_row_count,
+                                a_group_m,
+                                b_group_n,
+                                block_m,
+                                64,
+                                stride_am,
+                                stride_ak,
+                                m,
+                                True,
+                            )
+                        ]
+                    )
     with tlx.warp_pipeline_stage(
-            "pgr2_k128_cover_publish",
-            scope="intra_wave",
-            pair=0,
+        "pgr2_k128_cover_publish",
+        scope="intra_wave",
+        pair=0,
     ):
         accumulators = _wg_wave_grid_dot_b_group_major_range(
             q2_a,
@@ -9878,9 +10680,9 @@ def _wg_wave_grid_pgr2_stage_k128_6x3(
     future_a = tl.tuple([])
     future_b = tl.tuple([])
     with tlx.warp_pipeline_stage(
-            "pgr2_k128_6x3_memory",
-            scope="intra_wave",
-            pair=2,
+        "pgr2_k128_6x3_memory",
+        scope="intra_wave",
+        pair=2,
     ):
         q2_a, q2_b = _wg_wave_grid_local_load_pgr2_quarter_k128(
             a_local,
@@ -9918,45 +10720,50 @@ def _wg_wave_grid_pgr2_stage_k128_6x3(
             )
             if prefetch_future:
                 if publish < 2 * b_fragment_count:
-                    future_b += tl.tuple([
-                        _wg_wave_grid_global_load_pgr2_b_half(
-                            b_ptr,
-                            pid_n,
-                            2 * future_macro + publish // b_fragment_count,
-                            (publish % b_fragment_count) // b_fragments_per_group,
-                            (publish % b_fragment_count) % b_fragments_per_group,
-                            block_m,
-                            block_n,
-                            a_row_count,
-                            64,
-                            b_group_n,
-                            stride_bk,
-                            stride_bn,
-                            m,
-                            n,
-                        )
-                    ])
+                    future_b += tl.tuple(
+                        [
+                            _wg_wave_grid_global_load_pgr2_b_half(
+                                b_ptr,
+                                pid_n,
+                                2 * future_macro + publish // b_fragment_count,
+                                (publish % b_fragment_count) // b_fragments_per_group,
+                                (publish % b_fragment_count) % b_fragments_per_group,
+                                block_m,
+                                block_n,
+                                a_row_count,
+                                64,
+                                b_group_n,
+                                stride_bk,
+                                stride_bn,
+                                m,
+                                n,
+                            )
+                        ]
+                    )
                 else:
-                    future_a += tl.tuple([
-                        _wg_wave_grid_global_load_a(
-                            a_ptr,
-                            pid_m,
-                            2 * future_macro + (publish - 2 * b_fragment_count) // a_row_count,
-                            (publish - 2 * b_fragment_count) % a_row_count,
-                            a_group_m,
-                            b_group_n,
-                            block_m,
-                            64,
-                            stride_am,
-                            stride_ak,
-                            m,
-                            True,
-                        )
-                    ])
+                    future_a += tl.tuple(
+                        [
+                            _wg_wave_grid_global_load_a(
+                                a_ptr,
+                                pid_m,
+                                2 * future_macro
+                                + (publish - 2 * b_fragment_count) // a_row_count,
+                                (publish - 2 * b_fragment_count) % a_row_count,
+                                a_group_m,
+                                b_group_n,
+                                block_m,
+                                64,
+                                stride_am,
+                                stride_ak,
+                                m,
+                                True,
+                            )
+                        ]
+                    )
     with tlx.warp_pipeline_stage(
-            "pgr2_k128_6x3_compute",
-            scope="intra_wave",
-            pair=2,
+        "pgr2_k128_6x3_compute",
+        scope="intra_wave",
+        pair=2,
     ):
         accumulators = _wg_wave_grid_dot_b_group_major_range(
             current_q0_a,
@@ -10162,19 +10969,26 @@ def _wg_wave_grid_pgr2_stage_k128_4x4(
     a_group_m: tl.constexpr = block_m // a_row_count
     b_group_n: tl.constexpr = block_n // b_group_count
     b_fragments_per_group: tl.constexpr = b_group_n // 32
-    b_fragment_count: tl.constexpr = (b_fragments_per_group * b_group_count)
+    b_fragment_count: tl.constexpr = b_fragments_per_group * b_group_count
     publish_count: tl.constexpr = 2 * (b_fragment_count + a_row_count)
     mfma_count: tl.constexpr = a_row_count * b_group_count
-    shared_macro_base: tl.constexpr = (m == 128 and block_m == 128 and block_n == 128 and stride_am == 20926
-                                       and stride_ak == 1 and stride_bk == 1 and stride_bn == 20926)
+    shared_macro_base: tl.constexpr = (
+        m == 128
+        and block_m == 128
+        and block_n == 128
+        and stride_am == 20926
+        and stride_ak == 1
+        and stride_bk == 1
+        and stride_bn == 20926
+    )
     # Keep only Q0 across the loop edge. Read Q1/Q2 while Q0 executes, then
     # Q3 while Q1 executes. This matches the selected hipBLASLt kernel's
     # 16-read/16-MFMA then 8-read/13-MFMA LDS cadence.
     # The loop backedge reads A0, B0, then A1..A3 before the remaining B
     # groups.
     with tlx.warp_pipeline_stage(
-            "pgr2_k128_4x4_read_q1_q2",
-            scope="intra_wave",
+        "pgr2_k128_4x4_read_q1_q2",
+        scope="intra_wave",
     ):
         accumulators = _wg_wave_grid_dot_b_group_major_range(
             current_q0_a,
@@ -10202,7 +11016,7 @@ def _wg_wave_grid_pgr2_stage_k128_4x4(
             dot_b,
             initialize,
         )
-        q1_a, q1_b = (_wg_wave_grid_local_load_pgr2_quarter_k128_b_group_major(
+        q1_a, q1_b = _wg_wave_grid_local_load_pgr2_quarter_k128_b_group_major(
             a_local,
             b_local,
             1,
@@ -10212,8 +11026,8 @@ def _wg_wave_grid_pgr2_stage_k128_4x4(
             b_group_count,
             dot_a,
             dot_b,
-        ))
-        q2_a, q2_b = (_wg_wave_grid_local_load_pgr2_quarter_k128_b_group_major(
+        )
+        q2_a, q2_b = _wg_wave_grid_local_load_pgr2_quarter_k128_b_group_major(
             a_local,
             b_local,
             2,
@@ -10223,10 +11037,10 @@ def _wg_wave_grid_pgr2_stage_k128_4x4(
             b_group_count,
             dot_a,
             dot_b,
-        ))
+        )
     with tlx.warp_pipeline_stage(
-            "pgr2_k128_4x4_read_q3",
-            scope="intra_wave",
+        "pgr2_k128_4x4_read_q3",
+        scope="intra_wave",
     ):
         accumulators = _wg_wave_grid_dot_b_group_major_range(
             q1_a,
@@ -10240,7 +11054,7 @@ def _wg_wave_grid_pgr2_stage_k128_4x4(
             dot_a,
             dot_b,
         )
-        q3_a, q3_b = (_wg_wave_grid_local_load_pgr2_quarter_k128_b_group_major(
+        q3_a, q3_b = _wg_wave_grid_local_load_pgr2_quarter_k128_b_group_major(
             a_local,
             b_local,
             3,
@@ -10250,7 +11064,7 @@ def _wg_wave_grid_pgr2_stage_k128_4x4(
             b_group_count,
             dot_a,
             dot_b,
-        ))
+        )
 
     # Reuse each prefetched fragment immediately after publishing it, keeping
     # a rolling window of 16 VMEM requests like the selected hipBLASLt kernel.
@@ -10284,9 +11098,9 @@ def _wg_wave_grid_pgr2_stage_k128_4x4(
     future_a = tl.tuple([])
     future_b = tl.tuple([])
     with tlx.warp_pipeline_stage(
-            "pgr2_k128_4x4_publish_and_prefetch",
-            scope="intra_wave",
-            pair=0,
+        "pgr2_k128_4x4_publish_and_prefetch",
+        scope="intra_wave",
+        pair=0,
     ):
         for publish in tl.static_range(publish_count):
             _wg_wave_grid_local_store_pgr2_k128_fragment(
@@ -10294,7 +11108,11 @@ def _wg_wave_grid_pgr2_stage_k128_4x4(
                 b_local,
                 prefetched_a,
                 prefetched_b,
-                (publish + 2 * b_fragment_count if publish < 2 * a_row_count else publish - 2 * a_row_count),
+                (
+                    publish + 2 * b_fragment_count
+                    if publish < 2 * a_row_count
+                    else publish - 2 * a_row_count
+                ),
                 b_group_count,
                 a_row_count,
                 a_group_m,
@@ -10302,50 +11120,64 @@ def _wg_wave_grid_pgr2_stage_k128_4x4(
             )
             if prefetch_future:
                 if publish < 2 * a_row_count:
-                    future_a += tl.tuple([
-                        _wg_wave_grid_global_load_a(
-                            a_ptr,
-                            pid_m,
-                            (future_macro if shared_macro_base else 2 * future_macro + publish // a_row_count),
-                            publish % a_row_count,
-                            a_group_m,
-                            b_group_n,
-                            block_m,
-                            64,
-                            stride_am,
-                            stride_ak,
-                            m,
-                            True,
-                            shared_macro_base,
-                            publish // a_row_count,
-                        )
-                    ])
+                    future_a += tl.tuple(
+                        [
+                            _wg_wave_grid_global_load_a(
+                                a_ptr,
+                                pid_m,
+                                (
+                                    future_macro
+                                    if shared_macro_base
+                                    else 2 * future_macro + publish // a_row_count
+                                ),
+                                publish % a_row_count,
+                                a_group_m,
+                                b_group_n,
+                                block_m,
+                                64,
+                                stride_am,
+                                stride_ak,
+                                m,
+                                True,
+                                shared_macro_base,
+                                publish // a_row_count,
+                            )
+                        ]
+                    )
                 else:
-                    future_b += tl.tuple([
-                        _wg_wave_grid_global_load_pgr2_b_half(
-                            b_ptr,
-                            pid_n,
-                            (future_macro if shared_macro_base else 2 * future_macro +
-                             (publish - 2 * a_row_count) // b_fragment_count),
-                            ((publish - 2 * a_row_count) % b_fragment_count) // b_fragments_per_group,
-                            ((publish - 2 * a_row_count) % b_fragment_count) % b_fragments_per_group,
-                            block_m,
-                            block_n,
-                            a_row_count,
-                            64,
-                            b_group_n,
-                            stride_bk,
-                            stride_bn,
-                            m,
-                            n,
-                            shared_macro_base,
-                            (publish - 2 * a_row_count) // b_fragment_count,
-                        )
-                    ])
+                    future_b += tl.tuple(
+                        [
+                            _wg_wave_grid_global_load_pgr2_b_half(
+                                b_ptr,
+                                pid_n,
+                                (
+                                    future_macro
+                                    if shared_macro_base
+                                    else 2 * future_macro
+                                    + (publish - 2 * a_row_count) // b_fragment_count
+                                ),
+                                ((publish - 2 * a_row_count) % b_fragment_count)
+                                // b_fragments_per_group,
+                                ((publish - 2 * a_row_count) % b_fragment_count)
+                                % b_fragments_per_group,
+                                block_m,
+                                block_n,
+                                a_row_count,
+                                64,
+                                b_group_n,
+                                stride_bk,
+                                stride_bn,
+                                m,
+                                n,
+                                shared_macro_base,
+                                (publish - 2 * a_row_count) // b_fragment_count,
+                            )
+                        ]
+                    )
     with tlx.warp_pipeline_stage(
-            "pgr2_k128_4x4_cover_publish",
-            scope="intra_wave",
-            pair=0,
+        "pgr2_k128_4x4_cover_publish",
+        scope="intra_wave",
+        pair=0,
     ):
         if b_group_count == 4:
             accumulators = _wg_wave_grid_dot_b_group_major_range(
@@ -10402,9 +11234,9 @@ def _wg_wave_grid_pgr2_stage_k128_4x4(
 
     tl.debug_barrier()
     with tlx.warp_pipeline_stage(
-            "pgr2_k128_4x4_cover_q3_tail",
-            scope="intra_wave",
-            pair=1,
+        "pgr2_k128_4x4_cover_q3_tail",
+        scope="intra_wave",
+        pair=1,
     ):
         accumulators = _wg_wave_grid_dot_b_group_major_range(
             q3_a,
@@ -10419,11 +11251,11 @@ def _wg_wave_grid_pgr2_stage_k128_4x4(
             dot_b,
         )
     with tlx.warp_pipeline_stage(
-            "pgr2_k128_4x4_read_next_q0",
-            scope="intra_wave",
-            pair=1,
+        "pgr2_k128_4x4_read_next_q0",
+        scope="intra_wave",
+        pair=1,
     ):
-        next_q0_a, next_q0_b = (_wg_wave_grid_local_load_pgr2_quarter_k128_b_group_major(
+        next_q0_a, next_q0_b = _wg_wave_grid_local_load_pgr2_quarter_k128_b_group_major(
             a_local,
             b_local,
             0,
@@ -10433,7 +11265,7 @@ def _wg_wave_grid_pgr2_stage_k128_4x4(
             b_group_count,
             dot_a,
             dot_b,
-        ))
+        )
     if not prefetch_future:
         # Steady state publishes stage 1 before the following iteration's
         # first barrier. The final iteration has no successor, so make that
@@ -10495,17 +11327,19 @@ def _wg_wave_grid_compute_tile_pgr2_k128_4x4(
             b_group_n,
         )
     tl.debug_barrier()
-    current_q0_a, current_q0_b = (_wg_wave_grid_local_load_pgr2_quarter_k128_b_group_major(
-        a_local,
-        b_local,
-        0,
-        a_group_m,
-        b_group_n,
-        a_row_count,
-        b_group_count,
-        dot_a,
-        dot_b,
-    ))
+    current_q0_a, current_q0_b = (
+        _wg_wave_grid_local_load_pgr2_quarter_k128_b_group_major(
+            a_local,
+            b_local,
+            0,
+            a_group_m,
+            b_group_n,
+            a_row_count,
+            b_group_count,
+            dot_a,
+            dot_b,
+        )
+    )
     prefetched_a, prefetched_b = _wg_wave_grid_global_loads_pgr2_k128(
         a_ptr,
         b_ptr,
@@ -10524,7 +11358,12 @@ def _wg_wave_grid_compute_tile_pgr2_k128_4x4(
         m,
         n,
     )
-    accumulators = tl.tuple([tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma) for _ in range(mfma_count)])
+    accumulators = tl.tuple(
+        [
+            tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma)
+            for _ in range(mfma_count)
+        ]
+    )
     (
         accumulators,
         prefetched_a,
@@ -10632,7 +11471,7 @@ def _wg_wave_grid_compute_tile_pgr2_k128_4x4(
         False,
     )
     for quarter in tl.static_range(1, 4):
-        accumulators, next_a, next_b = (_wg_wave_grid_read_quarter_and_compute_k128(
+        accumulators, next_a, next_b = _wg_wave_grid_read_quarter_and_compute_k128(
             a_local,
             b_local,
             quarter,
@@ -10646,7 +11485,7 @@ def _wg_wave_grid_compute_tile_pgr2_k128_4x4(
             b_group_n,
             a_row_count,
             b_group_count,
-        ))
+        )
         current_q0_a = next_a
         current_q0_b = next_b
     return _wg_wave_grid_dot_b_group_major_range(
@@ -10690,8 +11529,14 @@ def _wg_wave_grid_compute_tile_pgr2_k128(
     dot_mode: tl.constexpr = "persistent",
 ):
     """Run a one-LDS-stage K128 pipeline with register PGR2 prefetching."""
-    if (dot_mode == "persistent" and a_row_count == 4 and (b_group_count == 3 or b_group_count == 4) and block_m == 128
-            and block_n == 32 * b_group_count and m <= block_m):
+    if (
+        dot_mode == "persistent"
+        and a_row_count == 4
+        and (b_group_count == 3 or b_group_count == 4)
+        and block_m == 128
+        and block_n == 32 * b_group_count
+        and m <= block_m
+    ):
         return _wg_wave_grid_compute_tile_pgr2_k128_4x4(
             a_ptr,
             b_ptr,
@@ -10722,7 +11567,9 @@ def _wg_wave_grid_compute_tile_pgr2_k128(
     macro_blocks: tl.constexpr = k // block_k
     tl.static_assert(k % block_k == 0 and macro_blocks >= 3)
     b_fragments_per_group: tl.constexpr = b_group_n // 32
-    for fragment in tl.static_range(2 * (b_fragments_per_group * b_group_count + a_row_count)):
+    for fragment in tl.static_range(
+        2 * (b_fragments_per_group * b_group_count + a_row_count)
+    ):
         _wg_wave_grid_local_store_pgr2_k128_fragment(
             a_local,
             b_local,
@@ -10735,7 +11582,7 @@ def _wg_wave_grid_compute_tile_pgr2_k128(
             b_group_n,
         )
     tl.debug_barrier()
-    current_q0_a, current_q0_b = (_wg_wave_grid_local_load_pgr2_quarter_k128(
+    current_q0_a, current_q0_b = _wg_wave_grid_local_load_pgr2_quarter_k128(
         a_local,
         b_local,
         0,
@@ -10745,7 +11592,7 @@ def _wg_wave_grid_compute_tile_pgr2_k128(
         b_group_count,
         dot_a,
         dot_b,
-    ))
+    )
     current_q1_a, current_q1_b = _wg_wave_grid_local_load_pgr2_quarter_k128(
         a_local,
         b_local,
@@ -10776,7 +11623,11 @@ def _wg_wave_grid_compute_tile_pgr2_k128(
         n,
     )
     accumulators = tl.tuple(
-        [tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma) for _ in range(a_row_count * b_group_count)])
+        [
+            tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma)
+            for _ in range(a_row_count * b_group_count)
+        ]
+    )
 
     (
         accumulators,
@@ -10899,7 +11750,7 @@ def _wg_wave_grid_compute_tile_pgr2_k128(
         False,
         dot_mode,
     )
-    accumulators, q2_a, q2_b = (_wg_wave_grid_read_quarter_and_compute_k128(
+    accumulators, q2_a, q2_b = _wg_wave_grid_read_quarter_and_compute_k128(
         a_local,
         b_local,
         2,
@@ -10915,8 +11766,8 @@ def _wg_wave_grid_compute_tile_pgr2_k128(
         b_group_count,
         False,
         dot_mode,
-    ))
-    accumulators, q3_a, q3_b = (_wg_wave_grid_read_quarter_and_compute_k128(
+    )
+    accumulators, q3_a, q3_b = _wg_wave_grid_read_quarter_and_compute_k128(
         a_local,
         b_local,
         3,
@@ -10932,7 +11783,7 @@ def _wg_wave_grid_compute_tile_pgr2_k128(
         b_group_count,
         False,
         dot_mode,
-    ))
+    )
     mfma_count: tl.constexpr = a_row_count * b_group_count
     accumulators = _wg_wave_grid_dot_b_group_major_range(
         q2_a,
@@ -11011,11 +11862,14 @@ def _wg_wave_grid_pgr2_stage_k32(
 
     # Read B0 before replacing its LDS slot.  Subsequent B columns are read
     # one window ahead, before their own slots are overwritten.
-    current_b_column = _wg_wave_grid_local_load_pgr2_b_half(b_local, 0, 0, b_group_n, b_group_count, dot_b,
-                                                            current_stage)
+    current_b_column = _wg_wave_grid_local_load_pgr2_b_half(
+        b_local, 0, 0, b_group_n, b_group_count, dot_b, current_stage
+    )
     for column in tl.static_range(b_group_count):
         if column + 1 < b_group_count:
-            with tlx.warp_pipeline_stage("pgr2_k32_cover_publish", scope="intra_wave", pair=0):
+            with tlx.warp_pipeline_stage(
+                "pgr2_k32_cover_publish", scope="intra_wave", pair=0
+            ):
                 accumulators = _wg_wave_grid_dot_column_with_preloaded_a(
                     current_a,
                     current_b_column,
@@ -11031,7 +11885,9 @@ def _wg_wave_grid_pgr2_stage_k32(
         else:
             # Keep the final publish window paired, but reserve the other
             # final-column MFMAs to cover the next A operand reads below.
-            with tlx.warp_pipeline_stage("pgr2_k32_cover_final_publish", scope="intra_wave", pair=0):
+            with tlx.warp_pipeline_stage(
+                "pgr2_k32_cover_final_publish", scope="intra_wave", pair=0
+            ):
                 accumulators = _wg_wave_grid_dot_at(
                     current_a[0],
                     current_b_column,
@@ -11044,7 +11900,9 @@ def _wg_wave_grid_pgr2_stage_k32(
                     dot_b,
                     initialize,
                 )
-        with tlx.warp_pipeline_stage("pgr2_k32_publish_and_read", scope="intra_wave", pair=0):
+        with tlx.warp_pipeline_stage(
+            "pgr2_k32_publish_and_read", scope="intra_wave", pair=0
+        ):
             _wg_wave_grid_local_store_pgr2_fragment(
                 a_local,
                 b_local,
@@ -11119,17 +11977,22 @@ def _wg_wave_grid_pgr2_stage_k32(
     tl.debug_barrier()
     # Row zero's MFMA was used to cover the final publication window.
     next_a = tl.tuple(
-        [_wg_wave_grid_local_load_pgr2_a_half(
-            a_local,
-            0,
-            0,
-            block_m // a_row_count,
-            a_row_count,
-            dot_a,
-            next_stage,
-        )])
+        [
+            _wg_wave_grid_local_load_pgr2_a_half(
+                a_local,
+                0,
+                0,
+                block_m // a_row_count,
+                a_row_count,
+                dot_a,
+                next_stage,
+            )
+        ]
+    )
     for row in tl.static_range(1, a_row_count):
-        with tlx.warp_pipeline_stage("pgr2_k32_read_next_a", scope="intra_wave", pair=1):
+        with tlx.warp_pipeline_stage(
+            "pgr2_k32_read_next_a", scope="intra_wave", pair=1
+        ):
             next_a_value = _wg_wave_grid_local_load_pgr2_a_half(
                 a_local,
                 row,
@@ -11139,7 +12002,9 @@ def _wg_wave_grid_pgr2_stage_k32(
                 dot_a,
                 next_stage,
             )
-        with tlx.warp_pipeline_stage("pgr2_k32_cover_a_read", scope="intra_wave", pair=1):
+        with tlx.warp_pipeline_stage(
+            "pgr2_k32_cover_a_read", scope="intra_wave", pair=1
+        ):
             accumulators = _wg_wave_grid_dot_at(
                 current_a[row],
                 current_b_column,
@@ -11200,13 +12065,15 @@ def _wg_wave_grid_pgr2_stage_k32_b_resident(
     # Stream one A row from LDS and immediately consume it across the resident
     # B columns.  This is the transpose of the A-resident path above and keeps
     # the smaller operand live for the whole K32 update.
-    current_a_row = _wg_wave_grid_local_load_pgr2_a_half(a_local, 0, 0, a_group_m, a_row_count, dot_a, current_stage)
+    current_a_row = _wg_wave_grid_local_load_pgr2_a_half(
+        a_local, 0, 0, a_group_m, a_row_count, dot_a, current_stage
+    )
     for row in tl.static_range(a_row_count):
         if row + 1 < a_row_count:
             with tlx.warp_pipeline_stage(
-                    "pgr2_k32_b_resident_cover_publish",
-                    scope="intra_wave",
-                    pair=0,
+                "pgr2_k32_b_resident_cover_publish",
+                scope="intra_wave",
+                pair=0,
             ):
                 accumulators = _wg_wave_grid_dot_row(
                     current_a_row,
@@ -11225,9 +12092,9 @@ def _wg_wave_grid_pgr2_stage_k32_b_resident(
             # Reserve the remaining final-row MFMAs to cover next-stage B
             # reads after the stage handoff.
             with tlx.warp_pipeline_stage(
-                    "pgr2_k32_b_resident_cover_final_publish",
-                    scope="intra_wave",
-                    pair=0,
+                "pgr2_k32_b_resident_cover_final_publish",
+                scope="intra_wave",
+                pair=0,
             ):
                 accumulators = _wg_wave_grid_dot_at(
                     current_a_row,
@@ -11242,9 +12109,9 @@ def _wg_wave_grid_pgr2_stage_k32_b_resident(
                     initialize,
                 )
         with tlx.warp_pipeline_stage(
-                "pgr2_k32_b_resident_publish_and_read",
-                scope="intra_wave",
-                pair=0,
+            "pgr2_k32_b_resident_publish_and_read",
+            scope="intra_wave",
+            pair=0,
         ):
             if row < b_group_count:
                 _wg_wave_grid_local_store_pgr2_fragment(
@@ -11319,12 +12186,17 @@ def _wg_wave_grid_pgr2_stage_k32_b_resident(
 
     tl.debug_barrier()
     next_b = tl.tuple(
-        [_wg_wave_grid_local_load_pgr2_b_half(b_local, 0, 0, b_group_n, b_group_count, dot_b, next_stage)])
+        [
+            _wg_wave_grid_local_load_pgr2_b_half(
+                b_local, 0, 0, b_group_n, b_group_count, dot_b, next_stage
+            )
+        ]
+    )
     for column in tl.static_range(1, b_group_count):
         with tlx.warp_pipeline_stage(
-                "pgr2_k32_b_resident_read_next_b",
-                scope="intra_wave",
-                pair=1,
+            "pgr2_k32_b_resident_read_next_b",
+            scope="intra_wave",
+            pair=1,
         ):
             next_b_value = _wg_wave_grid_local_load_pgr2_b_half(
                 b_local,
@@ -11336,9 +12208,9 @@ def _wg_wave_grid_pgr2_stage_k32_b_resident(
                 next_stage,
             )
         with tlx.warp_pipeline_stage(
-                "pgr2_k32_b_resident_cover_b_read",
-                scope="intra_wave",
-                pair=1,
+            "pgr2_k32_b_resident_cover_b_read",
+            scope="intra_wave",
+            pair=1,
         ):
             accumulators = _wg_wave_grid_dot_at(
                 current_a_row,
@@ -11421,59 +12293,70 @@ def _wg_wave_grid_pgr2_stage_k32_all_resident(
             if prefetch_future:
                 if fragment < b_publish_count:
                     if b_publish_count * 2 == b_group_count:
-                        future_b += tl.tuple([
-                            _wg_wave_grid_global_load_b_pair_k32(
-                                b_ptr,
-                                pid_n,
-                                future_kb,
-                                fragment,
-                                block_n,
-                                stride_bk,
-                                stride_bn,
-                                n,
-                            )
-                        ])
-                    else:
-                        future_b += tl.tuple([
-                            _wg_wave_grid_global_load_b(
-                                b_ptr,
-                                pid_n,
-                                future_kb,
-                                fragment,
-                                block_n,
-                                block_k,
-                                b_group_n,
-                                stride_bk,
-                                stride_bn,
-                                n,
-                            )
-                        ])
-                else:
-                    future_a += tl.tuple([
-                        _wg_wave_grid_global_load_a_pair_k32(
-                            a_ptr,
-                            pid_m,
-                            future_kb,
-                            fragment - b_publish_count,
-                            32,
-                            block_m,
-                            stride_am,
-                            stride_ak,
-                            m,
+                        future_b += tl.tuple(
+                            [
+                                _wg_wave_grid_global_load_b_pair_k32(
+                                    b_ptr,
+                                    pid_n,
+                                    future_kb,
+                                    fragment,
+                                    block_n,
+                                    stride_bk,
+                                    stride_bn,
+                                    n,
+                                )
+                            ]
                         )
-                    ])
-        with tlx.warp_pipeline_stage("pgr2_k32_cover_publish", scope="intra_wave", pair=0):
+                    else:
+                        future_b += tl.tuple(
+                            [
+                                _wg_wave_grid_global_load_b(
+                                    b_ptr,
+                                    pid_n,
+                                    future_kb,
+                                    fragment,
+                                    block_n,
+                                    block_k,
+                                    b_group_n,
+                                    stride_bk,
+                                    stride_bn,
+                                    n,
+                                )
+                            ]
+                        )
+                else:
+                    future_a += tl.tuple(
+                        [
+                            _wg_wave_grid_global_load_a_pair_k32(
+                                a_ptr,
+                                pid_m,
+                                future_kb,
+                                fragment - b_publish_count,
+                                32,
+                                block_m,
+                                stride_am,
+                                stride_ak,
+                                m,
+                            )
+                        ]
+                    )
+        with tlx.warp_pipeline_stage(
+            "pgr2_k32_cover_publish", scope="intra_wave", pair=0
+        ):
             # Spread the independent MFMA prefix as evenly as possible over
             # every publication.  The first ``remainder`` fragments receive
             # one extra MFMA, so this works for any legal operand grid rather
             # than encoding the motivating 6x5 geometry's 3/3/3/2/... split.
-            for offset in tl.static_range(cover_per_publish + (1 if fragment < cover_remainder else 0)):
+            for offset in tl.static_range(
+                cover_per_publish + (1 if fragment < cover_remainder else 0)
+            ):
                 accumulators = _wg_wave_grid_dot_column_major_at(
                     current_a,
                     current_b,
                     accumulators,
-                    fragment * cover_per_publish + (fragment if fragment < cover_remainder else cover_remainder) +
-                    offset,
+                    fragment * cover_per_publish
+                    + (fragment if fragment < cover_remainder else cover_remainder)
+                    + offset,
                     a_row_count,
                     b_group_count,
                     mma,
@@ -11491,27 +12374,32 @@ def _wg_wave_grid_pgr2_stage_k32_all_resident(
         with tlx.warp_pipeline_stage("pgr2_k32_read", scope="intra_wave", pair=1):
             if operand < b_group_count:
                 next_b += tl.tuple(
-                    [_wg_wave_grid_local_load_pgr2_b_half(
-                        b_local,
-                        operand,
-                        0,
-                        b_group_n,
-                        b_group_count,
-                        dot_b,
-                        0,
-                    )])
+                    [
+                        _wg_wave_grid_local_load_pgr2_b_half(
+                            b_local,
+                            operand,
+                            0,
+                            b_group_n,
+                            b_group_count,
+                            dot_b,
+                            0,
+                        )
+                    ]
+                )
             else:
-                next_a += tl.tuple([
-                    _wg_wave_grid_local_load_pgr2_a_half(
-                        a_local,
-                        operand - b_group_count,
-                        0,
-                        a_group_m,
-                        a_row_count,
-                        dot_a,
-                        0,
-                    )
-                ])
+                next_a += tl.tuple(
+                    [
+                        _wg_wave_grid_local_load_pgr2_a_half(
+                            a_local,
+                            operand - b_group_count,
+                            0,
+                            a_group_m,
+                            a_row_count,
+                            dot_a,
+                            0,
+                        )
+                    ]
+                )
         with tlx.warp_pipeline_stage("pgr2_k32_cover_read", scope="intra_wave", pair=1):
             accumulators = _wg_wave_grid_dot_column_major_at(
                 current_a,
@@ -11679,32 +12567,36 @@ def _wg_wave_grid_pgr2_stage_k32_hip_split(
         )
         if prefetch_future:
             if fragment < b_publish_count:
-                future_b += tl.tuple([
-                    _wg_wave_grid_global_load_b_pair_k32(
-                        b_ptr,
-                        pid_n,
-                        future_kb,
-                        fragment,
-                        block_n,
-                        stride_bk,
-                        stride_bn,
-                        n,
-                    )
-                ])
+                future_b += tl.tuple(
+                    [
+                        _wg_wave_grid_global_load_b_pair_k32(
+                            b_ptr,
+                            pid_n,
+                            future_kb,
+                            fragment,
+                            block_n,
+                            stride_bk,
+                            stride_bn,
+                            n,
+                        )
+                    ]
+                )
             else:
-                future_a += tl.tuple([
-                    _wg_wave_grid_global_load_a_pair_k32(
-                        a_ptr,
-                        pid_m,
-                        future_kb,
-                        fragment - b_publish_count,
-                        32,
-                        block_m,
-                        stride_am,
-                        stride_ak,
-                        m,
-                    )
-                ])
+                future_a += tl.tuple(
+                    [
+                        _wg_wave_grid_global_load_a_pair_k32(
+                            a_ptr,
+                            pid_m,
+                            future_kb,
+                            fragment - b_publish_count,
+                            32,
+                            block_m,
+                            stride_am,
+                            stride_ak,
+                            m,
+                        )
+                    ]
+                )
         for offset in tl.static_range(2):
             accumulators = _wg_wave_grid_dot_at(
                 late_a[(14 + fragment * 2 + offset) // b_group_count - 3],
@@ -11720,28 +12612,39 @@ def _wg_wave_grid_pgr2_stage_k32_hip_split(
             )
 
     tl.debug_barrier()
-    next_b = tl.tuple([
-        _wg_wave_grid_local_load_pgr2_b_half(
-            b_local,
-            group,
-            0,
-            b_group_n,
-            b_group_count,
-            dot_b,
-            WINNER_K32_LAYOUT=(block_m == 192 and block_n == 128 and a_row_count == 6 and b_group_count == 4),
-        ) for group in range(b_group_count)
-    ])
-    next_a = tl.tuple([
-        _wg_wave_grid_local_load_pgr2_a_half(
-            a_local,
-            row,
-            0,
-            a_group_m,
-            a_row_count,
-            dot_a,
-            PAIRED_CHUNKS=True,
-        ) for row in range(2)
-    ])
+    next_b = tl.tuple(
+        [
+            _wg_wave_grid_local_load_pgr2_b_half(
+                b_local,
+                group,
+                0,
+                b_group_n,
+                b_group_count,
+                dot_b,
+                WINNER_K32_LAYOUT=(
+                    block_m == 192
+                    and block_n == 128
+                    and a_row_count == 6
+                    and b_group_count == 4
+                ),
+            )
+            for group in range(b_group_count)
+        ]
+    )
+    next_a = tl.tuple(
+        [
+            _wg_wave_grid_local_load_pgr2_a_half(
+                a_local,
+                row,
+                0,
+                a_group_m,
+                a_row_count,
+                dot_a,
+                PAIRED_CHUNKS=True,
+            )
+            for row in range(2)
+        ]
+    )
     return accumulators, future_a, future_b, next_a, next_b
 
 
@@ -11904,28 +12807,34 @@ def _wg_wave_grid_compute_tile_pgr2_k32(
         )
     tl.debug_barrier()
     if m == 2_496 and n == 22_528 and k == 160 and block_m == 192 and block_n == 128:
-        current_b = tl.tuple([
-            _wg_wave_grid_local_load_pgr2_b_half(
-                b_local,
-                group,
-                0,
-                b_group_n,
-                b_group_count,
-                dot_b,
-                WINNER_K32_LAYOUT=True,
-            ) for group in range(b_group_count)
-        ])
-        current_a = tl.tuple([
-            _wg_wave_grid_local_load_pgr2_a_half(
-                a_local,
-                row,
-                0,
-                a_group_m,
-                a_row_count,
-                dot_a,
-                PAIRED_CHUNKS=True,
-            ) for row in range(2)
-        ])
+        current_b = tl.tuple(
+            [
+                _wg_wave_grid_local_load_pgr2_b_half(
+                    b_local,
+                    group,
+                    0,
+                    b_group_n,
+                    b_group_count,
+                    dot_b,
+                    WINNER_K32_LAYOUT=True,
+                )
+                for group in range(b_group_count)
+            ]
+        )
+        current_a = tl.tuple(
+            [
+                _wg_wave_grid_local_load_pgr2_a_half(
+                    a_local,
+                    row,
+                    0,
+                    a_group_m,
+                    a_row_count,
+                    dot_a,
+                    PAIRED_CHUNKS=True,
+                )
+                for row in range(2)
+            ]
+        )
         prefetched_a, prefetched_b = _wg_wave_grid_global_loads_pgr2_k32_packed_a(
             a_ptr,
             b_ptr,
@@ -11945,38 +12854,44 @@ def _wg_wave_grid_compute_tile_pgr2_k32(
             n,
         )
         accumulators = tl.tuple(
-            [tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma) for _ in range(a_row_count * b_group_count)])
+            [
+                tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma)
+                for _ in range(a_row_count * b_group_count)
+            ]
+        )
         for current_kb in tl.static_range(4):
-            accumulators, prefetched_a, prefetched_b, current_a, current_b = (_wg_wave_grid_pgr2_stage_k32_hip_split(
-                a_ptr,
-                b_ptr,
-                pid_m,
-                pid_n,
-                current_kb + 2,
-                a_local,
-                b_local,
-                current_a,
-                current_b,
-                prefetched_a,
-                prefetched_b,
-                accumulators,
-                mma,
-                dot_a,
-                dot_b,
-                block_m,
-                block_n,
-                a_row_count,
-                b_group_count,
-                b_group_n,
-                stride_am,
-                stride_ak,
-                stride_bk,
-                stride_bn,
-                m,
-                n,
-                current_kb < 3,
-                current_kb == 0,
-            ))
+            accumulators, prefetched_a, prefetched_b, current_a, current_b = (
+                _wg_wave_grid_pgr2_stage_k32_hip_split(
+                    a_ptr,
+                    b_ptr,
+                    pid_m,
+                    pid_n,
+                    current_kb + 2,
+                    a_local,
+                    b_local,
+                    current_a,
+                    current_b,
+                    prefetched_a,
+                    prefetched_b,
+                    accumulators,
+                    mma,
+                    dot_a,
+                    dot_b,
+                    block_m,
+                    block_n,
+                    a_row_count,
+                    b_group_count,
+                    b_group_n,
+                    stride_am,
+                    stride_ak,
+                    stride_bk,
+                    stride_bn,
+                    m,
+                    n,
+                    current_kb < 3,
+                    current_kb == 0,
+                )
+            )
 
         active_a = current_a
         for row in tl.static_range(4):
@@ -12016,15 +12931,23 @@ def _wg_wave_grid_compute_tile_pgr2_k32(
                 dot_b,
             )
         return accumulators
-    current_a = tl.tuple([
-        _wg_wave_grid_local_load_pgr2_a_half(a_local, row, 0, a_group_m, a_row_count, dot_a)
-        for row in range(a_row_count)
-    ])
-    current_b = tl.tuple([
-        _wg_wave_grid_local_load_pgr2_b_half(b_local, group, 0, b_group_n, b_group_count, dot_b)
-        for group in range(b_group_count)
-    ])
-    prefetched_a, prefetched_b = (_wg_wave_grid_global_loads_pgr2_k32_packed_a(
+    current_a = tl.tuple(
+        [
+            _wg_wave_grid_local_load_pgr2_a_half(
+                a_local, row, 0, a_group_m, a_row_count, dot_a
+            )
+            for row in range(a_row_count)
+        ]
+    )
+    current_b = tl.tuple(
+        [
+            _wg_wave_grid_local_load_pgr2_b_half(
+                b_local, group, 0, b_group_n, b_group_count, dot_b
+            )
+            for group in range(b_group_count)
+        ]
+    )
+    prefetched_a, prefetched_b = _wg_wave_grid_global_loads_pgr2_k32_packed_a(
         a_ptr,
         b_ptr,
         pid_m,
@@ -12041,9 +12964,13 @@ def _wg_wave_grid_compute_tile_pgr2_k32(
         stride_bn,
         m,
         n,
-    ))
+    )
     accumulators = tl.tuple(
-        [tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma) for _ in range(a_row_count * b_group_count)])
+        [
+            tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma)
+            for _ in range(a_row_count * b_group_count)
+        ]
+    )
 
     (
         accumulators,
@@ -12343,7 +13270,12 @@ def _wg_wave_grid_consume_register_k32_tail_compact(
     tl.static_assert(a_group_m == 32 and a_row_count % 2 == 0)
     tl.static_assert(len(a_local) == a_row_count)
     tl.static_assert(len(b_local) == b_group_count)
-    accumulators = tl.tuple([tlx.require_layout(accumulator, mma, pin=False) for accumulator in accumulators])
+    accumulators = tl.tuple(
+        [
+            tlx.require_layout(accumulator, mma, pin=False)
+            for accumulator in accumulators
+        ]
+    )
     tail_a, tail_b = _wg_wave_grid_load_register_k_tail(
         a_ptr,
         b_ptr,
@@ -12384,14 +13316,22 @@ def _wg_wave_grid_consume_register_k32_tail_compact(
             tail_a[row],
         )
     tl.debug_barrier()
-    current_a = tl.tuple([
-        _wg_wave_grid_local_load_pgr2_a_half(a_local, row, 0, a_group_m, a_row_count, dot_a, 0)
-        for row in range(a_row_count)
-    ])
-    current_b = tl.tuple([
-        _wg_wave_grid_local_load_pgr2_b_half(b_local, group, 0, b_group_n, b_group_count, dot_b, 0)
-        for group in range(b_group_count)
-    ])
+    current_a = tl.tuple(
+        [
+            _wg_wave_grid_local_load_pgr2_a_half(
+                a_local, row, 0, a_group_m, a_row_count, dot_a, 0
+            )
+            for row in range(a_row_count)
+        ]
+    )
+    current_b = tl.tuple(
+        [
+            _wg_wave_grid_local_load_pgr2_b_half(
+                b_local, group, 0, b_group_n, b_group_count, dot_b, 0
+            )
+            for group in range(b_group_count)
+        ]
+    )
     for mfma_index in tl.static_range(a_row_count * b_group_count):
         accumulators = _wg_wave_grid_dot_column_major_at(
             current_a,
@@ -12441,7 +13381,12 @@ def _wg_wave_grid_consume_register_k_tail(
     """Append one 1..64-element tail as ordered K32 MFMAs."""
     tl.static_assert(tail_k > 0 and tail_k <= 64)
     a_group_m: tl.constexpr = block_m // a_row_count
-    accumulators = tl.tuple([tlx.require_layout(accumulator, mma, pin=False) for accumulator in accumulators])
+    accumulators = tl.tuple(
+        [
+            tlx.require_layout(accumulator, mma, pin=False)
+            for accumulator in accumulators
+        ]
+    )
     if accumulator_register_class != "vgpr":
         accumulators = tlx.amd_mfma_commit(accumulators)
     b_fragments_per_group: tl.constexpr = b_group_n // 32
@@ -12467,7 +13412,9 @@ def _wg_wave_grid_consume_register_k_tail(
     # The main PGR2 epilogue has finished reading LDS. Reuse its first bank for
     # the zero-padded final K64, retaining the proven LDS -> MFMA layouts.
     tl.debug_barrier()
-    for fragment in tl.static_range(b_fragments_per_group * b_group_count + a_row_count):
+    for fragment in tl.static_range(
+        b_fragments_per_group * b_group_count + a_row_count
+    ):
         _wg_wave_grid_local_store_pgr2_fragment(
             a_local,
             b_local,
@@ -12484,18 +13431,25 @@ def _wg_wave_grid_consume_register_k_tail(
     tl.debug_barrier()
     tail_halves: tl.constexpr = (tail_k + 31) // 32
     for half in tl.static_range(tail_halves):
-        current_a = tl.tuple([
-            _wg_wave_grid_local_load_pgr2_a_half(a_local, row, half, a_group_m, a_row_count, dot_a, 0)
-            for row in range(a_row_count)
-        ])
-        current_b = tl.tuple([
-            _wg_wave_grid_local_load_pgr2_b_half(b_local, group, half, b_group_n, b_group_count, dot_b, 0)
-            for group in range(b_group_count)
-        ])
+        current_a = tl.tuple(
+            [
+                _wg_wave_grid_local_load_pgr2_a_half(
+                    a_local, row, half, a_group_m, a_row_count, dot_a, 0
+                )
+                for row in range(a_row_count)
+            ]
+        )
+        current_b = tl.tuple(
+            [
+                _wg_wave_grid_local_load_pgr2_b_half(
+                    b_local, group, half, b_group_n, b_group_count, dot_b, 0
+                )
+                for group in range(b_group_count)
+            ]
+        )
         a_tail_mask = tlx.require_layout(
             tl.broadcast_to(
-                (tl.arange(0, 32)[None, :] < tail_k - half * 32)
-                & active,
+                (tl.arange(0, 32)[None, :] < tail_k - half * 32) & active,
                 (a_group_m, 32),
             ),
             dot_a,
@@ -12503,8 +13457,7 @@ def _wg_wave_grid_consume_register_k_tail(
         )
         b_tail_mask = tlx.require_layout(
             tl.broadcast_to(
-                (tl.arange(0, 32)[:, None] < tail_k - half * 32)
-                & active,
+                (tl.arange(0, 32)[:, None] < tail_k - half * 32) & active,
                 (32, b_group_n),
             ),
             dot_b,
@@ -12561,15 +13514,27 @@ def _wg_wave_grid_compute_tile_regular_k64(
     k: tl.constexpr,
 ):
     """Run one regular 5x5..8x8 square MI grid through the K64 pipeline."""
-    dot_mode: tl.constexpr = ("logical" if a_ptr.dtype.element_ty == tl.float16 and k >= 128 and
-                              (k <= 512 or (block_m == 192 and block_n == 192) or
-                               (block_m == 224 and block_n == 224)) else "persistent")
+    dot_mode: tl.constexpr = (
+        "logical"
+        if a_ptr.dtype.element_ty == tl.float16
+        and k >= 128
+        and (
+            k <= 512
+            or (block_m == 192 and block_n == 192)
+            or (block_m == 224 and block_n == 224)
+        )
+        else "persistent"
+    )
     tl.static_assert(block_k == 64)
-    tl.static_assert(a_row_count == b_group_count and a_row_count >= 5 and a_row_count <= 8)
+    tl.static_assert(
+        a_row_count == b_group_count and a_row_count >= 5 and a_row_count <= 8
+    )
     a_group_m: tl.constexpr = block_m // a_row_count
     k_blocks: tl.constexpr = k // block_k
 
-    _wg_grouped_square_k64_local_store_all(a_local, b_local, 0, first_a, first_b, a_row_count)
+    _wg_grouped_square_k64_local_store_all(
+        a_local, b_local, 0, first_a, first_b, a_row_count
+    )
     tl.debug_barrier()
     prefetched_a, prefetched_b = _wg_wave_grid_global_loads(
         a_ptr,
@@ -12591,15 +13556,28 @@ def _wg_wave_grid_compute_tile_regular_k64(
         n,
     )
     accumulators = tl.tuple(
-        [tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma) for _ in range(a_row_count * b_group_count)])
+        [
+            tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma)
+            for _ in range(a_row_count * b_group_count)
+        ]
+    )
 
-    current_a = tl.tuple([
-        _wg_grouped_square_k64_local_load_a_half(a_local, 0, row, 0, a_row_count, dot_a) for row in range(a_row_count)
-    ])
-    current_b = tl.tuple([
-        _wg_grouped_square_k64_local_load_b_half(b_local, 0, group, 0, b_group_count, dot_b)
-        for group in range(b_group_count)
-    ])
+    current_a = tl.tuple(
+        [
+            _wg_grouped_square_k64_local_load_a_half(
+                a_local, 0, row, 0, a_row_count, dot_a
+            )
+            for row in range(a_row_count)
+        ]
+    )
+    current_b = tl.tuple(
+        [
+            _wg_grouped_square_k64_local_load_b_half(
+                b_local, 0, group, 0, b_group_count, dot_b
+            )
+            for group in range(b_group_count)
+        ]
+    )
     for kb in tl.range(0, k_blocks - 2, num_stages=1):
         # One geometry-derived traversal now covers every supported 5x5..8x8
         # square grid. The compiler distributes each coarse read/publish
@@ -12658,13 +13636,22 @@ def _wg_wave_grid_compute_tile_regular_k64(
             dot_b,
             dot_mode=dot_mode,
         )
-    second_a = tl.tuple([
-        _wg_grouped_square_k64_local_load_a_half(a_local, 0, row, 1, a_row_count, dot_a) for row in range(a_row_count)
-    ])
-    second_b = tl.tuple([
-        _wg_grouped_square_k64_local_load_b_half(b_local, 0, group, 1, b_group_count, dot_b)
-        for group in range(b_group_count)
-    ])
+    second_a = tl.tuple(
+        [
+            _wg_grouped_square_k64_local_load_a_half(
+                a_local, 0, row, 1, a_row_count, dot_a
+            )
+            for row in range(a_row_count)
+        ]
+    )
+    second_b = tl.tuple(
+        [
+            _wg_grouped_square_k64_local_load_b_half(
+                b_local, 0, group, 1, b_group_count, dot_b
+            )
+            for group in range(b_group_count)
+        ]
+    )
     for mfma_index in tl.static_range(mfma_per_half):
         accumulators = _wg_wave_grid_dot_column_major_at(
             second_a,
@@ -12762,10 +13749,19 @@ def _wg_wave_grid_compute_tile(
         n,
     )
     current_b = _wg_wave_grid_local_load_b(b_local, 0, dot_b, b_group_count)
-    current_a = tl.tuple([_wg_wave_grid_local_load_a(a_local, 0, row, a_row_count, dot_a) for row in range(2)])
+    current_a = tl.tuple(
+        [
+            _wg_wave_grid_local_load_a(a_local, 0, row, a_row_count, dot_a)
+            for row in range(2)
+        ]
+    )
 
     accumulators = tl.tuple(
-        [tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma) for _ in range(a_row_count * b_group_count)])
+        [
+            tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma)
+            for _ in range(a_row_count * b_group_count)
+        ]
+    )
     for kb in tl.range(0, k_blocks - 2, 2, num_stages=1):
         state = _wg_wave_grid_pipeline_pair(
             a_ptr,
@@ -12867,28 +13863,34 @@ def _wg_wave_grid_compute_stage_mi32_k64(
     """Consume one LDS stage as native MI32 K16 updates."""
     tl.static_assert(block_k == 32 or block_k == 64)
     for kh in tl.static_range(block_k // 16):
-        a_operands = tl.tuple([
-            tlx.local_load(
-                tlx.local_slice(
-                    tlx.local_view(a_local[row], stage),
-                    [0, kh * 16],
-                    [a_group_m, 16],
-                ),
-                layout=dot_a,
-                relaxed=True,
-            ) for row in range(a_row_count)
-        ])
-        b_operands = tl.tuple([
-            tlx.local_load(
-                tlx.local_slice(
-                    tlx.local_view(b_local[group], stage),
-                    [kh * 16, 0],
-                    [16, b_group_n],
-                ),
-                layout=dot_b,
-                relaxed=True,
-            ) for group in range(b_group_count)
-        ])
+        a_operands = tl.tuple(
+            [
+                tlx.local_load(
+                    tlx.local_slice(
+                        tlx.local_view(a_local[row], stage),
+                        [0, kh * 16],
+                        [a_group_m, 16],
+                    ),
+                    layout=dot_a,
+                    relaxed=True,
+                )
+                for row in range(a_row_count)
+            ]
+        )
+        b_operands = tl.tuple(
+            [
+                tlx.local_load(
+                    tlx.local_slice(
+                        tlx.local_view(b_local[group], stage),
+                        [kh * 16, 0],
+                        [16, b_group_n],
+                    ),
+                    layout=dot_b,
+                    relaxed=True,
+                )
+                for group in range(b_group_count)
+            ]
+        )
         accumulators = _wg_wave_grid_dot_column_major_range(
             a_operands,
             b_operands,
@@ -13022,17 +14024,20 @@ def _wg_wave_grid_pipeline_step_mi32_k64_ring(
     all_a = tl.tuple([])
     all_b = tl.tuple([])
     for kh in tl.static_range(4):
-        b_operands = tl.tuple([
-            tlx.local_load(
-                tlx.local_slice(
-                    tlx.local_view(b_local[group], 0),
-                    [kh * 16, 0],
-                    [16, b_group_n],
-                ),
-                layout=dot_b,
-                relaxed=True,
-            ) for group in range(b_group_count)
-        ])
+        b_operands = tl.tuple(
+            [
+                tlx.local_load(
+                    tlx.local_slice(
+                        tlx.local_view(b_local[group], 0),
+                        [kh * 16, 0],
+                        [16, b_group_n],
+                    ),
+                    layout=dot_b,
+                    relaxed=True,
+                )
+                for group in range(b_group_count)
+            ]
+        )
         a_operands = tl.tuple([])
         for row in tl.static_range(a_row_count):
             a_value = tlx.local_load(
@@ -13070,7 +14075,9 @@ def _wg_wave_grid_pipeline_step_mi32_k64_ring(
     # Expose the independent memory and compute streams once. The scheduler
     # preserves source-anchor spacing when cover is scarce, then uses the
     # target cost model only for surplus cover.
-    with tlx.warp_pipeline_stage("mi32_publish_and_prefetch", scope="intra_wave", pair=0):
+    with tlx.warp_pipeline_stage(
+        "mi32_publish_and_prefetch", scope="intra_wave", pair=0
+    ):
         for fragment in tl.static_range(operand_count):
             _wg_wave_grid_local_store_fragment(
                 a_local,
@@ -13084,36 +14091,40 @@ def _wg_wave_grid_pipeline_step_mi32_k64_ring(
                 b_group_n,
             )
             if fragment < b_group_count:
-                future_b += tl.tuple([
-                    _wg_wave_grid_global_load_b(
-                        b_ptr,
-                        pid_n,
-                        future_kb,
-                        fragment,
-                        block_n,
-                        64,
-                        b_group_n,
-                        stride_bk,
-                        stride_bn,
-                        n,
-                    )
-                ])
+                future_b += tl.tuple(
+                    [
+                        _wg_wave_grid_global_load_b(
+                            b_ptr,
+                            pid_n,
+                            future_kb,
+                            fragment,
+                            block_n,
+                            64,
+                            b_group_n,
+                            stride_bk,
+                            stride_bn,
+                            n,
+                        )
+                    ]
+                )
             else:
-                future_a += tl.tuple([
-                    _wg_wave_grid_global_load_a(
-                        a_ptr,
-                        pid_m,
-                        future_kb,
-                        fragment - b_group_count,
-                        a_group_m,
-                        b_group_n,
-                        block_m,
-                        64,
-                        stride_am,
-                        stride_ak,
-                        m,
-                    )
-                ])
+                future_a += tl.tuple(
+                    [
+                        _wg_wave_grid_global_load_a(
+                            a_ptr,
+                            pid_m,
+                            future_kb,
+                            fragment - b_group_count,
+                            a_group_m,
+                            b_group_n,
+                            block_m,
+                            64,
+                            stride_am,
+                            stride_ak,
+                            m,
+                        )
+                    ]
+                )
     with tlx.warp_pipeline_stage("mi32_cover_publish", scope="intra_wave", pair=0):
         accumulators = _wg_wave_grid_dot_mi32_deferred_range(
             all_a,
@@ -13203,10 +14214,19 @@ def _wg_mi32_direct_load_quarter_operands(
 ):
     """Read one K16 quarter instead of retaining the complete K64 tile."""
     a_operands = tl.tuple(
-        [_wg_mi32_direct_local_load_a(a_local, stage, quarter, row, a_group_m, dot_a) for row in range(a_row_count)])
-    b_operands = tl.tuple([
-        _wg_mi32_direct_local_load_b(b_local, stage, quarter, group, b_group_n, dot_b) for group in range(b_group_count)
-    ])
+        [
+            _wg_mi32_direct_local_load_a(a_local, stage, quarter, row, a_group_m, dot_a)
+            for row in range(a_row_count)
+        ]
+    )
+    b_operands = tl.tuple(
+        [
+            _wg_mi32_direct_local_load_b(
+                b_local, stage, quarter, group, b_group_n, dot_b
+            )
+            for group in range(b_group_count)
+        ]
+    )
     return a_operands, b_operands
 
 
@@ -13244,8 +14264,9 @@ def _wg_mi32_direct_pgr2_step(
     initialize: tl.constexpr = False,
 ):
     """Stream K16 operand banks while advancing one direct-to-LDS K64."""
-    direct_load_count: tl.constexpr = ((block_m + direct_chunk - 1) // direct_chunk +
-                                       (block_n + direct_chunk - 1) // direct_chunk)
+    direct_load_count: tl.constexpr = (block_m + direct_chunk - 1) // direct_chunk + (
+        block_n + direct_chunk - 1
+    ) // direct_chunk
     mfmas_per_quarter: tl.constexpr = a_row_count * b_group_count
     operand_count: tl.constexpr = a_row_count + b_group_count
     tl.static_assert(mfmas_per_quarter % direct_load_count == 0)
@@ -13255,8 +14276,8 @@ def _wg_mi32_direct_pgr2_step(
         next_a = tl.tuple([])
         next_b = tl.tuple([])
         with tlx.warp_pipeline_stage(
-                "mi32_read_and_compute_quarter",
-                scope="intra_wave",
+            "mi32_read_and_compute_quarter",
+            scope="intra_wave",
         ):
             for read in tl.static_range(operand_count):
                 if read < b_group_count:
@@ -13321,7 +14342,9 @@ def _wg_mi32_direct_pgr2_step(
                     m,
                     n,
                 )
-        with tlx.warp_pipeline_stage("mi32_compute_refill_quarter", scope="intra_wave", pair=0):
+        with tlx.warp_pipeline_stage(
+            "mi32_compute_refill_quarter", scope="intra_wave", pair=0
+        ):
             accumulators = _wg_wave_grid_dot_column_major_range(
                 current_a,
                 current_b,
@@ -13335,9 +14358,12 @@ def _wg_mi32_direct_pgr2_step(
                 dot_b,
             )
         # Retire the previous K64 while leaving K(t+2)'s groups in flight.
-        direct_group_count: tl.constexpr = (((block_m + 3 * direct_chunk) // direct_chunk // 4) +
-                                            ((block_n + 3 * direct_chunk) // direct_chunk // 4)
-                                            if direct_chunk == 32 else direct_load_count)
+        direct_group_count: tl.constexpr = (
+            ((block_m + 3 * direct_chunk) // direct_chunk // 4)
+            + ((block_n + 3 * direct_chunk) // direct_chunk // 4)
+            if direct_chunk == 32
+            else direct_load_count
+        )
         tlx.async_load_wait_group(direct_group_count)
     else:
         accumulators = _wg_wave_grid_dot_column_major_range(
@@ -13423,26 +14449,49 @@ def _wg_kernel_regular_mi32_wave_grid(
     b_dtype: tl.constexpr = tlx.dtype_of(b_ptr)
 
     if DIRECT_TO_LDS:
-        a_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_identity_for([(512, 16)], [block_m, BLOCK_K],
-                                                                                      order=[1, 0]))
-        b_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_identity_for([(512, 16)], [BLOCK_K, block_n],
-                                                                                      order=[0, 1]))
-        a_local = tl.tuple([tlx.local_alloc((block_m, BLOCK_K), a_dtype, 2, layout=a_layout)])
-        b_local = tl.tuple([tlx.local_alloc((BLOCK_K, block_n), b_dtype, 2, layout=b_layout)])
-    else:
-        a_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_identity_for([(64, 16)], [a_group_m, BLOCK_K],
-                                                                                      order=[1, 0]))
-        b_bases: tl.constexpr = (_wg_B_BASES_64X32 if b_group_n == 32 else
-                                 (_wg_B_BASES_64X64 if b_group_n == 64 else _wg_B_BASES_64X128))
-        b_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_bases([(512, 16)], b_bases,
-                                                                               [BLOCK_K, b_group_n]))
+        a_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_identity_for(
+            [(512, 16)], [block_m, BLOCK_K], order=[1, 0]
+        )
+        b_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_identity_for(
+            [(512, 16)], [BLOCK_K, block_n], order=[0, 1]
+        )
         a_local = tl.tuple(
-            [tlx.local_alloc((a_group_m, BLOCK_K), a_dtype, 1, layout=a_layout) for _ in range(a_row_count)])
+            [tlx.local_alloc((block_m, BLOCK_K), a_dtype, 2, layout=a_layout)]
+        )
         b_local = tl.tuple(
-            [tlx.local_alloc((BLOCK_K, b_group_n), b_dtype, 1, layout=b_layout) for _ in range(b_group_count)])
+            [tlx.local_alloc((BLOCK_K, block_n), b_dtype, 2, layout=b_layout)]
+        )
+    else:
+        a_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_identity_for(
+            [(64, 16)], [a_group_m, BLOCK_K], order=[1, 0]
+        )
+        b_bases: tl.constexpr = (
+            _wg_B_BASES_64X32
+            if b_group_n == 32
+            else (_wg_B_BASES_64X64 if b_group_n == 64 else _wg_B_BASES_64X128)
+        )
+        b_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+            [(512, 16)], b_bases, [BLOCK_K, b_group_n]
+        )
+        a_local = tl.tuple(
+            [
+                tlx.local_alloc((a_group_m, BLOCK_K), a_dtype, 1, layout=a_layout)
+                for _ in range(a_row_count)
+            ]
+        )
+        b_local = tl.tuple(
+            [
+                tlx.local_alloc((BLOCK_K, b_group_n), b_dtype, 1, layout=b_layout)
+                for _ in range(b_group_count)
+            ]
+        )
 
     accumulators = tl.tuple(
-        [tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma) for _ in range(a_row_count * b_group_count)])
+        [
+            tlx.zeros((a_group_m, b_group_n), tl.float32, layout=mma)
+            for _ in range(a_row_count * b_group_count)
+        ]
+    )
     if DIRECT_TO_LDS:
         tl.static_assert(block_m == 256 and block_n == 256)
         _wg_logical_rect_k64_direct_load_stage(
@@ -13687,33 +14736,35 @@ def _wg_kernel_regular_mi32_wave_grid(
             N,
         )
         for kb in tl.range(0, k_blocks - 2, num_stages=1):
-            accumulators, prefetched_a, prefetched_b = (_wg_wave_grid_pipeline_step_mi32_k64_ring(
-                a_ptr,
-                b_ptr,
-                pid_m,
-                pid_n,
-                kb + 2,
-                a_local,
-                b_local,
-                prefetched_a,
-                prefetched_b,
-                accumulators,
-                mma,
-                dot_a,
-                dot_b,
-                block_m,
-                block_n,
-                a_row_count,
-                b_group_count,
-                a_group_m,
-                b_group_n,
-                stride_am,
-                stride_ak,
-                stride_bk,
-                stride_bn,
-                M,
-                N,
-            ))
+            accumulators, prefetched_a, prefetched_b = (
+                _wg_wave_grid_pipeline_step_mi32_k64_ring(
+                    a_ptr,
+                    b_ptr,
+                    pid_m,
+                    pid_n,
+                    kb + 2,
+                    a_local,
+                    b_local,
+                    prefetched_a,
+                    prefetched_b,
+                    accumulators,
+                    mma,
+                    dot_a,
+                    dot_b,
+                    block_m,
+                    block_n,
+                    a_row_count,
+                    b_group_count,
+                    a_group_m,
+                    b_group_n,
+                    stride_am,
+                    stride_ak,
+                    stride_bk,
+                    stride_bn,
+                    M,
+                    N,
+                )
+            )
         accumulators = _wg_wave_grid_compute_stage_mi32_k64(
             a_local,
             b_local,
@@ -13759,14 +14810,16 @@ def _wg_kernel_regular_mi32_wave_grid(
     use_output_mask: tl.constexpr = M % block_m != 0 or N % block_n != 0
 
     for row in tl.static_range(a_row_count):
-        rows = (pid_m * block_m + row * a_group_m + tl.arange(0, a_group_m))
+        rows = pid_m * block_m + row * a_group_m + tl.arange(0, a_group_m)
         for group in tl.static_range(b_group_count):
-            cols = (pid_n * block_n + group * b_group_n + tl.arange(0, b_group_n))
-            value = tlx.release_layout(tlx.require_layout(
-                accumulators[row * b_group_count + group],
-                mma,
-                pin=False,
-            ))
+            cols = pid_n * block_n + group * b_group_n + tl.arange(0, b_group_n)
+            value = tlx.release_layout(
+                tlx.require_layout(
+                    accumulators[row * b_group_count + group],
+                    mma,
+                    pin=False,
+                )
+            )
             mask = (rows[:, None] < M) & (cols[None, :] < N)
             value = _apply_fused_bias(
                 value,
@@ -13778,7 +14831,7 @@ def _wg_kernel_regular_mi32_wave_grid(
                 mask,
                 ADD_BIAS,
             ).to(c_ptr.dtype.element_ty)
-            ptrs = (c_ptr + rows[:, None] * stride_cm + cols[None, :] * stride_cn)
+            ptrs = c_ptr + rows[:, None] * stride_cm + cols[None, :] * stride_cn
             if use_output_mask:
                 tl.store(
                     ptrs,
@@ -13820,44 +14873,78 @@ def _wg_store_mi16_wave_grid_output(
     FUSED_GROUP_FRAGMENTS: tl.constexpr = 2,
 ):
     """Commit and store one regular MI16 accumulator grid."""
-    use_wide_epilogue: tl.constexpr = (wide_epilogue and stride_cn == 1
-                                       and a_group_m * stride_cm + N_GROUP_FRAGMENTS * TILE * stride_cn < 1 << 30)
-    use_permlane_epilogue: tl.constexpr = (not ADD_BIAS and m == 2_496 and n == 22_528 and block_m == 192
-                                           and block_n == 128 and a_group_m == 32 and b_group_n == 32
-                                           and a_row_count == 6 and b_group_count == 4 and stride_cn == 1)
+    use_wide_epilogue: tl.constexpr = (
+        wide_epilogue
+        and stride_cn == 1
+        and a_group_m * stride_cm + N_GROUP_FRAGMENTS * TILE * stride_cn < 1 << 30
+    )
+    use_permlane_epilogue: tl.constexpr = (
+        not ADD_BIAS
+        and m == 2_496
+        and n == 22_528
+        and block_m == 192
+        and block_n == 128
+        and a_group_m == 32
+        and b_group_n == 32
+        and a_row_count == 6
+        and b_group_count == 4
+        and stride_cn == 1
+    )
     fused_group_fragments: tl.constexpr = FUSED_GROUP_FRAGMENTS
     commit_row_wise: tl.constexpr = row_wise or (ADD_BIAS and use_wide_epilogue)
-    if tl.cdiv(m, block_m) * block_m * stride_cm + tl.cdiv(n, block_n) * block_n * stride_cn >= 1 << 30:
+    if (
+        tl.cdiv(m, block_m) * block_m * stride_cm
+        + tl.cdiv(n, block_n) * block_n * stride_cn
+        >= 1 << 30
+    ):
         pid_m = pid_m.to(tl.int64)
         pid_n = pid_n.to(tl.int64)
     if not commit_row_wise:
         if not accumulators_committed:
             accumulators = tlx.amd_mfma_commit(
-                tl.tuple([
-                    tlx.require_layout(accumulators[index], mma, pin=False)
-                    for index in range(a_row_count * b_group_count)
-                ]))
+                tl.tuple(
+                    [
+                        tlx.require_layout(accumulators[index], mma, pin=False)
+                        for index in range(a_row_count * b_group_count)
+                    ]
+                )
+            )
     if ADD_BIAS and stride_bias_n == 0:
-        row_biases = tl.tuple([
-            tl.load(
-                bias_ptr + (pid_m * block_m + row * a_group_m + tl.arange(0, a_group_m)) * stride_bias_m,
-                mask=pid_m * block_m + row * a_group_m + tl.arange(0, a_group_m) < m,
-                other=0.0,
-            ).to(tl.float32) for row in range(a_row_count)
-        ])
+        row_biases = tl.tuple(
+            [
+                tl.load(
+                    bias_ptr
+                    + (pid_m * block_m + row * a_group_m + tl.arange(0, a_group_m))
+                    * stride_bias_m,
+                    mask=pid_m * block_m + row * a_group_m + tl.arange(0, a_group_m)
+                    < m,
+                    other=0.0,
+                ).to(tl.float32)
+                for row in range(a_row_count)
+            ]
+        )
     for row in tl.static_range(a_row_count):
         if commit_row_wise and not accumulators_committed:
             row_values = tlx.amd_mfma_commit(
-                tl.tuple([
-                    tlx.require_layout(
-                        accumulators[row * b_group_count + group],
-                        mma,
-                        pin=False,
-                    ) for group in range(b_group_count)
-                ]))
+                tl.tuple(
+                    [
+                        tlx.require_layout(
+                            accumulators[row * b_group_count + group],
+                            mma,
+                            pin=False,
+                        )
+                        for group in range(b_group_count)
+                    ]
+                )
+            )
         else:
-            row_values = tl.tuple([accumulators[row * b_group_count + group] for group in range(b_group_count)])
-        rows = (pid_m * block_m + row * a_group_m + tl.arange(0, a_group_m))
+            row_values = tl.tuple(
+                [
+                    accumulators[row * b_group_count + group]
+                    for group in range(b_group_count)
+                ]
+            )
+        rows = pid_m * block_m + row * a_group_m + tl.arange(0, a_group_m)
         if ADD_BIAS and stride_bias_n == 0:
             row_bias = row_biases[row]
         if use_permlane_epilogue:
@@ -13865,10 +14952,17 @@ def _wg_store_mi16_wave_grid_output(
                 local_rows = tl.arange(0, a_group_m)
                 local_cols = tl.arange(0, 2 * TILE)
                 cols = pid_n * block_n + wide_group * 2 * b_group_n + local_cols
-                c_base = (c_ptr + (pid_m * block_m + row * a_group_m) * stride_cm +
-                          (pid_n * block_n + wide_group * 2 * b_group_n) * stride_cn)
-                offsets = local_rows[:, None] * stride_cm + local_cols[None, :] * stride_cn
-                offsets = tlx.require_layout(offsets, _C_STORE_32X64_PERMLANE_LAYOUT, pin=False)
+                c_base = (
+                    c_ptr
+                    + (pid_m * block_m + row * a_group_m) * stride_cm
+                    + (pid_n * block_n + wide_group * 2 * b_group_n) * stride_cn
+                )
+                offsets = (
+                    local_rows[:, None] * stride_cm + local_cols[None, :] * stride_cn
+                )
+                offsets = tlx.require_layout(
+                    offsets, _C_STORE_32X64_PERMLANE_LAYOUT, pin=False
+                )
                 value = tl.cat(
                     tlx.require_layout(row_values[wide_group * 2], mma, pin=False),
                     tlx.require_layout(row_values[wide_group * 2 + 1], mma, pin=False),
@@ -13880,35 +14974,55 @@ def _wg_store_mi16_wave_grid_output(
                 )
                 permlane_mask = (rows[:, None] < m) & (cols[None, :] < n)
                 if use_mask:
-                    full_region = ((pid_m * block_m + (row + 1) * a_group_m <= m) &
-                                   (pid_n * block_n + (wide_group + 1) * 2 * b_group_n <= n))
+                    full_region = (pid_m * block_m + (row + 1) * a_group_m <= m) & (
+                        pid_n * block_n + (wide_group + 1) * 2 * b_group_n <= n
+                    )
                     if full_region:
-                        tlx.buffer_store(value, c_base, offsets, contiguity=8, cache=store_cache)
+                        tlx.buffer_store(
+                            value, c_base, offsets, contiguity=8, cache=store_cache
+                        )
                     else:
                         permlane_mask = tlx.require_layout(
                             permlane_mask,
                             _C_STORE_32X64_PERMLANE_LAYOUT,
                             pin=False,
                         )
-                        tlx.buffer_store(value, c_base, offsets, mask=permlane_mask, cache=store_cache)
+                        tlx.buffer_store(
+                            value,
+                            c_base,
+                            offsets,
+                            mask=permlane_mask,
+                            cache=store_cache,
+                        )
                 else:
-                    tlx.buffer_store(value, c_base, offsets, contiguity=8, cache=store_cache)
+                    tlx.buffer_store(
+                        value, c_base, offsets, contiguity=8, cache=store_cache
+                    )
         elif use_wide_epilogue and ADD_BIAS:
             tl.static_assert(a_group_m == TILE)
             tl.static_assert(b_group_n == TILE)
             for wide_group in tl.static_range(b_group_count // fused_group_fragments):
                 local_cols = tl.arange(0, fused_group_fragments * TILE)
-                cols = pid_n * block_n + wide_group * fused_group_fragments * b_group_n + local_cols
-                committed = tl.tuple([
-                    tlx.require_layout(
-                        row_values[wide_group * fused_group_fragments + index],
-                        mma,
-                        pin=False,
-                    ) for index in range(fused_group_fragments)
-                ])
+                cols = (
+                    pid_n * block_n
+                    + wide_group * fused_group_fragments * b_group_n
+                    + local_cols
+                )
+                committed = tl.tuple(
+                    [
+                        tlx.require_layout(
+                            row_values[wide_group * fused_group_fragments + index],
+                            mma,
+                            pin=False,
+                        )
+                        for index in range(fused_group_fragments)
+                    ]
+                )
                 value = tl.cat(committed[0], committed[1], dim=1)
                 if fused_group_fragments == 4:
-                    value = tl.cat(value, tl.cat(committed[2], committed[3], dim=1), dim=1)
+                    value = tl.cat(
+                        value, tl.cat(committed[2], committed[3], dim=1), dim=1
+                    )
                 mask = (rows[:, None] < m) & (cols[None, :] < n)
                 if PREFETCH_BIAS:
                     value += prefetched_bias[wide_group].to(tl.float32)
@@ -13938,10 +15052,18 @@ def _wg_store_mi16_wave_grid_output(
             for wide_group in tl.static_range(b_group_count // N_GROUP_FRAGMENTS):
                 local_rows = tl.arange(0, a_group_m)
                 local_cols = tl.arange(0, N_GROUP_FRAGMENTS * TILE)
-                cols = (pid_n * block_n + wide_group * N_GROUP_FRAGMENTS * b_group_n + local_cols)
-                c_base = (c_ptr + (pid_m * block_m + row * a_group_m) * stride_cm +
-                          (pid_n * block_n + wide_group * N_GROUP_FRAGMENTS * b_group_n) * stride_cn)
-                offsets = (tl.mul(
+                cols = (
+                    pid_n * block_n
+                    + wide_group * N_GROUP_FRAGMENTS * b_group_n
+                    + local_cols
+                )
+                c_base = (
+                    c_ptr
+                    + (pid_m * block_m + row * a_group_m) * stride_cm
+                    + (pid_n * block_n + wide_group * N_GROUP_FRAGMENTS * b_group_n)
+                    * stride_cn
+                )
+                offsets = tl.mul(
                     local_rows[:, None],
                     stride_cm,
                     sanitize_overflow=False,
@@ -13949,16 +15071,24 @@ def _wg_store_mi16_wave_grid_output(
                     local_cols[None, :],
                     stride_cn,
                     sanitize_overflow=False,
-                ))
+                )
                 offsets = tlx.require_layout(offsets, _C_STORE_32X128_LAYOUT, pin=False)
                 lo = tl.cat(
-                    tlx.require_layout(row_values[wide_group * N_GROUP_FRAGMENTS], mma, pin=False),
-                    tlx.require_layout(row_values[wide_group * N_GROUP_FRAGMENTS + 1], mma, pin=False),
+                    tlx.require_layout(
+                        row_values[wide_group * N_GROUP_FRAGMENTS], mma, pin=False
+                    ),
+                    tlx.require_layout(
+                        row_values[wide_group * N_GROUP_FRAGMENTS + 1], mma, pin=False
+                    ),
                     dim=1,
                 )
                 hi = tl.cat(
-                    tlx.require_layout(row_values[wide_group * N_GROUP_FRAGMENTS + 2], mma, pin=False),
-                    tlx.require_layout(row_values[wide_group * N_GROUP_FRAGMENTS + 3], mma, pin=False),
+                    tlx.require_layout(
+                        row_values[wide_group * N_GROUP_FRAGMENTS + 2], mma, pin=False
+                    ),
+                    tlx.require_layout(
+                        row_values[wide_group * N_GROUP_FRAGMENTS + 3], mma, pin=False
+                    ),
                     dim=1,
                 )
                 value = tl.cat(lo, hi, dim=1)
@@ -13979,26 +15109,43 @@ def _wg_store_mi16_wave_grid_output(
                     _C_STORE_32X128_LAYOUT,
                 )
                 if use_mask:
-                    full_region = (pid_m * block_m +
-                                   (row + 1) * a_group_m <= m) & (pid_n * block_n +
-                                                                  (wide_group + 1) * N_GROUP_FRAGMENTS * b_group_n <= n)
+                    full_region = (pid_m * block_m + (row + 1) * a_group_m <= m) & (
+                        pid_n * block_n
+                        + (wide_group + 1) * N_GROUP_FRAGMENTS * b_group_n
+                        <= n
+                    )
                     if full_region:
-                        tlx.buffer_store(value, c_base, offsets, contiguity=8, cache=store_cache)
+                        tlx.buffer_store(
+                            value, c_base, offsets, contiguity=8, cache=store_cache
+                        )
                     else:
-                        wide_mask = tlx.require_layout(wide_mask, _C_STORE_32X128_LAYOUT, pin=False)
-                        tlx.buffer_store(value, c_base, offsets, mask=wide_mask, cache=store_cache)
+                        wide_mask = tlx.require_layout(
+                            wide_mask, _C_STORE_32X128_LAYOUT, pin=False
+                        )
+                        tlx.buffer_store(
+                            value, c_base, offsets, mask=wide_mask, cache=store_cache
+                        )
                 else:
-                    tlx.buffer_store(value, c_base, offsets, contiguity=8, cache=store_cache)
+                    tlx.buffer_store(
+                        value, c_base, offsets, contiguity=8, cache=store_cache
+                    )
         for group in tl.static_range(
-            (b_group_count // (fused_group_fragments if ADD_BIAS else N_GROUP_FRAGMENTS) *
-             (fused_group_fragments if ADD_BIAS else N_GROUP_FRAGMENTS) if use_wide_epilogue else 0),
-                b_group_count,
+            (
+                b_group_count
+                // (fused_group_fragments if ADD_BIAS else N_GROUP_FRAGMENTS)
+                * (fused_group_fragments if ADD_BIAS else N_GROUP_FRAGMENTS)
+                if use_wide_epilogue
+                else 0
+            ),
+            b_group_count,
         ):
-            cols = (pid_n * block_n + group * b_group_n + tl.arange(0, b_group_n))
-            ptrs = (c_ptr + rows[:, None] * stride_cm + cols[None, :] * stride_cn)
+            cols = pid_n * block_n + group * b_group_n + tl.arange(0, b_group_n)
+            ptrs = c_ptr + rows[:, None] * stride_cm + cols[None, :] * stride_cn
             fragment_mask = (rows[:, None] < m) & (cols[None, :] < n)
             if ADD_BIAS and stride_bias_n == 0:
-                value = (row_values[group] + row_bias[:, None]).to(c_ptr.dtype.element_ty)
+                value = (row_values[group] + row_bias[:, None]).to(
+                    c_ptr.dtype.element_ty
+                )
             else:
                 value = _apply_fused_bias_column_broadcast(
                     row_values[group],
@@ -14023,8 +15170,14 @@ def _wg_store_mi16_wave_grid_output(
 
 
 @triton.jit
-def _wg_cached_b_tile_coords(tile, tile_count: tl.constexpr, grid_m: tl.constexpr, grid_n: tl.constexpr,
-                             group_m: tl.constexpr, num_xcds: tl.constexpr):
+def _wg_cached_b_tile_coords(
+    tile,
+    tile_count: tl.constexpr,
+    grid_m: tl.constexpr,
+    grid_n: tl.constexpr,
+    group_m: tl.constexpr,
+    num_xcds: tl.constexpr,
+):
     pid = tl.minimum(tile, tile_count - 1)
     if num_xcds != 1:
         aligned: tl.constexpr = tile_count // (num_xcds * 4) * (num_xcds * 4)
@@ -14065,16 +15218,30 @@ def _wg_store_cached_b_output(
 ):
     group_m: tl.constexpr = 16 * warps_m
     if warps_m == 4 and wide:
-        store_layout: tl.constexpr = tlx.layout(shape=((16, 4, 4, 2), (16, 1)),
-                                                stride=((128, 16, 2048, 64), (1, group_m * 128)))
+        store_layout: tl.constexpr = tlx.layout(
+            shape=((16, 4, 4, 2), (16, 1)),
+            stride=((128, 16, 2048, 64), (1, group_m * 128)),
+        )
         accumulators = tlx.amd_mfma_commit(
-            tl.tuple([tlx.require_layout(accumulators[index], mma, pin=False) for index in range(mi_m * mi_n)]))
+            tl.tuple(
+                [
+                    tlx.require_layout(accumulators[index], mma, pin=False)
+                    for index in range(mi_m * mi_n)
+                ]
+            )
+        )
         for row in tl.static_range(mi_m):
             for column in tl.static_range(mi_n // 4):
-                committed = tl.tuple([
-                    tlx.require_layout(accumulators[row * mi_n + column * 4 + index], mma, pin=False)
-                    for index in range(4)
-                ])
+                committed = tl.tuple(
+                    [
+                        tlx.require_layout(
+                            accumulators[row * mi_n + column * 4 + index],
+                            mma,
+                            pin=False,
+                        )
+                        for index in range(4)
+                    ]
+                )
                 lo = tl.cat(committed[0], committed[1], dim=1)
                 hi = tl.cat(committed[2], committed[3], dim=1)
                 value = tl.cat(lo, hi, dim=1)
@@ -14085,8 +15252,11 @@ def _wg_store_cached_b_output(
                 base = c_ptr + row_base * stride_cm + col_base * stride_cn
                 rows = tl.arange(0, group_m)
                 cols = tl.arange(0, 128)
-                offsets = tlx.require_layout(rows[:, None] * stride_cm + cols[None, :] * stride_cn, store_layout,
-                                             pin=False)
+                offsets = tlx.require_layout(
+                    rows[:, None] * stride_cm + cols[None, :] * stride_cn,
+                    store_layout,
+                    pin=False,
+                )
                 global_rows = row_base + rows
                 global_cols = col_base + cols
                 mask = (global_rows[:, None] < M) & (global_cols[None, :] < N)
@@ -14100,7 +15270,9 @@ def _wg_store_cached_b_output(
                     mask,
                     ADD_BIAS,
                 )
-                value = tlx.require_layout(value.to(c_ptr.dtype.element_ty), store_layout)
+                value = tlx.require_layout(
+                    value.to(c_ptr.dtype.element_ty), store_layout
+                )
                 tlx.buffer_store(value, base, offsets, contiguity=8, cache=".cs")
     else:
         _wg_store_mi16_wave_grid_output(
@@ -14171,83 +15343,214 @@ def _wg_kernel_cached_b_lds(
     tile_count: tl.constexpr = grid_m * grid_n
     tl.static_assert(grid_m % GROUP_M == 0)
     tl.static_assert(PROGRAM_COUNT % (GROUP_M * grid_n) == 0)
-    mma: tl.constexpr = tlx.amd_mfma_layout(version=4, instr_shape=[16, 16, 32], transposed=True,
-                                            warps_per_cta=[WARPS_M, 2])
+    mma: tl.constexpr = tlx.amd_mfma_layout(
+        version=4, instr_shape=[16, 16, 32], transposed=True, warps_per_cta=[WARPS_M, 2]
+    )
     dot_a: tl.constexpr = tlx.dot_operand_layout(0, mma, k_width=8)
     dot_b: tl.constexpr = tlx.dot_operand_layout(1, mma, k_width=8)
-    a_local = _wg_wave_grid_allocate_pgr2_operand_chunks(block_m, group_m, 64, 1, True, tlx.dtype_of(a_ptr))
-    b_locals = tl.tuple([
-        _wg_wave_grid_allocate_pgr2_operand_chunks(block_n, 32, 64, 1, False, tlx.dtype_of(b_ptr))
-        for _ in range(K // 64)
-    ])
+    a_local = _wg_wave_grid_allocate_pgr2_operand_chunks(
+        block_m, group_m, 64, 1, True, tlx.dtype_of(a_ptr)
+    )
+    b_locals = tl.tuple(
+        [
+            _wg_wave_grid_allocate_pgr2_operand_chunks(
+                block_n, 32, 64, 1, False, tlx.dtype_of(b_ptr)
+            )
+            for _ in range(K // 64)
+        ]
+    )
     program = tl.program_id(0)
-    first_pid_m, pid_n = _wg_cached_b_tile_coords(program, tile_count, grid_m, grid_n, GROUP_M, 1)
+    first_pid_m, pid_n = _wg_cached_b_tile_coords(
+        program, tile_count, grid_m, grid_n, GROUP_M, 1
+    )
     if PREFETCH_BIAS:
         bias_rows = tl.arange(0, group_m)
         bias_width: tl.constexpr = FUSED_GROUP_FRAGMENTS * 32
-        prefetched_bias = tl.tuple([
-            tl.load(
-                bias_ptr + bias_rows[:, None] * stride_bias_m +
-                (pid_n * block_n + group * bias_width + tl.arange(0, bias_width))[None, :] * stride_bias_n,
-                mask=((bias_rows[:, None] < M) &
-                      ((pid_n * block_n + group * bias_width + tl.arange(0, bias_width))[None, :] < N)),
-                other=0.0,
-            ) for group in range(MI_WAVE_TILE_N // FUSED_GROUP_FRAGMENTS)
-        ])
+        prefetched_bias = tl.tuple(
+            [
+                tl.load(
+                    bias_ptr
+                    + bias_rows[:, None] * stride_bias_m
+                    + (pid_n * block_n + group * bias_width + tl.arange(0, bias_width))[
+                        None, :
+                    ]
+                    * stride_bias_n,
+                    mask=(
+                        (bias_rows[:, None] < M)
+                        & (
+                            (
+                                pid_n * block_n
+                                + group * bias_width
+                                + tl.arange(0, bias_width)
+                            )[None, :]
+                            < N
+                        )
+                    ),
+                    other=0.0,
+                )
+                for group in range(MI_WAVE_TILE_N // FUSED_GROUP_FRAGMENTS)
+            ]
+        )
     else:
         prefetched_bias = None
     for kb in tl.static_range(K // 64):
-        b_values = tl.tuple([
-            _wg_wave_grid_global_load_pgr2_b_half(b_ptr, pid_n, kb, group, 0, block_m, block_n, MI_WAVE_TILE_M, 64, 32,
-                                                  stride_bk, stride_bn, M, N, cache_policy=".ca")
-            for group in range(MI_WAVE_TILE_N)
-        ])
+        b_values = tl.tuple(
+            [
+                _wg_wave_grid_global_load_pgr2_b_half(
+                    b_ptr,
+                    pid_n,
+                    kb,
+                    group,
+                    0,
+                    block_m,
+                    block_n,
+                    MI_WAVE_TILE_M,
+                    64,
+                    32,
+                    stride_bk,
+                    stride_bn,
+                    M,
+                    N,
+                    cache_policy=".ca",
+                )
+                for group in range(MI_WAVE_TILE_N)
+            ]
+        )
         for group in tl.static_range(MI_WAVE_TILE_N):
-            _wg_wave_grid_local_store_pgr2_fragment(a_local, b_locals[kb], tl.tuple([]), b_values, group,
-                                                    MI_WAVE_TILE_N, MI_WAVE_TILE_M, group_m, 32, 64)
+            _wg_wave_grid_local_store_pgr2_fragment(
+                a_local,
+                b_locals[kb],
+                tl.tuple([]),
+                b_values,
+                group,
+                MI_WAVE_TILE_N,
+                MI_WAVE_TILE_M,
+                group_m,
+                32,
+                64,
+            )
     tl.debug_barrier()
-    first_a = tl.tuple([
-        _wg_wave_grid_global_load_a(a_ptr, first_pid_m, 0, row, group_m, 32, block_m, 64, stride_am, stride_ak, M,
-                                    cache_policy=".ca") for row in range(MI_WAVE_TILE_M)
-    ])
+    first_a = tl.tuple(
+        [
+            _wg_wave_grid_global_load_a(
+                a_ptr,
+                first_pid_m,
+                0,
+                row,
+                group_m,
+                32,
+                block_m,
+                64,
+                stride_am,
+                stride_ak,
+                M,
+                cache_policy=".ca",
+            )
+            for row in range(MI_WAVE_TILE_M)
+        ]
+    )
     for tile in tl.range(program, tile_count, PROGRAM_COUNT, num_stages=1):
-        pid_m, _ = _wg_cached_b_tile_coords(tile, tile_count, grid_m, grid_n, GROUP_M, 1)
-        future_pid_m, _ = _wg_cached_b_tile_coords(tile + PROGRAM_COUNT, tile_count, grid_m, grid_n, GROUP_M, 1)
+        pid_m, _ = _wg_cached_b_tile_coords(
+            tile, tile_count, grid_m, grid_n, GROUP_M, 1
+        )
+        future_pid_m, _ = _wg_cached_b_tile_coords(
+            tile + PROGRAM_COUNT, tile_count, grid_m, grid_n, GROUP_M, 1
+        )
         current_a = first_a
         accumulators = tl.tuple(
-            [tlx.zeros((group_m, 32), tl.float32, layout=mma) for _ in range(MI_WAVE_TILE_M * MI_WAVE_TILE_N)])
+            [
+                tlx.zeros((group_m, 32), tl.float32, layout=mma)
+                for _ in range(MI_WAVE_TILE_M * MI_WAVE_TILE_N)
+            ]
+        )
         for kb in tl.static_range(K // 64):
             tl.debug_barrier()
             for row in tl.static_range(MI_WAVE_TILE_M):
-                _wg_wave_grid_local_store_pgr2_fragment(a_local, b_locals[kb], current_a, tl.tuple([]),
-                                                        MI_WAVE_TILE_N + row, MI_WAVE_TILE_N, MI_WAVE_TILE_M, group_m,
-                                                        32, 64)
+                _wg_wave_grid_local_store_pgr2_fragment(
+                    a_local,
+                    b_locals[kb],
+                    current_a,
+                    tl.tuple([]),
+                    MI_WAVE_TILE_N + row,
+                    MI_WAVE_TILE_N,
+                    MI_WAVE_TILE_M,
+                    group_m,
+                    32,
+                    64,
+                )
             tl.debug_barrier()
             if kb + 1 < K // 64:
-                next_a = tl.tuple([
-                    _wg_wave_grid_global_load_a(a_ptr, pid_m, kb + 1, row, group_m, 32, block_m, 64, stride_am,
-                                                stride_ak, M, cache_policy=".ca") for row in range(MI_WAVE_TILE_M)
-                ])
+                next_a = tl.tuple(
+                    [
+                        _wg_wave_grid_global_load_a(
+                            a_ptr,
+                            pid_m,
+                            kb + 1,
+                            row,
+                            group_m,
+                            32,
+                            block_m,
+                            64,
+                            stride_am,
+                            stride_ak,
+                            M,
+                            cache_policy=".ca",
+                        )
+                        for row in range(MI_WAVE_TILE_M)
+                    ]
+                )
             for half in tl.static_range(2):
-                a_operands = tl.tuple([
-                    _wg_wave_grid_local_load_pgr2_a_half(a_local, row, half, group_m, MI_WAVE_TILE_M, dot_a)
-                    for row in range(MI_WAVE_TILE_M)
-                ])
-                b_operands = tl.tuple([
-                    _wg_wave_grid_local_load_pgr2_b_half(b_locals[kb], group, half, 32, MI_WAVE_TILE_N, dot_b)
-                    for group in range(MI_WAVE_TILE_N)
-                ])
-                accumulators = _wg_wave_grid_dot_column_major_range(a_operands, b_operands, accumulators, 0,
-                                                                    MI_WAVE_TILE_M * MI_WAVE_TILE_N, MI_WAVE_TILE_M,
-                                                                    MI_WAVE_TILE_N, mma, dot_a, dot_b, kb == 0
-                                                                    and half == 0)
+                a_operands = tl.tuple(
+                    [
+                        _wg_wave_grid_local_load_pgr2_a_half(
+                            a_local, row, half, group_m, MI_WAVE_TILE_M, dot_a
+                        )
+                        for row in range(MI_WAVE_TILE_M)
+                    ]
+                )
+                b_operands = tl.tuple(
+                    [
+                        _wg_wave_grid_local_load_pgr2_b_half(
+                            b_locals[kb], group, half, 32, MI_WAVE_TILE_N, dot_b
+                        )
+                        for group in range(MI_WAVE_TILE_N)
+                    ]
+                )
+                accumulators = _wg_wave_grid_dot_column_major_range(
+                    a_operands,
+                    b_operands,
+                    accumulators,
+                    0,
+                    MI_WAVE_TILE_M * MI_WAVE_TILE_N,
+                    MI_WAVE_TILE_M,
+                    MI_WAVE_TILE_N,
+                    mma,
+                    dot_a,
+                    dot_b,
+                    kb == 0 and half == 0,
+                )
             if kb + 1 < K // 64:
                 current_a = next_a
         if tile + PROGRAM_COUNT < tile_count:
-            first_a = tl.tuple([
-                _wg_wave_grid_global_load_a(a_ptr, future_pid_m, 0, row, group_m, 32, block_m, 64, stride_am, stride_ak,
-                                            M, cache_policy=".ca") for row in range(MI_WAVE_TILE_M)
-            ])
+            first_a = tl.tuple(
+                [
+                    _wg_wave_grid_global_load_a(
+                        a_ptr,
+                        future_pid_m,
+                        0,
+                        row,
+                        group_m,
+                        32,
+                        block_m,
+                        64,
+                        stride_am,
+                        stride_ak,
+                        M,
+                        cache_policy=".ca",
+                    )
+                    for row in range(MI_WAVE_TILE_M)
+                ]
+            )
         _wg_store_cached_b_output(
             c_ptr,
             bias_ptr,
@@ -14275,16 +15578,46 @@ def _wg_kernel_cached_b_lds(
 
 
 def _launch_cached_b(a, b, out, plan, bias=None):
-    wide = (out.stride(1) == 1 and out.stride(0) % 8 == 0 and out.data_ptr() % 16 == 0
-            and (bias is None or plan["WARPS_M"] == 2))
-    _wg_kernel_cached_b_lds[(plan["PROGRAM_COUNT"], )](
-        a, b, bias if bias is not None else out, out, a.shape[0], b.shape[1], a.shape[1], *a.stride(), *b.stride(),
-        *(bias.stride() if bias is not None else (0, 0)), *out.stride(), **plan, WIDE=wide, ADD_BIAS=bias is not None,
-        PREFETCH_BIAS=bias is not None and bias.stride(0) == 0 and plan["WARPS_M"] == 2 and wide,
-        FUSED_GROUP_FRAGMENTS=(4 if bias is not None and bias.stride(0) == 0 and
-                               (a.shape[0], b.shape[1], a.shape[1]) == (819_200, 1_024, 192) else 2),
-        num_warps=2 * plan["WARPS_M"], num_stages=1, matrix_instr_nonkdim=16, regclass_priority_trumps_globalness=True,
-        reverse_local_assignment=True, sink_insts_to_avoid_spills=True, disable_unclustered_high_rp_reschedule=True)
+    wide = (
+        out.stride(1) == 1
+        and out.stride(0) % 8 == 0
+        and out.data_ptr() % 16 == 0
+        and (bias is None or plan["WARPS_M"] == 2)
+    )
+    _wg_kernel_cached_b_lds[(plan["PROGRAM_COUNT"],)](
+        a,
+        b,
+        bias if bias is not None else out,
+        out,
+        a.shape[0],
+        b.shape[1],
+        a.shape[1],
+        *a.stride(),
+        *b.stride(),
+        *(bias.stride() if bias is not None else (0, 0)),
+        *out.stride(),
+        **plan,
+        WIDE=wide,
+        ADD_BIAS=bias is not None,
+        PREFETCH_BIAS=bias is not None
+        and bias.stride(0) == 0
+        and plan["WARPS_M"] == 2
+        and wide,
+        FUSED_GROUP_FRAGMENTS=(
+            4
+            if bias is not None
+            and bias.stride(0) == 0
+            and (a.shape[0], b.shape[1], a.shape[1]) == (819_200, 1_024, 192)
+            else 2
+        ),
+        num_warps=2 * plan["WARPS_M"],
+        num_stages=1,
+        matrix_instr_nonkdim=16,
+        regclass_priority_trumps_globalness=True,
+        reverse_local_assignment=True,
+        sink_insts_to_avoid_spills=True,
+        disable_unclustered_high_rp_reschedule=True,
+    )
     return out
 
 
@@ -14299,22 +15632,42 @@ def _wg_k160_direct_weight_stage(b_ptr, buffer, pid_n, kb: tl.constexpr):
 
 
 @triton.jit
-def _wg_k160_winner_compute_tile(a_ptr, b_ptr, a_local, b_local, pid_m, pid_n, mma: tl.constexpr, dot_a: tl.constexpr,
-                                 dot_b: tl.constexpr):
-    accumulators = tl.tuple([tlx.zeros((32, 32), tl.float32, layout=mma) for _ in range(40)])
+def _wg_k160_winner_compute_tile(
+    a_ptr,
+    b_ptr,
+    a_local,
+    b_local,
+    pid_m,
+    pid_n,
+    mma: tl.constexpr,
+    dot_a: tl.constexpr,
+    dot_b: tl.constexpr,
+):
+    accumulators = tl.tuple(
+        [tlx.zeros((32, 32), tl.float32, layout=mma) for _ in range(40)]
+    )
     for kb in tl.static_range(5):
-        b_operands = tl.tuple([
-            tlx.local_load(
-                tlx.local_slice(tlx.local_view(b_local, 0), [0, column * 32], [32, 32]),
-                layout=dot_b,
-                relaxed=True,
-            ) for column in range(8)
-        ])
+        b_operands = tl.tuple(
+            [
+                tlx.local_load(
+                    tlx.local_slice(
+                        tlx.local_view(b_local, 0), [0, column * 32], [32, 32]
+                    ),
+                    layout=dot_b,
+                    relaxed=True,
+                )
+                for column in range(8)
+            ]
+        )
         if kb < 4:
-            next_a = tl.tuple([
-                _wg_wave_grid_global_load_a(a_ptr, pid_m, kb + 1, row, 32, 32, 160, 32, 160, 1, 2_496)
-                for row in range(5)
-            ])
+            next_a = tl.tuple(
+                [
+                    _wg_wave_grid_global_load_a(
+                        a_ptr, pid_m, kb + 1, row, 32, 32, 160, 32, 160, 1, 2_496
+                    )
+                    for row in range(5)
+                ]
+            )
         for row in tl.static_range(4):
             a_operand = tlx.local_load(
                 tlx.local_slice(tlx.local_view(a_local, 0), [row * 32, 0], [32, 32]),
@@ -14344,23 +15697,55 @@ def _wg_k160_winner_compute_tile(a_ptr, b_ptr, a_local, b_local, pid_m, pid_n, m
             relaxed=True,
         )
         for column in tl.static_range(4):
-            accumulators = _wg_wave_grid_dot_at(a_operand, b_operands[column], accumulators, 4, column, 8, mma, dot_a,
-                                                dot_b, kb == 0)
+            accumulators = _wg_wave_grid_dot_at(
+                a_operand,
+                b_operands[column],
+                accumulators,
+                4,
+                column,
+                8,
+                mma,
+                dot_a,
+                dot_b,
+                kb == 0,
+            )
         if kb < 4:
             for row in tl.static_range(2):
-                tlx.local_store(tlx.local_slice(tlx.local_view(a_local, 0), [row * 32, 0], [32, 32]), next_a[row])
+                tlx.local_store(
+                    tlx.local_slice(
+                        tlx.local_view(a_local, 0), [row * 32, 0], [32, 32]
+                    ),
+                    next_a[row],
+                )
         for column in tl.static_range(4, 8):
-            accumulators = _wg_wave_grid_dot_at(a_operand, b_operands[column], accumulators, 4, column, 8, mma, dot_a,
-                                                dot_b, kb == 0)
+            accumulators = _wg_wave_grid_dot_at(
+                a_operand,
+                b_operands[column],
+                accumulators,
+                4,
+                column,
+                8,
+                mma,
+                dot_a,
+                dot_b,
+                kb == 0,
+            )
         if kb < 4:
             for row in tl.static_range(2, 5):
-                tlx.local_store(tlx.local_slice(tlx.local_view(a_local, 0), [row * 32, 0], [32, 32]), next_a[row])
+                tlx.local_store(
+                    tlx.local_slice(
+                        tlx.local_view(a_local, 0), [row * 32, 0], [32, 32]
+                    ),
+                    next_a[row],
+                )
             tlx.async_load_wait_group(0)
     return tlx.amd_mfma_commit(accumulators)
 
 
 @triton.jit
-def _wg_k160_winner_store_tile(c_ptr, accumulators, pid_m, pid_n, stride_cm: tl.constexpr, stride_cn: tl.constexpr):
+def _wg_k160_winner_store_tile(
+    c_ptr, accumulators, pid_m, pid_n, stride_cm: tl.constexpr, stride_cn: tl.constexpr
+):
     for row in tl.static_range(5):
         for wide_group in tl.static_range(4):
             value = tl.cat(
@@ -14368,7 +15753,9 @@ def _wg_k160_winner_store_tile(c_ptr, accumulators, pid_m, pid_n, stride_cm: tl.
                 accumulators[row * 8 + wide_group * 2 + 1],
                 dim=1,
             )
-            value = tlx.require_layout(value.to(tl.float16), _C_STORE_32X64_PERMLANE_LAYOUT)
+            value = tlx.require_layout(
+                value.to(tl.float16), _C_STORE_32X64_PERMLANE_LAYOUT
+            )
             local_rows = tl.arange(0, 32)
             local_cols = tl.arange(0, 64)
             offsets = tlx.require_layout(
@@ -14379,7 +15766,11 @@ def _wg_k160_winner_store_tile(c_ptr, accumulators, pid_m, pid_n, stride_cm: tl.
             base_row = pid_m * 160 + row * 32
             base_col = pid_n * 256 + wide_group * 64
             mask = base_row + local_rows[:, None] < 2_496
-            mask = tlx.require_layout(tl.broadcast_to(mask, value.shape), _C_STORE_32X64_PERMLANE_LAYOUT, pin=False)
+            mask = tlx.require_layout(
+                tl.broadcast_to(mask, value.shape),
+                _C_STORE_32X64_PERMLANE_LAYOUT,
+                pin=False,
+            )
             tlx.buffer_store(
                 value,
                 c_ptr + base_row * stride_cm + base_col * stride_cn,
@@ -14390,46 +15781,83 @@ def _wg_k160_winner_store_tile(c_ptr, accumulators, pid_m, pid_n, stride_cm: tl.
 
 
 @triton.jit
-def _wg_k160_winner_persistent_body(a_ptr, b_ptr, c_ptr, stride_cm: tl.constexpr, stride_cn: tl.constexpr,
-                                    mma: tl.constexpr, dot_a: tl.constexpr, dot_b: tl.constexpr):
+def _wg_k160_winner_persistent_body(
+    a_ptr,
+    b_ptr,
+    c_ptr,
+    stride_cm: tl.constexpr,
+    stride_cn: tl.constexpr,
+    mma: tl.constexpr,
+    dot_a: tl.constexpr,
+    dot_b: tl.constexpr,
+):
     program = tl.program_id(0).to(tl.int32)
     pid_m = program // 88
     pid_n = program % 88
-    a_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_identity_for([(64, 16)], [256, 32], order=[1, 0])
-    b_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases([(512, 16)], _wg_K160_B_BASES_32X256,
-                                                                          [32, 256])
+    a_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_identity_for(
+        [(64, 16)], [256, 32], order=[1, 0]
+    )
+    b_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+        [(512, 16)], _wg_K160_B_BASES_32X256, [32, 256]
+    )
     a_local = tlx.local_alloc((256, 32), tl.float16, 1, layout=a_layout)
     b_local = tlx.local_alloc((32, 256), tl.float16, 1, layout=b_layout)
 
     _wg_k160_direct_weight_stage(b_ptr, b_local, pid_n, 0)
     tlx.async_load_commit_group()
     current_a = tl.tuple(
-        [_wg_wave_grid_global_load_a(a_ptr, pid_m, 0, row, 32, 32, 160, 32, 160, 1, 2_496) for row in range(5)])
+        [
+            _wg_wave_grid_global_load_a(
+                a_ptr, pid_m, 0, row, 32, 32, 160, 32, 160, 1, 2_496
+            )
+            for row in range(5)
+        ]
+    )
     tlx.async_load_wait_group(0)
     for row in tl.static_range(5):
-        tlx.local_store(tlx.local_slice(tlx.local_view(a_local, 0), [row * 32, 0], [32, 32]), current_a[row])
+        tlx.local_store(
+            tlx.local_slice(tlx.local_view(a_local, 0), [row * 32, 0], [32, 32]),
+            current_a[row],
+        )
     tl.debug_barrier()
 
-    accumulators = _wg_k160_winner_compute_tile(a_ptr, b_ptr, a_local, b_local, pid_m, pid_n, mma, dot_a, dot_b)
+    accumulators = _wg_k160_winner_compute_tile(
+        a_ptr, b_ptr, a_local, b_local, pid_m, pid_n, mma, dot_a, dot_b
+    )
     if program < 496:
         next_tile_id = program + 912
         next_pid_m = next_tile_id // 88
         next_pid_n = next_tile_id % 88
         _wg_k160_direct_weight_stage(b_ptr, b_local, next_pid_n, 0)
         tlx.async_load_commit_group()
-        next_a = tl.tuple([
-            _wg_wave_grid_global_load_a(a_ptr, next_pid_m, 0, row, 32, 32, 160, 32, 160, 1, 2_496) for row in range(5)
-        ])
-        _wg_k160_winner_store_tile(c_ptr, accumulators, pid_m, pid_n, stride_cm, stride_cn)
+        next_a = tl.tuple(
+            [
+                _wg_wave_grid_global_load_a(
+                    a_ptr, next_pid_m, 0, row, 32, 32, 160, 32, 160, 1, 2_496
+                )
+                for row in range(5)
+            ]
+        )
+        _wg_k160_winner_store_tile(
+            c_ptr, accumulators, pid_m, pid_n, stride_cm, stride_cn
+        )
         tlx.async_load_wait_group(0)
         for row in tl.static_range(5):
-            tlx.local_store(tlx.local_slice(tlx.local_view(a_local, 0), [row * 32, 0], [32, 32]), next_a[row])
+            tlx.local_store(
+                tlx.local_slice(tlx.local_view(a_local, 0), [row * 32, 0], [32, 32]),
+                next_a[row],
+            )
         tl.debug_barrier()
-        accumulators = _wg_k160_winner_compute_tile(a_ptr, b_ptr, a_local, b_local, next_pid_m, next_pid_n, mma, dot_a,
-                                                    dot_b)
-        _wg_k160_winner_store_tile(c_ptr, accumulators, next_pid_m, next_pid_n, stride_cm, stride_cn)
+        accumulators = _wg_k160_winner_compute_tile(
+            a_ptr, b_ptr, a_local, b_local, next_pid_m, next_pid_n, mma, dot_a, dot_b
+        )
+        _wg_k160_winner_store_tile(
+            c_ptr, accumulators, next_pid_m, next_pid_n, stride_cm, stride_cn
+        )
     else:
-        _wg_k160_winner_store_tile(c_ptr, accumulators, pid_m, pid_n, stride_cm, stride_cn)
+        _wg_k160_winner_store_tile(
+            c_ptr, accumulators, pid_m, pid_n, stride_cm, stride_cn
+        )
 
 
 @triton.jit
@@ -14473,8 +15901,10 @@ def _wg_kernel_persistent_mi16_wave_grid_generic(
     tile_count: tl.constexpr = grid_m * grid_n
     tiles_per_program: tl.constexpr = tl.cdiv(tile_count, PROGRAM_COUNT)
     tl.static_assert(WARPS_M * WARPS_N == 4)
-    tl.static_assert((block_k == 32 and K % block_k == 0 and K // block_k >= 4)
-                     or (block_k == 64 and K % block_k == 0 and K // block_k >= 3))
+    tl.static_assert(
+        (block_k == 32 and K % block_k == 0 and K // block_k >= 4)
+        or (block_k == 64 and K % block_k == 0 and K // block_k >= 3)
+    )
     tl.static_assert(PROGRAM_COUNT <= tile_count)
     if block_k == 64:
         tl.static_assert(tile_count % PROGRAM_COUNT == 0)
@@ -14488,26 +15918,49 @@ def _wg_kernel_persistent_mi16_wave_grid_generic(
     )
     dot_a: tl.constexpr = tlx.dot_operand_layout(0, mma, k_width=8)
     dot_b: tl.constexpr = tlx.dot_operand_layout(1, mma, k_width=8)
-    if M == 2_496 and N == 22_528 and K == 160 and block_m == 192 and block_n == 128 and block_k == 32:
-        packed_a_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_identity_for([(64, 16)], [64, 32],
-                                                                                             order=[1, 0]))
-        packed_b_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_identity_for([(128, 16)], [32, 128],
-                                                                                             order=[0, 1]))
-        a_local = tl.tuple([
-            tlx.local_view(
-                tlx.local_alloc((64, 32), tlx.dtype_of(a_ptr), 1, layout=packed_a_layout),
-                0,
-            ),
-            tlx.local_view(
-                tlx.local_alloc((64, 32), tlx.dtype_of(a_ptr), 1, layout=packed_a_layout),
-                0,
-            ),
-            tlx.local_view(
-                tlx.local_alloc((64, 32), tlx.dtype_of(a_ptr), 1, layout=packed_a_layout),
-                0,
-            ),
-        ])
-        b_local = tl.tuple([tlx.local_alloc((32, 128), tlx.dtype_of(b_ptr), 1, layout=packed_b_layout)])
+    if (
+        M == 2_496
+        and N == 22_528
+        and K == 160
+        and block_m == 192
+        and block_n == 128
+        and block_k == 32
+    ):
+        packed_a_layout: tl.constexpr = (
+            tlx.padded_shared_layout_encoding.with_identity_for(
+                [(64, 16)], [64, 32], order=[1, 0]
+            )
+        )
+        packed_b_layout: tl.constexpr = (
+            tlx.padded_shared_layout_encoding.with_identity_for(
+                [(128, 16)], [32, 128], order=[0, 1]
+            )
+        )
+        a_local = tl.tuple(
+            [
+                tlx.local_view(
+                    tlx.local_alloc(
+                        (64, 32), tlx.dtype_of(a_ptr), 1, layout=packed_a_layout
+                    ),
+                    0,
+                ),
+                tlx.local_view(
+                    tlx.local_alloc(
+                        (64, 32), tlx.dtype_of(a_ptr), 1, layout=packed_a_layout
+                    ),
+                    0,
+                ),
+                tlx.local_view(
+                    tlx.local_alloc(
+                        (64, 32), tlx.dtype_of(a_ptr), 1, layout=packed_a_layout
+                    ),
+                    0,
+                ),
+            ]
+        )
+        b_local = tl.tuple(
+            [tlx.local_alloc((32, 128), tlx.dtype_of(b_ptr), 1, layout=packed_b_layout)]
+        )
     else:
         a_local = _wg_wave_grid_allocate_pgr2_operand_chunks(
             block_m,
@@ -14651,10 +16104,10 @@ def _wg_kernel_persistent_mi16_wave_grid_generic(
 
     # K0 for the next tile is issued before the current epilogue.
     for tile_offset in tl.range(
-            0,
-            tiles_per_program - 1,
-            num_stages=1,
-            loop_unroll_factor=1,
+        0,
+        tiles_per_program - 1,
+        num_stages=1,
+        loop_unroll_factor=1,
     ):
         tile_id = program + tile_offset * PROGRAM_COUNT
         pid_m = tile_id // grid_n
@@ -14894,9 +16347,16 @@ def _wg_kernel_persistent_mi16_wave_grid(
 ):
     if K160_WINNER:
         tl.static_assert(M == 2_496 and N == 22_528 and K == 160)
-        tl.static_assert(MI_WAVE_TILE_M == 5 and MI_WAVE_TILE_N == 8 and WARPS_M == 2 and WARPS_N == 2)
+        tl.static_assert(
+            MI_WAVE_TILE_M == 5
+            and MI_WAVE_TILE_N == 8
+            and WARPS_M == 2
+            and WARPS_N == 2
+        )
         tl.static_assert(BLOCK_K == 32 and PROGRAM_COUNT == 912 and not ADD_BIAS)
-        tl.static_assert(stride_am == 160 and stride_ak == 1 and stride_bk == 1 and stride_bn == 160)
+        tl.static_assert(
+            stride_am == 160 and stride_ak == 1 and stride_bk == 1 and stride_bn == 160
+        )
         tl.static_assert(stride_cm == 22_528 and stride_cn == 1)
         mma: tl.constexpr = tlx.amd_mfma_layout(
             version=4,
@@ -14906,7 +16366,9 @@ def _wg_kernel_persistent_mi16_wave_grid(
         )
         dot_a: tl.constexpr = tlx.dot_operand_layout(0, mma, k_width=8)
         dot_b: tl.constexpr = tlx.dot_operand_layout(1, mma, k_width=8)
-        _wg_k160_winner_persistent_body(a_ptr, b_ptr, c_ptr, stride_cm, stride_cn, mma, dot_a, dot_b)
+        _wg_k160_winner_persistent_body(
+            a_ptr, b_ptr, c_ptr, stride_cm, stride_cn, mma, dot_a, dot_b
+        )
     else:
         _wg_kernel_persistent_mi16_wave_grid_generic(
             a_ptr,
@@ -14938,12 +16400,21 @@ def _wg_kernel_persistent_mi16_wave_grid(
 
 
 @triton.jit
-def _wg_grouped_xcd_program(program, program_count: tl.constexpr, num_xcds: tl.constexpr, group_size: tl.constexpr):
+def _wg_grouped_xcd_program(
+    program,
+    program_count: tl.constexpr,
+    num_xcds: tl.constexpr,
+    group_size: tl.constexpr,
+):
     tl.static_assert(group_size > 0 and (group_size & (group_size - 1)) == 0)
     tl.static_assert(num_xcds > 0)
-    full_count: tl.constexpr = program_count // (num_xcds * group_size) * (num_xcds * group_size)
+    full_count: tl.constexpr = (
+        program_count // (num_xcds * group_size) * (num_xcds * group_size)
+    )
     xcd = program // group_size % num_xcds
-    local_program = program // (num_xcds * group_size) * group_size + program % group_size
+    local_program = (
+        program // (num_xcds * group_size) * group_size + program % group_size
+    )
     mapped = xcd * (full_count // num_xcds) + local_program
     return tl.where(program < full_count, mapped, program)
 
@@ -14997,20 +16468,35 @@ def _wg_kernel_regular_mi16_wave_grid(
 ):
     """Regular MI16 wave grid with a VGPR -> LDS K32 pipeline."""
     tl.static_assert(SPLIT_K == 1 or c_ptr.dtype.element_ty == tl.float32)
-    tl.static_assert(not DIRECT_B_CACHE_CG or (DIRECT_TO_LDS and PGR2_OPERANDS and BLOCK_K == 64))
-    tl.static_assert(not DIRECT_A_CACHE_CG or (DIRECT_TO_LDS and PGR2_OPERANDS and BLOCK_K == 64))
-    tl.static_assert(BLOCK_K == 32 or BLOCK_K == 64 or (BLOCK_K == 128 and PGR2_OPERANDS))
+    tl.static_assert(
+        not DIRECT_B_CACHE_CG or (DIRECT_TO_LDS and PGR2_OPERANDS and BLOCK_K == 64)
+    )
+    tl.static_assert(
+        not DIRECT_A_CACHE_CG or (DIRECT_TO_LDS and PGR2_OPERANDS and BLOCK_K == 64)
+    )
+    tl.static_assert(
+        BLOCK_K == 32 or BLOCK_K == 64 or (BLOCK_K == 128 and PGR2_OPERANDS)
+    )
     tl.static_assert(WARPS_M * WARPS_N == 4 or WARPS_M * WARPS_N == 8)
     tl.static_assert(WARPS_M == 1 or WARPS_M == 2 or WARPS_M == 4)
     tl.static_assert(WARPS_N == 1 or WARPS_N == 2 or WARPS_N == 4)
     tl.static_assert(WORKGROUP_MAPPING >= 1)
-    tl.static_assert(XCD_GROUP_SIZE > 0 and (XCD_GROUP_SIZE & (XCD_GROUP_SIZE - 1)) == 0)
+    tl.static_assert(
+        XCD_GROUP_SIZE > 0 and (XCD_GROUP_SIZE & (XCD_GROUP_SIZE - 1)) == 0
+    )
     # Keep the supported MIWaveTile range explicit but geometry-independent.
     # In particular, vendor-selected non-power-of-two tiles such as
     # MT256x240 use MIWaveTile=4x15 and should not require a new kernel.
     tl.static_assert(MI_WAVE_TILE_N >= 1 and MI_WAVE_TILE_N <= 16)
-    tl.static_assert(not EXACT_LDS or
-                     ((BLOCK_K == 64 or BLOCK_K == 128) and PGR2_OPERANDS and LOCAL_STAGES == 1 and not DIRECT_TO_LDS))
+    tl.static_assert(
+        not EXACT_LDS
+        or (
+            (BLOCK_K == 64 or BLOCK_K == 128)
+            and PGR2_OPERANDS
+            and LOCAL_STAGES == 1
+            and not DIRECT_TO_LDS
+        )
+    )
     block_m: tl.constexpr = 16 * MI_WAVE_TILE_M * WARPS_M
     block_n: tl.constexpr = 16 * MI_WAVE_TILE_N * WARPS_N
     a_row_count: tl.constexpr = MI_WAVE_TILE_M
@@ -15020,21 +16506,37 @@ def _wg_kernel_regular_mi16_wave_grid(
     tl.static_assert(SPLIT_K >= 1)
     tl.static_assert(PAIR_BALANCED_SPLIT_K or K % SPLIT_K == 0)
     split_k: tl.constexpr = K // SPLIT_K
-    split_unit_k: tl.constexpr = (2 * BLOCK_K if BLOCK_K == 64 else BLOCK_K)
-    tail_k: tl.constexpr = (K % split_unit_k if PAIR_BALANCED_SPLIT_K else split_k % BLOCK_K if BLOCK_K == 64 or
-                            (PGR2_OPERANDS and BLOCK_K == 128) else 0)
+    split_unit_k: tl.constexpr = 2 * BLOCK_K if BLOCK_K == 64 else BLOCK_K
+    tail_k: tl.constexpr = (
+        K % split_unit_k
+        if PAIR_BALANCED_SPLIT_K
+        else split_k % BLOCK_K
+        if BLOCK_K == 64 or (PGR2_OPERANDS and BLOCK_K == 128)
+        else 0
+    )
     has_k_tail: tl.constexpr = tail_k != 0
     # One or two masked K32 MFMAs can extend the PGR2 pipeline without changing
     # its unmasked main loop. Equal outer Split-K partitions shift both operand
     # pointers to their exact boundary, so each K64 partition may consume its
     # own final masked K32 fragment independently before workspace reduction.
-    tl.static_assert(PAIR_BALANCED_SPLIT_K or split_k % BLOCK_K == 0
-                     or (has_k_tail and (PGR2_OPERANDS or not DIRECT_TO_LDS) and ((BLOCK_K == 64 and tail_k <= 64) or
-                                                                                  (BLOCK_K == 128 and tail_k <= 128))))
+    tl.static_assert(
+        PAIR_BALANCED_SPLIT_K
+        or split_k % BLOCK_K == 0
+        or (
+            has_k_tail
+            and (PGR2_OPERANDS or not DIRECT_TO_LDS)
+            and ((BLOCK_K == 64 and tail_k <= 64) or (BLOCK_K == 128 and tail_k <= 128))
+        )
+    )
     main_k: tl.constexpr = split_k - tail_k
     k_blocks: tl.constexpr = main_k // BLOCK_K
-    single_regular_k64: tl.constexpr = (k_blocks == 1 and BLOCK_K == 64 and not PGR2_OPERANDS and not DIRECT_TO_LDS and
-                                        not (a_row_count == b_group_count and a_row_count >= 5 and a_row_count <= 8))
+    single_regular_k64: tl.constexpr = (
+        k_blocks == 1
+        and BLOCK_K == 64
+        and not PGR2_OPERANDS
+        and not DIRECT_TO_LDS
+        and not (a_row_count == b_group_count and a_row_count >= 5 and a_row_count <= 8)
+    )
     tl.static_assert(k_blocks >= 3 or single_regular_k64)
     if PAIR_BALANCED_SPLIT_K:
         tl.static_assert(SPLIT_K > 1)
@@ -15052,7 +16554,9 @@ def _wg_kernel_regular_mi16_wave_grid(
 
     grid_n: tl.constexpr = tl.cdiv(N, block_n)
     if LINEAR_TILES:
-        program_count: tl.constexpr = tl.cdiv(tl.cdiv(M, block_m) * grid_n, TILES_PER_PROGRAM)
+        program_count: tl.constexpr = tl.cdiv(
+            tl.cdiv(M, block_m) * grid_n, TILES_PER_PROGRAM
+        )
     else:
         program_grid_n: tl.constexpr = tl.cdiv(grid_n, TILES_PER_PROGRAM)
         program_count: tl.constexpr = tl.cdiv(M, block_m) * program_grid_n
@@ -15075,17 +16579,25 @@ def _wg_kernel_regular_mi16_wave_grid(
         program = launch_program
     if NUM_XCDS != 1:
         if XCD_GROUP_SIZE > 1:
-            program = _wg_grouped_xcd_program(program, program_count, NUM_XCDS, XCD_GROUP_SIZE)
+            program = _wg_grouped_xcd_program(
+                program, program_count, NUM_XCDS, XCD_GROUP_SIZE
+            )
         else:
             programs_per_xcd: tl.constexpr = tl.cdiv(program_count, NUM_XCDS)
             remainder_xcds: tl.constexpr = program_count % NUM_XCDS
-            tall_xcds: tl.constexpr = (NUM_XCDS if remainder_xcds == 0 else remainder_xcds)
+            tall_xcds: tl.constexpr = (
+                NUM_XCDS if remainder_xcds == 0 else remainder_xcds
+            )
             xcd = program % NUM_XCDS
             local_program = program // NUM_XCDS
             if xcd < tall_xcds:
                 program = xcd * programs_per_xcd + local_program
             else:
-                program = (tall_xcds * programs_per_xcd + (xcd - tall_xcds) * (programs_per_xcd - 1) + local_program)
+                program = (
+                    tall_xcds * programs_per_xcd
+                    + (xcd - tall_xcds) * (programs_per_xcd - 1)
+                    + local_program
+                )
     grid_m: tl.constexpr = tl.cdiv(M, block_m)
     if LINEAR_TILES:
         first_tile = program * TILES_PER_PROGRAM
@@ -15137,24 +16649,40 @@ def _wg_kernel_regular_mi16_wave_grid(
     elif BLOCK_K == 64:
         if DIRECT_TO_LDS:
             if M == 2_496 and N == 4_096 and K == 8_192 and DIRECT_CHUNK == 32:
-                a_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_bases([(512, 16)],
-                                                                                       _wg_A_BASES_32X64_COMPACT,
-                                                                                       [32, 64]))
-                b_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_bases([(512, 16)],
-                                                                                       _wg_B_BASES_64X32_COMPACT,
-                                                                                       [64, 32]))
+                a_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+                    [(512, 16)], _wg_A_BASES_32X64_COMPACT, [32, 64]
+                )
+                b_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+                    [(512, 16)], _wg_B_BASES_64X32_COMPACT, [64, 32]
+                )
                 operand_alias = tlx.storage_alias_spec(
                     storage=tlx.storage_kind.smem,
                     buffer_size_bytes=(5 + 8) * LOCAL_STAGES * (32 * 64 + 3 * 16) * 2,
                 )
-                a_local = tl.tuple([
-                    tlx.local_alloc((32, 64), a_element_type, LOCAL_STAGES, layout=a_layout, reuse=operand_alias)
-                    for _ in range(5)
-                ])
-                b_local = tl.tuple([
-                    tlx.local_alloc((64, 32), b_element_type, LOCAL_STAGES, layout=b_layout, reuse=operand_alias)
-                    for _ in range(8)
-                ])
+                a_local = tl.tuple(
+                    [
+                        tlx.local_alloc(
+                            (32, 64),
+                            a_element_type,
+                            LOCAL_STAGES,
+                            layout=a_layout,
+                            reuse=operand_alias,
+                        )
+                        for _ in range(5)
+                    ]
+                )
+                b_local = tl.tuple(
+                    [
+                        tlx.local_alloc(
+                            (64, 32),
+                            b_element_type,
+                            LOCAL_STAGES,
+                            layout=b_layout,
+                            reuse=operand_alias,
+                        )
+                        for _ in range(8)
+                    ]
+                )
                 operand_alias.set_buffer_overlap(
                     tlx.reuse_group(
                         a_local[0],
@@ -15171,7 +16699,8 @@ def _wg_kernel_regular_mi16_wave_grid(
                         b_local[6],
                         b_local[7],
                         group_type=tlx.reuse_group_type.distinct,
-                    ))
+                    )
+                )
             else:
                 a_local = _wg_logical_rect_k64_allocate_direct_operand(
                     block_m,
@@ -15199,10 +16728,12 @@ def _wg_kernel_regular_mi16_wave_grid(
             # The allocator chooses the smallest power-of-two backing extent;
             # compact grids avoid reserving the full 256-element axis.
             if EXACT_LDS:
-                a_local = _wg_wave_grid_allocate_pgr2_single_buffer_operand(block_m, a_group_m, BLOCK_K, True,
-                                                                            a_element_type)
-                b_local = _wg_wave_grid_allocate_pgr2_single_buffer_operand(block_n, b_group_n, BLOCK_K, False,
-                                                                            b_element_type, ROW_MAJOR_B_LDS)
+                a_local = _wg_wave_grid_allocate_pgr2_single_buffer_operand(
+                    block_m, a_group_m, BLOCK_K, True, a_element_type
+                )
+                b_local = _wg_wave_grid_allocate_pgr2_single_buffer_operand(
+                    block_n, b_group_n, BLOCK_K, False, b_element_type, ROW_MAJOR_B_LDS
+                )
             elif LOCAL_STAGES == 2 and block_m <= 256 and block_n <= 256:
                 a_local = _wg_wave_grid_allocate_pgr2_operand_chunks(
                     block_m,
@@ -15242,28 +16773,39 @@ def _wg_kernel_regular_mi16_wave_grid(
                 )
             else:
                 if block_m == 32 and block_n == 64:
-                    compact_a_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_identity_for([(64, 16)],
-                                                                                                          [32, 64],
-                                                                                                          order=[1, 0]))
-                    compact_b_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_bases(
-                        [(512, 16)],
-                        _wg_B_BASES_64X32,
-                        [64, 32],
-                    ))
-                    a_local = tl.tuple([tlx.local_alloc(
-                        (32, 64),
-                        a_element_type,
-                        1,
-                        layout=compact_a_layout,
-                    )])
-                    b_local = tl.tuple([
-                        tlx.local_alloc(
-                            (64, 32),
-                            b_element_type,
-                            1,
-                            layout=compact_b_layout,
-                        ) for _ in range(b_group_count)
-                    ])
+                    compact_a_layout: tl.constexpr = (
+                        tlx.padded_shared_layout_encoding.with_identity_for(
+                            [(64, 16)], [32, 64], order=[1, 0]
+                        )
+                    )
+                    compact_b_layout: tl.constexpr = (
+                        tlx.padded_shared_layout_encoding.with_bases(
+                            [(512, 16)],
+                            _wg_B_BASES_64X32,
+                            [64, 32],
+                        )
+                    )
+                    a_local = tl.tuple(
+                        [
+                            tlx.local_alloc(
+                                (32, 64),
+                                a_element_type,
+                                1,
+                                layout=compact_a_layout,
+                            )
+                        ]
+                    )
+                    b_local = tl.tuple(
+                        [
+                            tlx.local_alloc(
+                                (64, 32),
+                                b_element_type,
+                                1,
+                                layout=compact_b_layout,
+                            )
+                            for _ in range(b_group_count)
+                        ]
+                    )
                 else:
                     a_local = _wg_wave_grid_allocate_pgr2_operand_chunks(
                         block_m,
@@ -15281,212 +16823,270 @@ def _wg_kernel_regular_mi16_wave_grid(
                         False,
                         b_element_type,
                     )
-        elif (a_row_count == b_group_count and a_row_count >= 5 and a_row_count <= 8):
+        elif a_row_count == b_group_count and a_row_count >= 5 and a_row_count <= 8:
             # Pack four regular 32-wide fragments in one allocation and keep
             # the remaining 1..4 fragments in a second allocation.  Thus one
             # source representation covers 5x5 through 8x8 MI16 grids.
-            tail_extent: tl.constexpr = (64 if a_row_count == 7 else (a_row_count - 4) * 32)
-            a_main_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_identity_for([(64, 16)],
-                                                                                               [128, BLOCK_K],
-                                                                                               order=[1, 0]))
-            a_tail_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_identity_for([(64, 16)],
-                                                                                               [tail_extent, BLOCK_K],
-                                                                                               order=[1, 0]))
-            b_main_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_identity_for([(512, 16)],
-                                                                                               [BLOCK_K, 128],
-                                                                                               order=[0, 1]))
-            b_tail_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_identity_for([(512, 16)],
-                                                                                               [BLOCK_K, tail_extent],
-                                                                                               order=[0, 1]))
+            tail_extent: tl.constexpr = (
+                64 if a_row_count == 7 else (a_row_count - 4) * 32
+            )
+            a_main_layout: tl.constexpr = (
+                tlx.padded_shared_layout_encoding.with_identity_for(
+                    [(64, 16)], [128, BLOCK_K], order=[1, 0]
+                )
+            )
+            a_tail_layout: tl.constexpr = (
+                tlx.padded_shared_layout_encoding.with_identity_for(
+                    [(64, 16)], [tail_extent, BLOCK_K], order=[1, 0]
+                )
+            )
+            b_main_layout: tl.constexpr = (
+                tlx.padded_shared_layout_encoding.with_identity_for(
+                    [(512, 16)], [BLOCK_K, 128], order=[0, 1]
+                )
+            )
+            b_tail_layout: tl.constexpr = (
+                tlx.padded_shared_layout_encoding.with_identity_for(
+                    [(512, 16)], [BLOCK_K, tail_extent], order=[0, 1]
+                )
+            )
             if a_row_count == 7:
-                a_last_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_identity_for([(64, 16)],
-                                                                                                   [32, BLOCK_K],
-                                                                                                   order=[1, 0]))
-                b_last_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_identity_for([(512, 16)],
-                                                                                                   [BLOCK_K, 32],
-                                                                                                   order=[0, 1]))
-                a_local = tl.tuple([
-                    tlx.local_alloc(
-                        (128, BLOCK_K),
-                        a_element_type,
-                        2,
-                        layout=a_main_layout,
-                    ),
-                    tlx.local_alloc(
-                        (64, BLOCK_K),
-                        a_element_type,
-                        2,
-                        layout=a_tail_layout,
-                    ),
-                    tlx.local_alloc(
-                        (32, BLOCK_K),
-                        a_element_type,
-                        2,
-                        layout=a_last_layout,
-                    ),
-                ])
-                b_local = tl.tuple([
-                    tlx.local_alloc(
-                        (BLOCK_K, 128),
-                        b_element_type,
-                        2,
-                        layout=b_main_layout,
-                    ),
-                    tlx.local_alloc(
-                        (BLOCK_K, 64),
-                        b_element_type,
-                        2,
-                        layout=b_tail_layout,
-                    ),
-                    tlx.local_alloc(
-                        (BLOCK_K, 32),
-                        b_element_type,
-                        2,
-                        layout=b_last_layout,
-                    ),
-                ])
+                a_last_layout: tl.constexpr = (
+                    tlx.padded_shared_layout_encoding.with_identity_for(
+                        [(64, 16)], [32, BLOCK_K], order=[1, 0]
+                    )
+                )
+                b_last_layout: tl.constexpr = (
+                    tlx.padded_shared_layout_encoding.with_identity_for(
+                        [(512, 16)], [BLOCK_K, 32], order=[0, 1]
+                    )
+                )
+                a_local = tl.tuple(
+                    [
+                        tlx.local_alloc(
+                            (128, BLOCK_K),
+                            a_element_type,
+                            2,
+                            layout=a_main_layout,
+                        ),
+                        tlx.local_alloc(
+                            (64, BLOCK_K),
+                            a_element_type,
+                            2,
+                            layout=a_tail_layout,
+                        ),
+                        tlx.local_alloc(
+                            (32, BLOCK_K),
+                            a_element_type,
+                            2,
+                            layout=a_last_layout,
+                        ),
+                    ]
+                )
+                b_local = tl.tuple(
+                    [
+                        tlx.local_alloc(
+                            (BLOCK_K, 128),
+                            b_element_type,
+                            2,
+                            layout=b_main_layout,
+                        ),
+                        tlx.local_alloc(
+                            (BLOCK_K, 64),
+                            b_element_type,
+                            2,
+                            layout=b_tail_layout,
+                        ),
+                        tlx.local_alloc(
+                            (BLOCK_K, 32),
+                            b_element_type,
+                            2,
+                            layout=b_last_layout,
+                        ),
+                    ]
+                )
             else:
-                a_local = tl.tuple([
-                    tlx.local_alloc(
-                        (128, BLOCK_K),
-                        a_element_type,
-                        2,
-                        layout=a_main_layout,
-                    ),
-                    tlx.local_alloc(
-                        (tail_extent, BLOCK_K),
-                        a_element_type,
-                        2,
-                        layout=a_tail_layout,
-                    ),
-                ])
-                b_local = tl.tuple([
-                    tlx.local_alloc(
-                        (BLOCK_K, 128),
-                        b_element_type,
-                        2,
-                        layout=b_main_layout,
-                    ),
-                    tlx.local_alloc(
-                        (BLOCK_K, tail_extent),
-                        b_element_type,
-                        2,
-                        layout=b_tail_layout,
-                    ),
-                ])
+                a_local = tl.tuple(
+                    [
+                        tlx.local_alloc(
+                            (128, BLOCK_K),
+                            a_element_type,
+                            2,
+                            layout=a_main_layout,
+                        ),
+                        tlx.local_alloc(
+                            (tail_extent, BLOCK_K),
+                            a_element_type,
+                            2,
+                            layout=a_tail_layout,
+                        ),
+                    ]
+                )
+                b_local = tl.tuple(
+                    [
+                        tlx.local_alloc(
+                            (BLOCK_K, 128),
+                            b_element_type,
+                            2,
+                            layout=b_main_layout,
+                        ),
+                        tlx.local_alloc(
+                            (BLOCK_K, tail_extent),
+                            b_element_type,
+                            2,
+                            layout=b_tail_layout,
+                        ),
+                    ]
+                )
         elif a_row_count == 11 and b_group_count == 4:
             # MT176x256 consumes nearly the full LDS budget with two raw K64
             # stages.  Keep one power-of-two allocation per MFMA row/column;
             # padding is evaluated separately because it would exceed 120 KiB.
-            a_fragment_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_identity_for([(64, 8)],
-                                                                                                   [a_group_m, BLOCK_K],
-                                                                                                   order=[1, 0]))
-            b_fragment_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_bases(
-                [(512, 16)],
-                _wg_B_BASES_64X64,
-                [BLOCK_K, b_group_n],
-            ))
-            a_local = tl.tuple([
-                tlx.local_alloc(
-                    (a_group_m, BLOCK_K),
-                    a_element_type,
-                    2,
-                    layout=a_fragment_layout,
-                ) for _ in range(a_row_count)
-            ])
-            b_local = tl.tuple([
-                tlx.local_alloc(
-                    (BLOCK_K, b_group_n),
-                    b_element_type,
-                    2,
-                    layout=b_fragment_layout,
-                ) for _ in range(b_group_count)
-            ])
-        else:
-            a_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_identity_for([(64, 16)],
-                                                                                          [a_group_m, BLOCK_K],
-                                                                                          order=[1, 0]))
-            if b_group_n == 16:
-                b_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_bases(
-                    [(512, 16)],
-                    _wg_B_BASES_64X16,
-                    [BLOCK_K, b_group_n],
-                ))
-            elif b_group_n == 32:
-                b_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_bases(
-                    [(512, 16)],
-                    _wg_B_BASES_64X32,
-                    [BLOCK_K, b_group_n],
-                ))
-            else:
-                tl.static_assert(b_group_n == 64)
-                b_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_bases(
+            a_fragment_layout: tl.constexpr = (
+                tlx.padded_shared_layout_encoding.with_identity_for(
+                    [(64, 8)], [a_group_m, BLOCK_K], order=[1, 0]
+                )
+            )
+            b_fragment_layout: tl.constexpr = (
+                tlx.padded_shared_layout_encoding.with_bases(
                     [(512, 16)],
                     _wg_B_BASES_64X64,
                     [BLOCK_K, b_group_n],
-                ))
-            a_local = tl.tuple([
-                tlx.local_alloc(
-                    (a_group_m, BLOCK_K),
-                    a_element_type,
-                    LOCAL_STAGES,
-                    layout=a_layout,
-                ) for _ in range(a_row_count)
-            ])
-            b_local = tl.tuple([
-                tlx.local_alloc(
-                    (BLOCK_K, b_group_n),
-                    b_element_type,
-                    LOCAL_STAGES,
-                    layout=b_layout,
-                ) for _ in range(b_group_count)
-            ])
+                )
+            )
+            a_local = tl.tuple(
+                [
+                    tlx.local_alloc(
+                        (a_group_m, BLOCK_K),
+                        a_element_type,
+                        2,
+                        layout=a_fragment_layout,
+                    )
+                    for _ in range(a_row_count)
+                ]
+            )
+            b_local = tl.tuple(
+                [
+                    tlx.local_alloc(
+                        (BLOCK_K, b_group_n),
+                        b_element_type,
+                        2,
+                        layout=b_fragment_layout,
+                    )
+                    for _ in range(b_group_count)
+                ]
+            )
+        else:
+            a_layout: tl.constexpr = (
+                tlx.padded_shared_layout_encoding.with_identity_for(
+                    [(64, 16)], [a_group_m, BLOCK_K], order=[1, 0]
+                )
+            )
+            if b_group_n == 16:
+                b_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+                    [(512, 16)],
+                    _wg_B_BASES_64X16,
+                    [BLOCK_K, b_group_n],
+                )
+            elif b_group_n == 32:
+                b_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+                    [(512, 16)],
+                    _wg_B_BASES_64X32,
+                    [BLOCK_K, b_group_n],
+                )
+            else:
+                tl.static_assert(b_group_n == 64)
+                b_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+                    [(512, 16)],
+                    _wg_B_BASES_64X64,
+                    [BLOCK_K, b_group_n],
+                )
+            a_local = tl.tuple(
+                [
+                    tlx.local_alloc(
+                        (a_group_m, BLOCK_K),
+                        a_element_type,
+                        LOCAL_STAGES,
+                        layout=a_layout,
+                    )
+                    for _ in range(a_row_count)
+                ]
+            )
+            b_local = tl.tuple(
+                [
+                    tlx.local_alloc(
+                        (BLOCK_K, b_group_n),
+                        b_element_type,
+                        LOCAL_STAGES,
+                        layout=b_layout,
+                    )
+                    for _ in range(b_group_count)
+                ]
+            )
     else:
         if PGR2_OPERANDS:
             tl.static_assert(LOCAL_STAGES == 1)
             if BLOCK_K == 128:
-                if (M == 128 and N == 10304 and K == 20926 and block_m == 128 and block_n == 128):
-                    compact_a_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_bases(
-                        [(512, 16)],
-                        _wg_A_BASES_128X64_COMPACT,
-                        [128, 64],
-                    ))
-                    compact_b_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_bases(
-                        [(512, 16)],
-                        _wg_B_BASES_64X128_COMPACT,
-                        [64, 128],
-                    ))
-                    a_local = tl.tuple([tlx.local_alloc(
-                        (128, 64),
-                        a_element_type,
-                        2,
-                        layout=compact_a_layout,
-                    )])
-                    b_local = tl.tuple([tlx.local_alloc(
-                        (64, 128),
-                        b_element_type,
-                        2,
-                        layout=compact_b_layout,
-                    )])
+                if (
+                    M == 128
+                    and N == 10304
+                    and K == 20926
+                    and block_m == 128
+                    and block_n == 128
+                ):
+                    compact_a_layout: tl.constexpr = (
+                        tlx.padded_shared_layout_encoding.with_bases(
+                            [(512, 16)],
+                            _wg_A_BASES_128X64_COMPACT,
+                            [128, 64],
+                        )
+                    )
+                    compact_b_layout: tl.constexpr = (
+                        tlx.padded_shared_layout_encoding.with_bases(
+                            [(512, 16)],
+                            _wg_B_BASES_64X128_COMPACT,
+                            [64, 128],
+                        )
+                    )
+                    a_local = tl.tuple(
+                        [
+                            tlx.local_alloc(
+                                (128, 64),
+                                a_element_type,
+                                2,
+                                layout=compact_a_layout,
+                            )
+                        ]
+                    )
+                    b_local = tl.tuple(
+                        [
+                            tlx.local_alloc(
+                                (64, 128),
+                                b_element_type,
+                                2,
+                                layout=compact_b_layout,
+                            )
+                        ]
+                    )
                 elif block_m == 64 and block_n == 96:
                     # Keep every physical K64 bank in an exact per-group
                     # allocation for compact rectangular tiles.  This avoids
                     # padding both operands to 128: MT64x96 uses 40 KiB
                     # instead of 64 KiB.
-                    a_local = (_wg_wave_grid_allocate_pgr2_double_buffer_operand(
+                    a_local = _wg_wave_grid_allocate_pgr2_double_buffer_operand(
                         block_m,
                         a_group_m,
                         64,
                         True,
                         a_element_type,
-                    ))
-                    b_local = (_wg_wave_grid_allocate_pgr2_double_buffer_operand(
+                    )
+                    b_local = _wg_wave_grid_allocate_pgr2_double_buffer_operand(
                         block_n,
                         b_group_n,
                         64,
                         False,
                         b_element_type,
-                    ))
+                    )
                 else:
                     a_local = _wg_wave_grid_allocate_pgr2_operand_chunks(
                         block_m,
@@ -15497,19 +17097,24 @@ def _wg_kernel_regular_mi16_wave_grid(
                         a_element_type,
                     )
                     if block_m == 32 and block_n == 64:
-                        compact_b_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_bases(
-                            [(512, 16)],
-                            _wg_B_BASES_64X32,
-                            [64, 32],
-                        ))
-                        b_local = tl.tuple([
-                            tlx.local_alloc(
-                                (64, 32),
-                                b_element_type,
-                                1,
-                                layout=compact_b_layout,
-                            ) for _ in range(2 * b_group_count)
-                        ])
+                        compact_b_layout: tl.constexpr = (
+                            tlx.padded_shared_layout_encoding.with_bases(
+                                [(512, 16)],
+                                _wg_B_BASES_64X32,
+                                [64, 32],
+                            )
+                        )
+                        b_local = tl.tuple(
+                            [
+                                tlx.local_alloc(
+                                    (64, 32),
+                                    b_element_type,
+                                    1,
+                                    layout=compact_b_layout,
+                                )
+                                for _ in range(2 * b_group_count)
+                            ]
+                        )
                     else:
                         b_local = _wg_wave_grid_allocate_pgr2_operand_chunks(
                             block_n,
@@ -15537,49 +17142,59 @@ def _wg_kernel_regular_mi16_wave_grid(
                     b_element_type,
                 )
         else:
-            a_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_identity_for([(64, 16)],
-                                                                                          [a_group_m, BLOCK_K],
-                                                                                          order=[1, 0]))
-            a_local = tl.tuple([
-                tlx.local_alloc(
-                    (a_group_m, BLOCK_K),
-                    a_element_type,
-                    2,
-                    layout=a_layout,
-                ) for _ in range(a_row_count)
-            ])
+            a_layout: tl.constexpr = (
+                tlx.padded_shared_layout_encoding.with_identity_for(
+                    [(64, 16)], [a_group_m, BLOCK_K], order=[1, 0]
+                )
+            )
+            a_local = tl.tuple(
+                [
+                    tlx.local_alloc(
+                        (a_group_m, BLOCK_K),
+                        a_element_type,
+                        2,
+                        layout=a_layout,
+                    )
+                    for _ in range(a_row_count)
+                ]
+            )
             if b_group_n == 16:
-                b_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_bases(
+                b_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
                     [(512, 16)],
                     _wg_B_BASES_32X16,
                     [BLOCK_K, b_group_n],
-                ))
+                )
             elif b_group_n == 32:
-                b_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_bases(
+                b_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
                     [(512, 16)],
                     _wg_B_BASES_32X32,
                     [BLOCK_K, b_group_n],
-                ))
+                )
             else:
-                b_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_bases(
+                b_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
                     [(512, 64)],
                     _wg_B_BASES_32X64,
                     [BLOCK_K, b_group_n],
-                ))
-            b_local = tl.tuple([
-                tlx.local_alloc(
-                    (BLOCK_K, b_group_n),
-                    b_element_type,
-                    2,
-                    layout=b_layout,
-                ) for _ in range(b_group_count)
-            ])
+                )
+            b_local = tl.tuple(
+                [
+                    tlx.local_alloc(
+                        (BLOCK_K, b_group_n),
+                        b_element_type,
+                        2,
+                        layout=b_layout,
+                    )
+                    for _ in range(b_group_count)
+                ]
+            )
 
     if DIRECT_TO_LDS:
         tl.static_assert(BLOCK_K == 64 or BLOCK_K == 128)
         tl.static_assert(block_m <= 256 and block_n <= 256)
         tl.static_assert(block_m >= 32 and block_n >= 32)
-        tl.static_assert(DIRECT_CHUNK == 32 or DIRECT_CHUNK == 64 or DIRECT_CHUNK == 128)
+        tl.static_assert(
+            DIRECT_CHUNK == 32 or DIRECT_CHUNK == 64 or DIRECT_CHUNK == 128
+        )
         if PACK_DIRECT_CHUNKS:
             tl.static_assert(DIRECT_CHUNK == 32)
         if WARPS_M * WARPS_N == 8:
@@ -15934,7 +17549,7 @@ def _wg_kernel_regular_mi16_wave_grid(
                         PGR2_LATE_READ_COUNT,
                         dot_mode=DOT_MODE,
                     )
-            elif (a_row_count == b_group_count and a_row_count >= 5 and a_row_count <= 8):
+            elif a_row_count == b_group_count and a_row_count >= 5 and a_row_count <= 8:
                 accumulators = _wg_wave_grid_compute_tile_regular_k64(
                     a_ptr,
                     b_ptr,
@@ -16078,7 +17693,7 @@ def _wg_kernel_regular_mi16_wave_grid(
                             "vgpr",
                         )
             elif single_regular_k64 and tail_k == 32:
-                accumulators = (_wg_wave_grid_consume_register_k32_tail_compact(
+                accumulators = _wg_wave_grid_consume_register_k32_tail_compact(
                     a_ptr,
                     b_ptr,
                     a_local,
@@ -16101,7 +17716,7 @@ def _wg_kernel_regular_mi16_wave_grid(
                     stride_bn,
                     M,
                     N,
-                ))
+                )
             else:
                 if BLOCK_K == 128 and tail_k > 64:
                     tl.static_assert(tail_k > 64)
@@ -16281,7 +17896,7 @@ def _wg_kernel_regular_mi16_wave_grid(
                     N,
                 )
             elif PGR2_OPERANDS:
-                first_a, first_b = (_wg_wave_grid_global_loads_pgr2_k32_packed_a(
+                first_a, first_b = _wg_wave_grid_global_loads_pgr2_k32_packed_a(
                     a_ptr,
                     b_ptr,
                     next_pid_m,
@@ -16298,7 +17913,7 @@ def _wg_kernel_regular_mi16_wave_grid(
                     stride_bn,
                     M,
                     N,
-                ))
+                )
             else:
                 first_a, first_b = _wg_wave_grid_global_loads(
                     a_ptr,
@@ -16342,7 +17957,8 @@ def _wg_kernel_regular_mi16_wave_grid(
             M % block_m != 0 or N % block_n != 0,
             mma,
             ADD_BIAS,
-            single_regular_k64 or (PGR2_OPERANDS and not DIRECT_TO_LDS and DOT_MODE == "logical"),
+            single_regular_k64
+            or (PGR2_OPERANDS and not DIRECT_TO_LDS and DOT_MODE == "logical"),
         )
 
 
@@ -16364,9 +17980,18 @@ def _wg_plan_for_shape(m, n, k, dtype):
 
 def _wg_plan_for(a, b):
     """Return the selected dense-TN 16-bit wave-grid plan, if supported."""
-    if (a.ndim != 2 or b.ndim != 2 or a.dtype not in (torch.float16, torch.bfloat16) or b.dtype != a.dtype
-            or not a.is_cuda or a.device != b.device or a.shape[1] != b.shape[0] or a.stride(1) != 1 or b.stride(0) != 1
-            or _wg_device_arch(a.device) != "gfx950"):
+    if (
+        a.ndim != 2
+        or b.ndim != 2
+        or a.dtype not in (torch.float16, torch.bfloat16)
+        or b.dtype != a.dtype
+        or not a.is_cuda
+        or a.device != b.device
+        or a.shape[1] != b.shape[0]
+        or a.stride(1) != 1
+        or b.stride(0) != 1
+        or _wg_device_arch(a.device) != "gfx950"
+    ):
         return None
     return _wg_plan_for_shape(a.shape[0], b.shape[1], a.shape[1], a.dtype)
 
@@ -16388,28 +18013,43 @@ def _wg_streamk_tail_schedule(m, n, k, plan):
     tail_split = plan.get("streamk_tail_split", 0)
     if not tail_split:
         return None
-    if (plan.get("kind") != "regular_mi16_wave_grid" or not plan.get("pgr2_operands", False)
-            or plan.get("direct_to_lds", False) or plan.get("split_k", 1) != 1):
-        raise ValueError("wave-grid Stream-K tail requires a non-direct regular MI16 "
-                         "PGR2 plan without outer Split-K")
+    if (
+        plan.get("kind") != "regular_mi16_wave_grid"
+        or not plan.get("pgr2_operands", False)
+        or plan.get("direct_to_lds", False)
+        or plan.get("split_k", 1) != 1
+    ):
+        raise ValueError(
+            "wave-grid Stream-K tail requires a non-direct regular MI16 "
+            "PGR2 plan without outer Split-K"
+        )
     block_m = 16 * plan["mi_wave_tile_m"] * plan["warps_m"]
     block_n = 16 * plan["mi_wave_tile_n"] * plan["warps_n"]
     grid_m = triton.cdiv(m, block_m)
     grid_n = triton.cdiv(n, block_n)
     if grid_m != 1:
-        raise ValueError("wave-grid Stream-K tail currently requires one logical M tile")
+        raise ValueError(
+            "wave-grid Stream-K tail currently requires one logical M tile"
+        )
     full_rounds, tail_tiles = divmod(grid_n, _wg_NUM_CUS)
     if full_rounds < 1 or tail_tiles < 1:
-        raise ValueError("wave-grid Stream-K tail requires complete and partial device waves")
+        raise ValueError(
+            "wave-grid Stream-K tail requires complete and partial device waves"
+        )
     if k % tail_split:
-        raise ValueError(f"wave-grid Stream-K tail split {tail_split} must divide K={k}")
+        raise ValueError(
+            f"wave-grid Stream-K tail split {tail_split} must divide K={k}"
+        )
     if k % (tail_split * plan["block_k"]):
         raise ValueError("wave-grid Stream-K tail must contain whole K blocks")
     tail_k_blocks = k // tail_split // plan["block_k"]
     minimum_k_blocks = 4 if plan.get("local_stages", 1) == 2 else 3
-    if tail_k_blocks < minimum_k_blocks or (plan.get("local_stages", 1) == 2 and tail_k_blocks % 2):
-        raise ValueError("wave-grid Stream-K tail does not satisfy the selected PGR2 "
-                         "pipeline depth")
+    if tail_k_blocks < minimum_k_blocks or (
+        plan.get("local_stages", 1) == 2 and tail_k_blocks % 2
+    ):
+        raise ValueError(
+            "wave-grid Stream-K tail does not satisfy the selected PGR2 pipeline depth"
+        )
     full_n = full_rounds * _wg_NUM_CUS * block_n
     return full_rounds, full_n, tail_split
 
@@ -16470,16 +18110,32 @@ def _wg_matmul(
     selected_plan = _wg_plan_for(a, b) if _candidate_plan is None else _candidate_plan
     if selected_plan is None:
         raise ValueError("no gfx950 wave-grid GEMM plan for the supplied operands")
-    row_major_b_candidate = (_candidate_plan is not None and b.ndim == 2 and b.stride(1) == 1
-                             and selected_plan.get("kind") == "regular_mi16_wave_grid" and
-                             (selected_plan.get("pgr2_operands", False) or selected_plan.get("direct_to_lds", False))
-                             and (not selected_plan.get("direct_to_lds", False)
-                                  or selected_plan.get("row_major_b_lds", False)))
-    if _candidate_plan is not None and (a.ndim != 2 or b.ndim != 2 or a.dtype not in (torch.float16, torch.bfloat16)
-                                        or b.dtype != a.dtype or not a.is_cuda or a.device != b.device
-                                        or a.shape[1] != b.shape[0] or a.stride(1) != 1 or
-                                        (b.stride(0) != 1 and not row_major_b_candidate)
-                                        or _wg_device_arch(a.device) != "gfx950"):
+    row_major_b_candidate = (
+        _candidate_plan is not None
+        and b.ndim == 2
+        and b.stride(1) == 1
+        and selected_plan.get("kind") == "regular_mi16_wave_grid"
+        and (
+            selected_plan.get("pgr2_operands", False)
+            or selected_plan.get("direct_to_lds", False)
+        )
+        and (
+            not selected_plan.get("direct_to_lds", False)
+            or selected_plan.get("row_major_b_lds", False)
+        )
+    )
+    if _candidate_plan is not None and (
+        a.ndim != 2
+        or b.ndim != 2
+        or a.dtype not in (torch.float16, torch.bfloat16)
+        or b.dtype != a.dtype
+        or not a.is_cuda
+        or a.device != b.device
+        or a.shape[1] != b.shape[0]
+        or a.stride(1) != 1
+        or (b.stride(0) != 1 and not row_major_b_candidate)
+        or _wg_device_arch(a.device) != "gfx950"
+    ):
         raise ValueError("invalid operands for a gfx950 intra-wave candidate")
     m, k = a.shape
     _, n = b.shape
@@ -16487,16 +18143,18 @@ def _wg_matmul(
     if plan is None:
         raise ValueError(f"no gfx950 intra-wave GEMM plan for {(m, n, k)}")
     if a.dtype == torch.bfloat16 and plan["kind"] not in (
-            "regular_mi16_wave_grid",
-            "regular_mi32_wave_grid",
+        "regular_mi16_wave_grid",
+        "regular_mi32_wave_grid",
     ):
         raise ValueError("gfx950 BF16 candidates require a regular wave-grid path")
     if out is None:
         out = torch.empty((m, n), device=a.device, dtype=a.dtype)
-    elif (out.shape != (m, n) or out.dtype != a.dtype or out.device != a.device):
-        raise ValueError("output must match the GEMM shape, dtype, and device; "
-                         f"got shape={tuple(out.shape)}, dtype={out.dtype}, "
-                         f"device={out.device}")
+    elif out.shape != (m, n) or out.dtype != a.dtype or out.device != a.device:
+        raise ValueError(
+            "output must match the GEMM shape, dtype, and device; "
+            f"got shape={tuple(out.shape)}, dtype={out.dtype}, "
+            f"device={out.device}"
+        )
     if bias is not None:
         if bias.shape != (m, n) or bias.dtype != a.dtype or bias.device != a.device:
             raise ValueError("bias must match the GEMM output shape, dtype, and device")
@@ -16518,19 +18176,34 @@ def _wg_matmul(
         split_unit_blocks = 2 if plan["block_k"] == 64 else 1
         split_unit_k = split_unit_blocks * plan["block_k"]
         base_unit_count = k // split_unit_k // _split_k
-        if (_split_k <= 1 or plan["block_k"] not in (64, 128) or k % split_unit_k > 128
-                or not plan.get("pgr2_operands", False) or plan.get("local_stages", 1) not in (1, 2)
-                or plan.get("direct_to_lds", False) or plan.get("tiles_per_program", 1) != 1
-                or split_unit_blocks * base_unit_count < minimum_k_blocks):
-            raise ValueError("pair-balanced wave-grid Split-K requires a one-tile PGR2 "
-                             "plan, at least three blocks per split, and at most one "
-                             "K64-equivalent tail")
-    if (_split_k > 1 and plan.get("pgr2_operands", False) and plan.get("local_stages", 1) == 2
-            and plan.get("direct_to_lds", False) and not pair_balanced_split_k
-            and (k // _split_k // plan["block_k"]) % 2 != 0):
-        raise ValueError("direct two-stage wave-grid Split-K requires an even number of "
-                         f"K blocks per split; got K={k}, Split-K={_split_k}, "
-                         f"BLOCK_K={plan['block_k']}")
+        if (
+            _split_k <= 1
+            or plan["block_k"] not in (64, 128)
+            or k % split_unit_k > 128
+            or not plan.get("pgr2_operands", False)
+            or plan.get("local_stages", 1) not in (1, 2)
+            or plan.get("direct_to_lds", False)
+            or plan.get("tiles_per_program", 1) != 1
+            or split_unit_blocks * base_unit_count < minimum_k_blocks
+        ):
+            raise ValueError(
+                "pair-balanced wave-grid Split-K requires a one-tile PGR2 "
+                "plan, at least three blocks per split, and at most one "
+                "K64-equivalent tail"
+            )
+    if (
+        _split_k > 1
+        and plan.get("pgr2_operands", False)
+        and plan.get("local_stages", 1) == 2
+        and plan.get("direct_to_lds", False)
+        and not pair_balanced_split_k
+        and (k // _split_k // plan["block_k"]) % 2 != 0
+    ):
+        raise ValueError(
+            "direct two-stage wave-grid Split-K requires an even number of "
+            f"K blocks per split; got K={k}, Split-K={_split_k}, "
+            f"BLOCK_K={plan['block_k']}"
+        )
     operands = (
         a,
         b,
@@ -16549,8 +18222,13 @@ def _wg_matmul(
         out.stride(1),
     )
     compiled_key = None
-    if (bias is None and plan["kind"] == "regular_mi16_wave_grid" and _split_k == 1
-            and not plan.get("persistent_program_count", 0) and _can_use_wave_grid_compiled_cache()):
+    if (
+        bias is None
+        and plan["kind"] == "regular_mi16_wave_grid"
+        and _split_k == 1
+        and not plan.get("persistent_program_count", 0)
+        and _can_use_wave_grid_compiled_cache()
+    ):
         kernel = _wg_kernel_regular_mi16_wave_grid
         try:
             compiled_key = (
@@ -16567,7 +18245,10 @@ def _wg_matmul(
                 a.data_ptr() % 16,
                 b.data_ptr() % 16,
                 out.data_ptr() % 16,
-                tuple((key, tuple(value) if isinstance(value, list) else value) for key, value in sorted(plan.items())),
+                tuple(
+                    (key, tuple(value) if isinstance(value, list) else value)
+                    for key, value in sorted(plan.items())
+                ),
             )
             cached = _WAVE_GRID_COMPILED_CACHE.get(compiled_key)
         except TypeError:
@@ -16580,7 +18261,7 @@ def _wg_matmul(
     if plan["kind"] == "register_fragmented_m":
         block_m = sum(extent for _, extent in plan["m_fragments"])
         block_n = plan["block_n"]
-        grid = (triton.cdiv(m, block_m) * triton.cdiv(n, block_n), )
+        grid = (triton.cdiv(m, block_m) * triton.cdiv(n, block_n),)
         common = dict(
             BLOCK_N=block_n,
             BLOCK_K=plan["block_k"],
@@ -16610,7 +18291,7 @@ def _wg_matmul(
     if plan["kind"] == "register_mi16_wave_grid":
         block_m = 16 * plan["mi_wave_tile_m"] * plan["warps_m"]
         block_n = 16 * plan["mi_wave_tile_n"] * plan["warps_n"]
-        grid = (triton.cdiv(m, block_m) * triton.cdiv(n, block_n), )
+        grid = (triton.cdiv(m, block_m) * triton.cdiv(n, block_n),)
         _wg_kernel_register_mi16_wave_grid[grid](
             *operands,
             MI_WAVE_TILE_M=plan["mi_wave_tile_m"],
@@ -16625,28 +18306,43 @@ def _wg_matmul(
             waves_per_eu=plan.get("waves_per_eu", 0),
             regclass_priority_trumps_globalness=True,
             reverse_local_assignment=plan.get("reverse_local_assignment", True),
-            disable_unclustered_high_rp_reschedule=plan.get("disable_unclustered_high_rp_reschedule", False),
+            disable_unclustered_high_rp_reschedule=plan.get(
+                "disable_unclustered_high_rp_reschedule", False
+            ),
         )
         return out
     if plan["kind"] in (
-            "regular_mi16_wave_grid",
-            "regular_mi32_wave_grid",
+        "regular_mi16_wave_grid",
+        "regular_mi32_wave_grid",
     ):
         matrix_instr_nonkdim = plan.get("matrix_instr_nonkdim", 16)
-        block_m = (matrix_instr_nonkdim * plan["mi_wave_tile_m"] * plan["warps_m"])
-        block_n = (matrix_instr_nonkdim * plan["mi_wave_tile_n"] * plan["warps_n"])
+        block_m = matrix_instr_nonkdim * plan["mi_wave_tile_m"] * plan["warps_m"]
+        block_n = matrix_instr_nonkdim * plan["mi_wave_tile_n"] * plan["warps_n"]
         persistent_program_count = plan.get("persistent_program_count", 0)
         if persistent_program_count:
             tile_count = triton.cdiv(m, block_m) * triton.cdiv(n, block_n)
             grid_n = triton.cdiv(n, block_n)
-            if (plan["kind"] != "regular_mi16_wave_grid" or not plan.get("pgr2_operands", False)
-                    or plan.get("direct_to_lds", False) or plan.get("local_stages", 1) != 1
-                    or plan["block_k"] not in (32, 64) or _split_k != 1 or persistent_program_count > tile_count
-                    or (plan["block_k"] == 64 and
-                        (tile_count % persistent_program_count or persistent_program_count % grid_n))):
-                raise ValueError("persistent MI16 wave-grid requires an evenly divided "
-                                 "one-stage K64 PGR2 grid")
-            _wg_kernel_persistent_mi16_wave_grid[(persistent_program_count, )](
+            if (
+                plan["kind"] != "regular_mi16_wave_grid"
+                or not plan.get("pgr2_operands", False)
+                or plan.get("direct_to_lds", False)
+                or plan.get("local_stages", 1) != 1
+                or plan["block_k"] not in (32, 64)
+                or _split_k != 1
+                or persistent_program_count > tile_count
+                or (
+                    plan["block_k"] == 64
+                    and (
+                        tile_count % persistent_program_count
+                        or persistent_program_count % grid_n
+                    )
+                )
+            ):
+                raise ValueError(
+                    "persistent MI16 wave-grid requires an evenly divided "
+                    "one-stage K64 PGR2 grid"
+                )
+            _wg_kernel_persistent_mi16_wave_grid[(persistent_program_count,)](
                 *operands,
                 MI_WAVE_TILE_M=plan["mi_wave_tile_m"],
                 MI_WAVE_TILE_N=plan["mi_wave_tile_n"],
@@ -16665,23 +18361,38 @@ def _wg_matmul(
                 waves_per_eu=plan.get("waves_per_eu", 0),
                 regclass_priority_trumps_globalness=True,
                 reverse_local_assignment=plan.get("reverse_local_assignment", True),
-                sink_insts_to_avoid_spills=plan.get("sink_insts_to_avoid_spills", False),
-                disable_unclustered_high_rp_reschedule=plan.get("disable_unclustered_high_rp_reschedule", False),
-                enable_sched_group_barrier_scheduler=plan.get("enable_sched_group_barrier_scheduler", False),
-                sched_group_barrier_mfma_per_dwordx4=plan.get("sched_group_barrier_mfma_per_dwordx4", 4),
+                sink_insts_to_avoid_spills=plan.get(
+                    "sink_insts_to_avoid_spills", False
+                ),
+                disable_unclustered_high_rp_reschedule=plan.get(
+                    "disable_unclustered_high_rp_reschedule", False
+                ),
+                enable_sched_group_barrier_scheduler=plan.get(
+                    "enable_sched_group_barrier_scheduler", False
+                ),
+                sched_group_barrier_mfma_per_dwordx4=plan.get(
+                    "sched_group_barrier_mfma_per_dwordx4", 4
+                ),
                 llvm_fn_attrs=plan.get("llvm_fn_attrs", ""),
             )
             return out
         tiles_per_program = plan["tiles_per_program"]
-        if _split_k > 1 and (plan["kind"] != "regular_mi16_wave_grid" or tiles_per_program != 1):
+        if _split_k > 1 and (
+            plan["kind"] != "regular_mi16_wave_grid" or tiles_per_program != 1
+        ):
             raise ValueError("wave-grid Split-K requires one-tile regular MI16 plans")
         if plan.get("linear_tiles", False):
-            grid = (triton.cdiv(
-                triton.cdiv(m, block_m) * triton.cdiv(n, block_n),
-                tiles_per_program,
-            ), )
+            grid = (
+                triton.cdiv(
+                    triton.cdiv(m, block_m) * triton.cdiv(n, block_n),
+                    tiles_per_program,
+                ),
+            )
         else:
-            grid = (triton.cdiv(m, block_m) * triton.cdiv(triton.cdiv(n, block_n), tiles_per_program), )
+            grid = (
+                triton.cdiv(m, block_m)
+                * triton.cdiv(triton.cdiv(n, block_n), tiles_per_program),
+            )
         if _split_k > 1:
             workspace = torch.empty(
                 (_split_k * m, n),
@@ -16705,7 +18416,7 @@ def _wg_matmul(
                 workspace.stride(0),
                 workspace.stride(1),
             )
-            grid = (grid[0] * _split_k, )
+            grid = (grid[0] * _split_k,)
         else:
             workspace = None
             kernel_operands = operands
@@ -16724,8 +18435,12 @@ def _wg_matmul(
                 matrix_instr_nonkdim=32,
                 regclass_priority_trumps_globalness=True,
                 reverse_local_assignment=plan.get("reverse_local_assignment", True),
-                sink_insts_to_avoid_spills=plan.get("sink_insts_to_avoid_spills", False),
-                disable_unclustered_high_rp_reschedule=plan.get("disable_unclustered_high_rp_reschedule", False),
+                sink_insts_to_avoid_spills=plan.get(
+                    "sink_insts_to_avoid_spills", False
+                ),
+                disable_unclustered_high_rp_reschedule=plan.get(
+                    "disable_unclustered_high_rp_reschedule", False
+                ),
             )
             return out
         launch_options = dict(
@@ -16762,18 +18477,31 @@ def _wg_matmul(
             num_stages=1,
             matrix_instr_nonkdim=16,
             waves_per_eu=plan.get("waves_per_eu", 0),
-            regclass_priority_trumps_globalness=plan.get("regclass_priority_trumps_globalness", True),
+            regclass_priority_trumps_globalness=plan.get(
+                "regclass_priority_trumps_globalness", True
+            ),
             reverse_local_assignment=plan.get("reverse_local_assignment", True),
             sink_insts_to_avoid_spills=plan.get("sink_insts_to_avoid_spills", False),
-            disable_unclustered_high_rp_reschedule=plan.get("disable_unclustered_high_rp_reschedule", False),
-            enable_sched_group_barrier_scheduler=plan.get("enable_sched_group_barrier_scheduler", False),
-            sched_group_barrier_mfma_per_dwordx4=plan.get("sched_group_barrier_mfma_per_dwordx4", 4),
+            disable_unclustered_high_rp_reschedule=plan.get(
+                "disable_unclustered_high_rp_reschedule", False
+            ),
+            enable_sched_group_barrier_scheduler=plan.get(
+                "enable_sched_group_barrier_scheduler", False
+            ),
+            sched_group_barrier_mfma_per_dwordx4=plan.get(
+                "sched_group_barrier_mfma_per_dwordx4", 4
+            ),
             llvm_fn_attrs=plan.get("llvm_fn_attrs", ""),
         )
-        compiled = _wg_kernel_regular_mi16_wave_grid[grid](*kernel_operands, **launch_options)
+        compiled = _wg_kernel_regular_mi16_wave_grid[grid](
+            *kernel_operands, **launch_options
+        )
         if compiled_key is not None and compiled is not None:
             kernel = _wg_kernel_regular_mi16_wave_grid
-            constants = tuple(launch_options[name] for name in kernel.arg_names[len(kernel_operands):])
+            constants = tuple(
+                launch_options[name]
+                for name in kernel.arg_names[len(kernel_operands) :]
+            )
             if len(_WAVE_GRID_COMPILED_CACHE) >= _WAVE_GRID_COMPILED_CACHE_LIMIT:
                 _WAVE_GRID_COMPILED_CACHE.pop(next(iter(_WAVE_GRID_COMPILED_CACHE)))
             _WAVE_GRID_COMPILED_CACHE[compiled_key] = compiled, grid, constants
@@ -16810,8 +18538,14 @@ def _wg_supports_hybrid_n160(m, n, k):
     tail_n = 160 * _wg_NUM_CU
     main_n = n - tail_n
     full_n_wave = 256 * _wg_NUM_CU
-    return (208 <= m <= 224 and k == 6144 and (m, n, k) not in _wg_SOTA77_WAVE_GRID_PROMOTIONS and n % 224 != 0
-            and full_n_wave <= main_n <= 2 * full_n_wave and main_n % full_n_wave == 0)
+    return (
+        208 <= m <= 224
+        and k == 6144
+        and (m, n, k) not in _wg_SOTA77_WAVE_GRID_PROMOTIONS
+        and n % 224 != 0
+        and full_n_wave <= main_n <= 2 * full_n_wave
+        and main_n % full_n_wave == 0
+    )
 
 
 def _wg_transposed_wave_grid_plan(m, n, k):
@@ -16841,9 +18575,12 @@ def _wg_transposed_wave_grid_plan(m, n, k):
     # preserving the same mathematical GEMM and output layout.
     if 128 <= m <= 160 and n >= 512 * m and k == 768:
         return _wg_regular_wave_grid_plan(5, 5, 2, 2, 64)
-    if (208 <= n <= 224 and 4096 <= k <= 8192 and k % 128 == 0 and m % 256 == 0):
+    if 208 <= n <= 224 and 4096 <= k <= 8192 and k % 128 == 0 and m % 256 == 0:
         full_waves, tail_tiles = divmod(m // 256, _wg_NUM_CU)
-        if (full_waves == 1 and 3 * _wg_NUM_CU // 4 <= tail_tiles <= 13 * _wg_NUM_CU // 16):
+        if (
+            full_waves == 1
+            and 3 * _wg_NUM_CU // 4 <= tail_tiles <= 13 * _wg_NUM_CU // 16
+        ):
             return _wg_regular_wave_grid_plan(
                 7,
                 8,
@@ -16894,8 +18631,12 @@ def _wg_transposed_wave_grid_plan(m, n, k):
         )
     square_tiles = ((m + 255) // 256) * ((n + 255) // 256)
     rectangular_tiles = ((m + 255) // 256) * ((n + 191) // 192)
-    if (k == 4096 and m <= n < 2 * m and 256 < square_tiles <= 3 * _wg_NUM_CU // 2
-            and 7 * _wg_NUM_CU // 4 <= rectangular_tiles <= 2 * _wg_NUM_CU):
+    if (
+        k == 4096
+        and m <= n < 2 * m
+        and 256 < square_tiles <= 3 * _wg_NUM_CU // 2
+        and 7 * _wg_NUM_CU // 4 <= rectangular_tiles <= 2 * _wg_NUM_CU
+    ):
         return _wg_regular_wave_grid_plan(
             6,
             8,
@@ -16920,24 +18661,42 @@ def _wg_transposed_wave_grid_plan(m, n, k):
 def _wg_prefer_tuned_wave_grid(m, n, k, plan):
     """Prefer measured non-power-of-two wave-grid decompositions."""
     return plan is not None and (
-        (m, n, k) in _wg_SOTA77_WAVE_GRID_PROMOTIONS or (m, n, k) in _wg_D122929229_WAVE_GRID_PROMOTIONS or
-        (k == 8192 and 480 <= m <= 576 and n >= 128 * m) or (k == 6144 and 64 <= m <= 96 and n >= 32 * m) or
-        (k == 6144 and 240 <= m <= 288 and n >= 32 * m) or
-        (k == 6144 and 208 <= m <= 224 and n >= 65536 and n % 224 == 0) or
-        (k == 512 and 160 <= m <= 240 and n >= 65536) or
-        (k == 768 and plan.get("direct_to_lds", False) and plan.get("mi_wave_tile_m") == 8
-         and plan.get("mi_wave_tile_n") == 5 and plan.get("warps_m") == 2 and plan.get("warps_n") == 2) or
-        (k == 1024 and 640 <= m <= 800 and n >= 128 * m) or
-        (k == 4096 and 384 <= m <= 448 and n >= 65536) or plan["kind"] == "regular_mi32_wave_grid" or
-        (k == 256 and m >= 64 * n and plan.get("direct_to_lds", False) and plan.get("pack_direct_chunks", False)))
+        (m, n, k) in _wg_SOTA77_WAVE_GRID_PROMOTIONS
+        or (m, n, k) in _wg_D122929229_WAVE_GRID_PROMOTIONS
+        or (k == 8192 and 480 <= m <= 576 and n >= 128 * m)
+        or (k == 6144 and 64 <= m <= 96 and n >= 32 * m)
+        or (k == 6144 and 240 <= m <= 288 and n >= 32 * m)
+        or (k == 6144 and 208 <= m <= 224 and n >= 65536 and n % 224 == 0)
+        or (k == 512 and 160 <= m <= 240 and n >= 65536)
+        or (
+            k == 768
+            and plan.get("direct_to_lds", False)
+            and plan.get("mi_wave_tile_m") == 8
+            and plan.get("mi_wave_tile_n") == 5
+            and plan.get("warps_m") == 2
+            and plan.get("warps_n") == 2
+        )
+        or (k == 1024 and 640 <= m <= 800 and n >= 128 * m)
+        or (k == 4096 and 384 <= m <= 448 and n >= 65536)
+        or plan["kind"] == "regular_mi32_wave_grid"
+        or (
+            k == 256
+            and m >= 64 * n
+            and plan.get("direct_to_lds", False)
+            and plan.get("pack_direct_chunks", False)
+        )
+    )
 
 
 def _wg_prefer_lds_over_wave_grid(m, n, k, plan):
     """Keep measured compute families on the mature eight-wave pipeline."""
     if plan is None:
         return False
-    if ((m, n, k) in _wg_SOTA77_WAVE_GRID_PROMOTIONS or (m, n, k) in _wg_D122929229_WAVE_GRID_PROMOTIONS
-            or (k == 8192 and 480 <= m <= 576 and n >= 128 * m)):
+    if (
+        (m, n, k) in _wg_SOTA77_WAVE_GRID_PROMOTIONS
+        or (m, n, k) in _wg_D122929229_WAVE_GRID_PROMOTIONS
+        or (k == 8192 and 480 <= m <= 576 and n >= 128 * m)
+    ):
         return False
     # At K256, a very tall output with a moderately wide N dimension has
     # enough CTA parallelism that the mature eight-wave pipeline beats the
@@ -16946,8 +18705,13 @@ def _wg_prefer_lds_over_wave_grid(m, n, k, plan):
     wide_short_m = k >= 2048 and 224 <= m <= 256 and n >= 256 * m
     wide_shallow_k = k == 512 and 512 <= m <= 768 and n >= 64 * m
     narrow_deep_k = k == 1024 and 96 <= m <= 128 and n >= 512 * m
-    return tall_short_k or wide_short_m or wide_shallow_k or narrow_deep_k or (plan.get("direct_to_lds", False)
-                                                                               and k >= 4096 and m < 64 * n)
+    return (
+        tall_short_k
+        or wide_short_m
+        or wide_shallow_k
+        or narrow_deep_k
+        or (plan.get("direct_to_lds", False) and k >= 4096 and m < 64 * n)
+    )
 
 
 def _wg_prefer_m192n256(m, n, k):
@@ -16966,17 +18730,28 @@ def _wg_prefer_m192n256(m, n, k):
     square_waves = (square_tiles + _wg_NUM_CU - 1) // _wg_NUM_CU
     rectangular_waves = (rectangular_tiles + _wg_NUM_CU - 1) // _wg_NUM_CU
     same_m_tile_count = (m + 191) // 192 == (m + 255) // 256
-    if (k == 1024 and n >= 8 * m and square_waves == 4 and rectangular_waves == 5
-            and 20 * rectangular_tiles * 3 <= 21 * square_tiles * 4):
+    if (
+        k == 1024
+        and n >= 8 * m
+        and square_waves == 4
+        and rectangular_waves == 5
+        and 20 * rectangular_tiles * 3 <= 21 * square_tiles * 4
+    ):
         return True
     return (
-        k >= 512 and k % 128 == 0 and rectangular_waves == square_waves
-        and ((m > 192 and same_m_tile_count and square_waves >= 3) or (k >= 4096 and (square_waves <= 3 or k >= 16384)))
+        k >= 512
+        and k % 128 == 0
+        and rectangular_waves == square_waves
+        and (
+            (m > 192 and same_m_tile_count and square_waves >= 3)
+            or (k >= 4096 and (square_waves <= 3 or k >= 16384))
+        )
         # Equal device-wave count is not sufficient: MT192 launches 4/3 as
         # many M tiles as MT256.  Require its total padded output work to be
         # lower as well.  This keeps deep-K shapes such as M=2032 on MT256,
         # where 11 MT192 rows do more work than 8 MT256 rows.
-        and rectangular_tiles * 3 < square_tiles * 4)
+        and rectangular_tiles * 3 < square_tiles * 4
+    )
 
 
 def _wg_prefer_streamk(m, n, k):
@@ -16987,18 +18762,33 @@ def _wg_prefer_streamk(m, n, k):
     tail_tiles = tile_count % _wg_NUM_CU
     k_pipe_pairs = (k // 64) // 2
     arithmetic_intensity = m * n * k / (m * k + k * n + m * n)
-    has_streamk_work = (k % 128 == 0 and tile_count >= _wg_NUM_CU and tail_tiles > 0
-                        and tail_tiles * k_pipe_pairs >= _wg_NUM_CU)
-    return (k >= 8192 and arithmetic_intensity >= 800 and 2 * max(m * k, k * n) < 2**31
-            and tail_tiles <= 5 * _wg_NUM_CU // 8 and has_streamk_work)
+    has_streamk_work = (
+        k % 128 == 0
+        and tile_count >= _wg_NUM_CU
+        and tail_tiles > 0
+        and tail_tiles * k_pipe_pairs >= _wg_NUM_CU
+    )
+    return (
+        k >= 8192
+        and arithmetic_intensity >= 800
+        and 2 * max(m * k, k * n) < 2**31
+        and tail_tiles <= 5 * _wg_NUM_CU // 8
+        and has_streamk_work
+    )
 
 
 def _wg_prefer_ragged_n(m, n, k, plan):
     """Return whether a separate narrow N-tail launch saves enough work."""
     n_tail = n % 256
     padded_n = ((n + 255) // 256) * 256
-    return (plan is not None and plan.get("direct_to_lds", False) and k == 4096 and m >= 8 * n and 0 < n_tail <= 64
-            and 8 * (256 - n_tail) >= padded_n)
+    return (
+        plan is not None
+        and plan.get("direct_to_lds", False)
+        and k == 4096
+        and m >= 8 * n
+        and 0 < n_tail <= 64
+        and 8 * (256 - n_tail) >= padded_n
+    )
 
 
 _wave_grid_plan_for_shape = _wg_plan_for_shape
@@ -17014,31 +18804,36 @@ transposed_wave_grid_plan = _wg_transposed_wave_grid_plan
 # Dense row-major-B direct-to-LDS path.
 
 
-def _row_major_direct_plan(block_m, block_n, block_k, num_buffers, num_warps, matrix_instr_nonkdim):
+def _row_major_direct_plan(
+    block_m, block_n, block_k, num_buffers, num_warps, matrix_instr_nonkdim
+):
     """Build one measured plan for the shared row-major direct pipeline."""
-    return MappingProxyType({
-        "BLOCK_M": block_m,
-        "BLOCK_N": block_n,
-        "BLOCK_K": block_k,
-        "NUM_BUFFERS": num_buffers,
-        "num_warps": num_warps,
-        "matrix_instr_nonkdim": matrix_instr_nonkdim,
-        "A_BASES": tuple(tuple(base) for base in _wg_swizzled_offset_bases((block_m, block_k), 1)),
-        "B_BASES": tuple(tuple(base) for base in _wg_swizzled_offset_bases((block_k, block_n), 1)),
-    })
+    return MappingProxyType(
+        {
+            "BLOCK_M": block_m,
+            "BLOCK_N": block_n,
+            "BLOCK_K": block_k,
+            "NUM_BUFFERS": num_buffers,
+            "num_warps": num_warps,
+            "matrix_instr_nonkdim": matrix_instr_nonkdim,
+            "A_BASES": tuple(
+                tuple(base) for base in _wg_swizzled_offset_bases((block_m, block_k), 1)
+            ),
+            "B_BASES": tuple(
+                tuple(base) for base in _wg_swizzled_offset_bases((block_k, block_n), 1)
+            ),
+        }
+    )
 
 
 _ROW_MAJOR_DIRECT_PLANS = {
     # Three LDS buffers are important for this short, wide-N family: two
     # buffers leave an exposed LDSDMA bubble after every dot iteration.
-    (1024, 6144, 4096):
-    _row_major_direct_plan(128, 256, 64, 3, 8, 32),
-    (1024, 20480, 6144):
-    _row_major_direct_plan(128, 256, 64, 3, 8, 32),
+    (1024, 6144, 4096): _row_major_direct_plan(128, 256, 64, 3, 8, 32),
+    (1024, 20480, 6144): _row_major_direct_plan(128, 256, 64, 3, 8, 32),
     # K256 needs smaller K32 transfers; the exact N256 tile avoids all output
     # padding while preserving the same three-buffer pipeline.
-    (2252800, 256, 256):
-    _row_major_direct_plan(128, 256, 32, 3, 8, 32),
+    (2252800, 256, 256): _row_major_direct_plan(128, 256, 32, 3, 8, 32),
 }
 
 # Dense row-major-B problems that are faster with the regular MI16 wave-grid
@@ -17050,8 +18845,7 @@ _ROW_MAJOR_WAVE_GRID_PLANS = {
     # MT192x256 grid keeps enough CTAs for M2048 while preserving B's native
     # N-contiguous vectors; it is consistently faster than both the generic
     # register fallback and the vendor's wider MT192x288 macro tile.
-    (2048, 10240, 25408):
-    _wg_regular_wave_grid_plan(
+    (2048, 10240, 25408): _wg_regular_wave_grid_plan(
         6,
         8,
         2,
@@ -17073,8 +18867,7 @@ _ROW_MAJOR_WAVE_GRID_PLANS = {
     # the 38-element tail directly into the resident accumulator set. Keeping
     # the tail coordinates opaque rematerializes its addresses after the loop
     # and avoids spilling prologue offsets across all 29 K64 blocks.
-    (4096, 242432, 1894):
-    _wg_regular_wave_grid_plan(
+    (4096, 242432, 1894): _wg_regular_wave_grid_plan(
         8,
         8,
         2,
@@ -17094,8 +18887,7 @@ _ROW_MAJOR_WAVE_GRID_PLANS = {
     # Preserve B's native N-contiguous vectors through LDS.  With PGR2 this
     # removes the long MI32 dependency chains of the register fallback; the
     # row-wise wide epilogue then amortizes the four-wave MT256x256 stores.
-    (4096, 4096, 2048):
-    _wg_regular_wave_grid_plan(
+    (4096, 4096, 2048): _wg_regular_wave_grid_plan(
         8,
         8,
         2,
@@ -17115,8 +18907,7 @@ _ROW_MAJOR_WAVE_GRID_PLANS = {
     # This large output grid uses the same N-contiguous LDS pipeline.  Linear
     # single-XCD mapping keeps each long N row together and beats the previous
     # four-wave register fallback without requiring a shape-specific kernel.
-    (61440, 5120, 2048):
-    _wg_regular_wave_grid_plan(
+    (61440, 5120, 2048): _wg_regular_wave_grid_plan(
         8,
         8,
         2,
@@ -17136,8 +18927,7 @@ _ROW_MAJOR_WAVE_GRID_PLANS = {
     # K7744 has 121 K64 blocks.  The parity-safe PGR2 tail keeps the same
     # four-wave pipeline effective for this deep reduction, and linear
     # single-XCD mapping is consistently faster than the register fallback.
-    (61440, 5120, 7744):
-    _wg_regular_wave_grid_plan(
+    (61440, 5120, 7744): _wg_regular_wave_grid_plan(
         8,
         8,
         2,
@@ -17156,8 +18946,7 @@ _ROW_MAJOR_WAVE_GRID_PLANS = {
     ),
     # The exact N192 tile preserves B reuse, while MT320 amortizes its loads
     # and epilogue across 20% fewer workgroups than MT256 on this huge-M case.
-    (819200, 192, 1024):
-    _wg_regular_wave_grid_plan(
+    (819200, 192, 1024): _wg_regular_wave_grid_plan(
         10,
         6,
         2,
@@ -17179,15 +18968,22 @@ _ROW_MAJOR_WAVE_GRID_PLANS = {
 
 
 @triton.jit
-def _row_major_direct_remap(program, program_count, num_xcds: tl.constexpr, tiles_per_problem: tl.constexpr):
+def _row_major_direct_remap(
+    program, program_count, num_xcds: tl.constexpr, tiles_per_problem: tl.constexpr
+):
     """Preserve the proven shared-A BMM program mapping for batch one."""
-    aligned = (program_count // (num_xcds * tiles_per_problem)) * (num_xcds * tiles_per_problem)
+    aligned = (program_count // (num_xcds * tiles_per_problem)) * (
+        num_xcds * tiles_per_problem
+    )
     if program >= aligned:
         return program
     xcd = program % num_xcds
     local_program = program // num_xcds
-    return (local_program // tiles_per_problem) * num_xcds * tiles_per_problem + xcd * tiles_per_problem + (
-        local_program % tiles_per_problem)
+    return (
+        (local_program // tiles_per_problem) * num_xcds * tiles_per_problem
+        + xcd * tiles_per_problem
+        + (local_program % tiles_per_problem)
+    )
 
 
 @triton.jit
@@ -17225,14 +19021,20 @@ def _row_major_direct_kernel(
     k_tiles = tl.cdiv(K, BLOCK_K)
 
     grid_n = tl.cdiv(N, BLOCK_N)
-    remapped_program = _row_major_direct_remap(tl.program_id(0), PROGRAM_COUNT, NUM_XCDS, TILES_PER_PROBLEM)
+    remapped_program = _row_major_direct_remap(
+        tl.program_id(0), PROGRAM_COUNT, NUM_XCDS, TILES_PER_PROBLEM
+    )
     batch_id = remapped_program // TILES_PER_PROBLEM
     tile_id = remapped_program % TILES_PER_PROBLEM
     pid_m = tile_id // grid_n
     pid_n = tile_id % grid_n
 
-    a_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_bases([(512, 16)], A_BASES, [BLOCK_M, BLOCK_K]))
-    b_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_bases([(512, 16)], B_BASES, [BLOCK_K, BLOCK_N]))
+    a_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+        [(512, 16)], A_BASES, [BLOCK_M, BLOCK_K]
+    )
+    b_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+        [(512, 16)], B_BASES, [BLOCK_K, BLOCK_N]
+    )
     a_local = tlx.local_alloc(
         (BLOCK_M, BLOCK_K),
         tlx.dtype_of(a_ptr),
@@ -17332,12 +19134,14 @@ def _launch_row_major_direct(a, b, out, plan, bias=None):
     block_n = plan["BLOCK_N"]
     block_k = plan["BLOCK_K"]
     if k % block_k != 0 or k // block_k < plan["NUM_BUFFERS"]:
-        raise ValueError("row-major direct-to-LDS plan requires a full, sufficiently deep "
-                         f"K loop; got K={k}, BLOCK_K={block_k}, "
-                         f"NUM_BUFFERS={plan['NUM_BUFFERS']}")
+        raise ValueError(
+            "row-major direct-to-LDS plan requires a full, sufficiently deep "
+            f"K loop; got K={k}, BLOCK_K={block_k}, "
+            f"NUM_BUFFERS={plan['NUM_BUFFERS']}"
+        )
     tiles_per_problem = triton.cdiv(m, block_m) * triton.cdiv(n, block_n)
     program_count = tiles_per_problem
-    grid = (program_count, )
+    grid = (program_count,)
     _row_major_direct_kernel[grid](
         a,
         b,
@@ -17361,7 +19165,7 @@ def _launch_row_major_direct(a, b, out, plan, bias=None):
         TILES_PER_PROBLEM=tiles_per_problem,
         PROGRAM_COUNT=program_count,
         ADD_BIAS=bias is not None,
-        llvm_fn_attrs=(("amdgpu-agpr-alloc", "0,0"), ),
+        llvm_fn_attrs=(("amdgpu-agpr-alloc", "0,0"),),
         num_stages=1,
         **plan,
     )
@@ -17372,9 +19176,23 @@ def _launch_row_major_direct(a, b, out, plan, bias=None):
 
 
 @triton.jit
-def _gemv_kernel(a_ptr, b_ptr, out_ptr, N, K, STRIDE_AK, STRIDE_BK, STRIDE_BN, STRIDE_CN, BLOCK_N: tl.constexpr,
-                 BLOCK_K: tl.constexpr, CACHE_B_CG: tl.constexpr = False, HAS_K_TAIL: tl.constexpr = True,
-                 HAS_N_TAIL: tl.constexpr = True, DENSE_B_K: tl.constexpr = False):
+def _gemv_kernel(
+    a_ptr,
+    b_ptr,
+    out_ptr,
+    N,
+    K,
+    STRIDE_AK,
+    STRIDE_BK,
+    STRIDE_BN,
+    STRIDE_CN,
+    BLOCK_N: tl.constexpr,
+    BLOCK_K: tl.constexpr,
+    CACHE_B_CG: tl.constexpr = False,
+    HAS_K_TAIL: tl.constexpr = True,
+    HAS_N_TAIL: tl.constexpr = True,
+    DENSE_B_K: tl.constexpr = False,
+):
     cols = tl.program_id(0) * BLOCK_N + tl.arange(0, BLOCK_N)
     reduction = tl.arange(0, BLOCK_K)
     mask_k = reduction < K if HAS_K_TAIL else True
@@ -17385,7 +19203,9 @@ def _gemv_kernel(a_ptr, b_ptr, out_ptr, N, K, STRIDE_AK, STRIDE_BK, STRIDE_BN, S
     if HAS_K_TAIL:
         mask_b = mask_b & (reduction[None, :] < K)
     if CACHE_B_CG:
-        weights = tl.load(b_ptr + offsets_b, mask=mask_b, other=0, cache_modifier=".cg").to(tl.float32)
+        weights = tl.load(
+            b_ptr + offsets_b, mask=mask_b, other=0, cache_modifier=".cg"
+        ).to(tl.float32)
     else:
         weights = tl.load(b_ptr + offsets_b, mask=mask_b, other=0).to(tl.float32)
     result = tl.sum(weights * a[None, :], axis=1)
@@ -17394,10 +19214,24 @@ def _gemv_kernel(a_ptr, b_ptr, out_ptr, N, K, STRIDE_AK, STRIDE_BK, STRIDE_BN, S
 
 
 @triton.jit
-def _gemv_packed_dot2_kernel(a_ptr, b_ptr, out_ptr, N, K, STRIDE_BN, STRIDE_CN, BLOCK_N: tl.constexpr,
-                             BLOCK_K: tl.constexpr, CACHE_B_CG: tl.constexpr = False, HAS_K_TAIL: tl.constexpr = True,
-                             HAS_N_TAIL: tl.constexpr = True, DENSE_B_K: tl.constexpr = False):
-    tl.static_assert(a_ptr.dtype.element_ty == tl.bfloat16 and b_ptr.dtype.element_ty == tl.bfloat16)
+def _gemv_packed_dot2_kernel(
+    a_ptr,
+    b_ptr,
+    out_ptr,
+    N,
+    K,
+    STRIDE_BN,
+    STRIDE_CN,
+    BLOCK_N: tl.constexpr,
+    BLOCK_K: tl.constexpr,
+    CACHE_B_CG: tl.constexpr = False,
+    HAS_K_TAIL: tl.constexpr = True,
+    HAS_N_TAIL: tl.constexpr = True,
+    DENSE_B_K: tl.constexpr = False,
+):
+    tl.static_assert(
+        a_ptr.dtype.element_ty == tl.bfloat16 and b_ptr.dtype.element_ty == tl.bfloat16
+    )
     tl.assume(K % 2 == 0)
     tl.assume(STRIDE_BN % 2 == 0)
     cols = tl.program_id(0) * BLOCK_N + tl.arange(0, BLOCK_N)
@@ -17410,11 +19244,20 @@ def _gemv_packed_dot2_kernel(a_ptr, b_ptr, out_ptr, N, K, STRIDE_BN, STRIDE_CN, 
     if HAS_K_TAIL:
         mask_b = mask_b & (pairs[None, :] < K // 2)
     if CACHE_B_CG:
-        weights = tl.load(b_ptr.to(tl.pointer_type(tl.uint32)) + offsets_b, mask=mask_b, other=0, cache_modifier=".cg")
+        weights = tl.load(
+            b_ptr.to(tl.pointer_type(tl.uint32)) + offsets_b,
+            mask=mask_b,
+            other=0,
+            cache_modifier=".cg",
+        )
     else:
-        weights = tl.load(b_ptr.to(tl.pointer_type(tl.uint32)) + offsets_b, mask=mask_b, other=0)
+        weights = tl.load(
+            b_ptr.to(tl.pointer_type(tl.uint32)) + offsets_b, mask=mask_b, other=0
+        )
     a_pairs = tl.broadcast_to(a[None, :], weights.shape)
-    products = tlx.amd_packed_dot2(weights, a_pairs, tl.zeros(weights.shape, tl.float32), input_dtype=tl.bfloat16)
+    products = tlx.amd_packed_dot2(
+        weights, a_pairs, tl.zeros(weights.shape, tl.float32), input_dtype=tl.bfloat16
+    )
     result = tl.sum(products, axis=1)
     offsets = cols.to(tl.int64) * STRIDE_CN
     tl.store(out_ptr + offsets, result, mask=cols < N if HAS_N_TAIL else True)
@@ -17424,14 +19267,24 @@ def _launch_gemv(a, b, out, plan):
     assert a.shape[1] <= plan["BLOCK_K"], "GEMV BLOCK_K must cover K"
     plan = dict(plan)
     packed_requested = plan.pop("PACKED", False)
-    packed = (packed_requested and a.dtype == torch.bfloat16 and a.shape[0] == 1 and a.stride(1) == 1
-              and b.stride() == (1, a.shape[1]) and a.shape[1] % 2 == 0 and a.data_ptr() % 4 == 0
-              and b.data_ptr() % 4 == 0)
+    packed = (
+        packed_requested
+        and a.dtype == torch.bfloat16
+        and a.shape[0] == 1
+        and a.stride(1) == 1
+        and b.stride() == (1, a.shape[1])
+        and a.shape[1] % 2 == 0
+        and a.data_ptr() % 4 == 0
+        and b.data_ptr() % 4 == 0
+    )
     # Alignment can change the reduction order between packed dot2 and canonical GEMV.
-    flags = dict(HAS_K_TAIL=a.shape[1] != plan["BLOCK_K"], HAS_N_TAIL=b.shape[1] % plan["BLOCK_N"] != 0,
-                 DENSE_B_K=a.shape[1] == plan["BLOCK_K"] and b.stride() == (1, a.shape[1]))
+    flags = dict(
+        HAS_K_TAIL=a.shape[1] != plan["BLOCK_K"],
+        HAS_N_TAIL=b.shape[1] % plan["BLOCK_N"] != 0,
+        DENSE_B_K=a.shape[1] == plan["BLOCK_K"] and b.stride() == (1, a.shape[1]),
+    )
     if packed:
-        _gemv_packed_dot2_kernel[(triton.cdiv(b.shape[1], plan["BLOCK_N"]), )](
+        _gemv_packed_dot2_kernel[(triton.cdiv(b.shape[1], plan["BLOCK_N"]),)](
             a,
             b,
             out,
@@ -17443,7 +19296,7 @@ def _launch_gemv(a, b, out, plan):
             **flags,
         )
     else:
-        _gemv_kernel[(triton.cdiv(b.shape[1], plan["BLOCK_N"]), )](
+        _gemv_kernel[(triton.cdiv(b.shape[1], plan["BLOCK_N"]),)](
             a,
             b,
             out,
@@ -17459,10 +19312,33 @@ def _launch_gemv(a, b, out, plan):
 
 
 _GEMV_CONFIGS = {
-    (2304, 8192): MappingProxyType({"BLOCK_N": 4, "BLOCK_K": 8192, "num_warps": 8, "CACHE_B_CG": True, "PACKED": True}),
-    (4096, 8192): MappingProxyType({"BLOCK_N": 2, "BLOCK_K": 8192, "num_warps": 8, "CACHE_B_CG": True, "PACKED": True}),
-    (8192, 4096): MappingProxyType({"BLOCK_N": 8, "BLOCK_K": 4096, "num_warps": 4, "CACHE_B_CG": True, "PACKED":
-                                    False}),
+    (2304, 8192): MappingProxyType(
+        {
+            "BLOCK_N": 4,
+            "BLOCK_K": 8192,
+            "num_warps": 8,
+            "CACHE_B_CG": True,
+            "PACKED": True,
+        }
+    ),
+    (4096, 8192): MappingProxyType(
+        {
+            "BLOCK_N": 2,
+            "BLOCK_K": 8192,
+            "num_warps": 8,
+            "CACHE_B_CG": True,
+            "PACKED": True,
+        }
+    ),
+    (8192, 4096): MappingProxyType(
+        {
+            "BLOCK_N": 8,
+            "BLOCK_K": 4096,
+            "num_warps": 4,
+            "CACHE_B_CG": True,
+            "PACKED": False,
+        }
+    ),
 }
 
 _BLOCK_M = 256
@@ -17471,55 +19347,86 @@ _NUM_CU = 256
 _MIN_KTILES_PER_SPLIT = 16
 
 
-def _fixed_register_plan(block_m, block_n, block_k, group_m, num_xcds, num_warps, num_stages, matrix_instr_nonkdim=16,
-                         waves_per_eu=0):
-    return MappingProxyType({
-        "BLOCK_M": block_m,
-        "BLOCK_N": block_n,
-        "BLOCK_K": block_k,
-        "GROUP_M": group_m,
-        "NUM_XCDS": num_xcds,
-        "matrix_instr_nonkdim": matrix_instr_nonkdim,
-        "waves_per_eu": waves_per_eu,
-        "kpack": 1,
-        "num_warps": num_warps,
-        "num_stages": num_stages,
-    })
+def _fixed_register_plan(
+    block_m,
+    block_n,
+    block_k,
+    group_m,
+    num_xcds,
+    num_warps,
+    num_stages,
+    matrix_instr_nonkdim=16,
+    waves_per_eu=0,
+):
+    return MappingProxyType(
+        {
+            "BLOCK_M": block_m,
+            "BLOCK_N": block_n,
+            "BLOCK_K": block_k,
+            "GROUP_M": group_m,
+            "NUM_XCDS": num_xcds,
+            "matrix_instr_nonkdim": matrix_instr_nonkdim,
+            "waves_per_eu": waves_per_eu,
+            "kpack": 1,
+            "num_warps": num_warps,
+            "num_stages": num_stages,
+        }
+    )
 
 
 _SMALL_SQUARE_REGISTER_CONFIG = _fixed_register_plan(32, 16, 256, 4, 1, 2, 2)
 _MT64X64_BK256_REGISTER_CONFIG = _fixed_register_plan(64, 64, 256, 4, 8, 8, 2)
 _LOW_M_MT32X32_BK128_REGISTER_CONFIG = _fixed_register_plan(32, 32, 128, 8, 1, 4, 2)
 _LOW_M_MT32X32_BK256_REGISTER_CONFIG = _fixed_register_plan(32, 32, 256, 16, 1, 4, 2)
-_LOW_M_MT32X32_BK256_WPE2_REGISTER_CONFIG = _fixed_register_plan(32, 32, 256, 16, 1, 4, 2, waves_per_eu=2)
-_LOW_M_MT16X16_BK256_REGISTER_CONFIG = _fixed_register_plan(16, 16, 256, 4, 1, 4, 2, waves_per_eu=2)
+_LOW_M_MT32X32_BK256_WPE2_REGISTER_CONFIG = _fixed_register_plan(
+    32, 32, 256, 16, 1, 4, 2, waves_per_eu=2
+)
+_LOW_M_MT16X16_BK256_REGISTER_CONFIG = _fixed_register_plan(
+    16, 16, 256, 4, 1, 4, 2, waves_per_eu=2
+)
 _LOW_M_MT32X16_BK256_REGISTER_CONFIG = _fixed_register_plan(32, 16, 256, 4, 1, 4, 2)
 _LOW_M_MT32X64_BK64_REGISTER_CONFIG = _fixed_register_plan(32, 64, 64, 8, 1, 4, 2)
 _MT64X64_BK64_REGISTER_CONFIG = _fixed_register_plan(64, 64, 64, 4, 1, 4, 2)
 _LOW_M_MT64X64_BK128_REGISTER_CONFIG = _fixed_register_plan(64, 64, 128, 16, 1, 8, 2)
-_MT128X128_BK64_MI32_4W_REGISTER_CONFIG = _fixed_register_plan(128, 128, 64, 16, 1, 4, 2, matrix_instr_nonkdim=32)
+_MT128X128_BK64_MI32_4W_REGISTER_CONFIG = _fixed_register_plan(
+    128, 128, 64, 16, 1, 4, 2, matrix_instr_nonkdim=32
+)
 
 _BF16_M1_REGISTER_CONFIGS = {
-    (8192, 1024): MappingProxyType(dict(_fixed_register_plan(16, 32, 256, 1, 4, 2, 3), CACHE_B_CG=True)),
+    (8192, 1024): MappingProxyType(
+        dict(_fixed_register_plan(16, 32, 256, 1, 4, 2, 3), CACHE_B_CG=True)
+    ),
 }
 
 _BF16_M27_REGISTER_CONFIGS = {
-    (8192, 1024):
-    MappingProxyType(
-        dict(_fixed_register_plan(32, 32, 256, 4, 8, 4, 3), CACHE_B_CG=True,
-             regclass_priority_trumps_globalness=False)),
-    (2304, 8192):
-    MappingProxyType(
-        dict(_fixed_register_plan(32, 16, 512, 4, 8, 2, 3), CACHE_B_CG=True,
-             regclass_priority_trumps_globalness=False)),
-    (4096, 8192):
-    MappingProxyType(
-        dict(_fixed_register_plan(32, 16, 512, 4, 8, 2, 3), CACHE_B_CG=True,
-             regclass_priority_trumps_globalness=False)),
-    (8192, 4096):
-    MappingProxyType(
-        dict(_fixed_register_plan(32, 32, 256, 4, 8, 4, 3), CACHE_B_CG=True,
-             regclass_priority_trumps_globalness=False)),
+    (8192, 1024): MappingProxyType(
+        dict(
+            _fixed_register_plan(32, 32, 256, 4, 8, 4, 3),
+            CACHE_B_CG=True,
+            regclass_priority_trumps_globalness=False,
+        )
+    ),
+    (2304, 8192): MappingProxyType(
+        dict(
+            _fixed_register_plan(32, 16, 512, 4, 8, 2, 3),
+            CACHE_B_CG=True,
+            regclass_priority_trumps_globalness=False,
+        )
+    ),
+    (4096, 8192): MappingProxyType(
+        dict(
+            _fixed_register_plan(32, 16, 512, 4, 8, 2, 3),
+            CACHE_B_CG=True,
+            regclass_priority_trumps_globalness=False,
+        )
+    ),
+    (8192, 4096): MappingProxyType(
+        dict(
+            _fixed_register_plan(32, 32, 256, 4, 8, 4, 3),
+            CACHE_B_CG=True,
+            regclass_priority_trumps_globalness=False,
+        )
+    ),
 }
 
 _TUNED_SHAPE_CONFIGS = {
@@ -17533,78 +19440,61 @@ _TUNED_SHAPE_CONFIGS = {
 }
 
 _FP16_TUNED_SHAPE_CONFIGS = {
-    (3072, 3, 1024):
-    _fixed_register_plan(16, 16, 256, 32, 1, 2, 3, waves_per_eu=2),
-    (3072, 40440, 256):
-    _fixed_register_plan(128, 256, 32, 32, 1, 4, 2, waves_per_eu=2),
-    (3072, 44536, 128):
-    _fixed_register_plan(128, 256, 128, 16, 1, 4, 3),
-    (3072, 1024, 2048):
-    _fixed_register_plan(64, 128, 64, 16, 8, 4, 2),
+    (3072, 3, 1024): _fixed_register_plan(16, 16, 256, 32, 1, 2, 3, waves_per_eu=2),
+    (3072, 40440, 256): _fixed_register_plan(128, 256, 32, 32, 1, 4, 2, waves_per_eu=2),
+    (3072, 44536, 128): _fixed_register_plan(128, 256, 128, 16, 1, 4, 3),
+    (3072, 1024, 2048): _fixed_register_plan(64, 128, 64, 16, 8, 4, 2),
     # These low-M production shapes need more independent output tiles than
     # the generic MT128 selector exposes.  The compact MI16 plans raise CTA
     # occupancy while retaining a deep K tile for reduction-heavy problems.
-    (128, 448, 384):
-    _fixed_register_plan(64, 32, 128, 1, 1, 4, 3, waves_per_eu=2),
-    (128, 896, 576):
-    _LOW_M_MT32X32_BK256_REGISTER_CONFIG,
-    (128, 1152, 512):
-    _LOW_M_MT32X32_BK256_WPE2_REGISTER_CONFIG,
-    (128, 10304, 1152):
-    _fixed_register_plan(64, 64, 128, 16, 1, 4, 2, matrix_instr_nonkdim=32),
-    (128, 34272, 384):
-    _MT128X128_BK64_MI32_4W_REGISTER_CONFIG,
-    (128, 1344, 4032):
-    _fixed_register_plan(16, 16, 256, 8, 8, 4, 2),
-    (128, 70770, 192):
-    _fixed_register_plan(128, 64, 64, 4, 8, 4, 2),
+    (128, 448, 384): _fixed_register_plan(64, 32, 128, 1, 1, 4, 3, waves_per_eu=2),
+    (128, 896, 576): _LOW_M_MT32X32_BK256_REGISTER_CONFIG,
+    (128, 1152, 512): _LOW_M_MT32X32_BK256_WPE2_REGISTER_CONFIG,
+    (128, 10304, 1152): _fixed_register_plan(
+        64, 64, 128, 16, 1, 4, 2, matrix_instr_nonkdim=32
+    ),
+    (128, 34272, 384): _MT128X128_BK64_MI32_4W_REGISTER_CONFIG,
+    (128, 1344, 4032): _fixed_register_plan(16, 16, 256, 8, 8, 4, 2),
+    (128, 70770, 192): _fixed_register_plan(128, 64, 64, 4, 8, 4, 2),
     # Balance the rectangular output tile so each workgroup reuses twice as
     # much B while keeping the same 168-way grid as the old MT64x32 plan.
     # Two waves are sufficient for the compact MT32x64 accumulator.
-    (128, 2688, 4416):
-    _fixed_register_plan(32, 64, 256, 16, 8, 2, 3, waves_per_eu=1),
+    (128, 2688, 4416): _fixed_register_plan(32, 64, 256, 16, 8, 2, 3, waves_per_eu=1),
     # MI32 keeps the single K64 tile compact while MT128x128 limits padding
     # for N80.  Four waves expose more CTAs than the old eight-wave K128 and
     # N256 fallbacks on these shallow-reduction production shapes.
-    (196608, 80, 80):
-    _MT128X128_BK64_MI32_4W_REGISTER_CONFIG,
-    (245760, 80, 80):
-    _MT128X128_BK64_MI32_4W_REGISTER_CONFIG,
-    (256, 257, 4096):
-    _SMALL_SQUARE_REGISTER_CONFIG,
-    (257, 257, 4096):
-    _SMALL_SQUARE_REGISTER_CONFIG,
-    (272, 3072, 4608):
-    _MT64X64_BK256_REGISTER_CONFIG,
-    (279, 2048, 4096):
-    _fixed_register_plan(64, 64, 128, 16, 8, 8, 3),
+    (196608, 80, 80): _MT128X128_BK64_MI32_4W_REGISTER_CONFIG,
+    (245760, 80, 80): _MT128X128_BK64_MI32_4W_REGISTER_CONFIG,
+    (256, 257, 4096): _SMALL_SQUARE_REGISTER_CONFIG,
+    (257, 257, 4096): _SMALL_SQUARE_REGISTER_CONFIG,
+    (272, 3072, 4608): _MT64X64_BK256_REGISTER_CONFIG,
+    (279, 2048, 4096): _fixed_register_plan(64, 64, 128, 16, 8, 8, 3),
     # Transposing the rectangular macro tile raises XCD-level parallelism for
     # this moderately tall problem while MI32 keeps its MFMA count compact.
-    (677, 2048, 4096):
-    _fixed_register_plan(64, 128, 128, 2, 8, 8, 3, matrix_instr_nonkdim=32),
+    (677, 2048, 4096): _fixed_register_plan(
+        64, 128, 128, 2, 8, 8, 3, matrix_instr_nonkdim=32
+    ),
     # MI32 halves the static MFMA count for this balanced row-major-B shape.
     # A two-tile M grouping preserves locality without the cross-XCD remap
     # that was slower for the compact 16x16 output grid. Three paired runs
     # measured it 0.3--1.4% faster than the four-tile grouping.
-    (4096, 4096, 2048):
-    _fixed_register_plan(256, 256, 64, 2, 1, 8, 2, matrix_instr_nonkdim=32),
+    (4096, 4096, 2048): _fixed_register_plan(
+        256, 256, 64, 2, 1, 8, 2, matrix_instr_nonkdim=32
+    ),
     # The deeper K tile amortizes loop/LDS overhead, while the 128x64 output
     # tile keeps enough CTAs for this low-M, wide-N problem.
-    (279, 4096, 4352):
-    _fixed_register_plan(128, 64, 128, 8, 8, 8, 3),
+    (279, 4096, 4352): _fixed_register_plan(128, 64, 128, 8, 8, 8, 3),
     # A four-wave K32 tile exposes twice as many independent CTAs as the
     # generic eight-wave square plan.  That occupancy gain outweighs the
     # additional K-loop iterations for this large-M rectangular problem.
-    (61440, 3840, 4096):
-    _fixed_register_plan(128, 256, 32, 16, 8, 4, 2),
-    (61440, 5120, 2048):
-    _fixed_register_plan(128, 256, 32, 8, 8, 4, 2),
-    (61440, 5120, 7744):
-    _fixed_register_plan(128, 256, 32, 16, 8, 4, 2),
+    (61440, 3840, 4096): _fixed_register_plan(128, 256, 32, 16, 8, 4, 2),
+    (61440, 5120, 2048): _fixed_register_plan(128, 256, 32, 8, 8, 4, 2),
+    (61440, 5120, 7744): _fixed_register_plan(128, 256, 32, 16, 8, 4, 2),
     # The MI32 instruction halves the static MFMA count for this moderate-K,
     # very-wide-N problem while retaining the same macro tile and K-tail path.
-    (4096, 242432, 1894):
-    _fixed_register_plan(256, 256, 64, 8, 8, 8, 2, matrix_instr_nonkdim=32),
+    (4096, 242432, 1894): _fixed_register_plan(
+        256, 256, 64, 8, 8, 8, 2, matrix_instr_nonkdim=32
+    ),
 }
 
 
@@ -17666,7 +19556,7 @@ def _short_k_register_kernel(
         mask,
         ADD_BIAS,
     )
-    output_ptrs = (c_ptr + rows[:, None] * stride_cm + cols[None, :] * stride_cn)
+    output_ptrs = c_ptr + rows[:, None] * stride_cm + cols[None, :] * stride_cn
     if M % block_m == 0 and N % block_n == 0:
         tl.store(output_ptrs, acc)
     else:
@@ -17685,7 +19575,7 @@ def _launch_short_k_register(a, b, *, bias=None, out=None):
         raise ValueError("short-K register GEMM requires matching 0 < K <= 64")
     if out is None:
         out = torch.empty((m, n), device=a.device, dtype=a.dtype)
-    grid = (triton.cdiv(m, 64) * triton.cdiv(n, 64), )
+    grid = (triton.cdiv(m, 64) * triton.cdiv(n, 64),)
     _short_k_register_kernel[grid](
         a,
         b,
@@ -17712,13 +19602,26 @@ def _launch_short_k_register(a, b, *, bias=None, out=None):
 
 
 @triton.jit
-def _load_paired_strided_b(b_ptr, rows, cols, k: tl.constexpr, n: tl.constexpr, stride_bk: tl.constexpr,
-                           cache_cg: tl.constexpr, padded: tl.constexpr = False):
+def _load_paired_strided_b(
+    b_ptr,
+    rows,
+    cols,
+    k: tl.constexpr,
+    n: tl.constexpr,
+    stride_bk: tl.constexpr,
+    cache_cg: tl.constexpr,
+    padded: tl.constexpr = False,
+):
     offsets = rows[:, None] * (stride_bk // 2) + cols[None, :]
     if padded:
         packed_ptr = b_ptr.to(tl.pointer_type(tl.uint32))
         if cache_cg:
-            pairs = tl.load(packed_ptr + offsets, mask=rows[:, None] < k, other=0, cache_modifier=".cg")
+            pairs = tl.load(
+                packed_ptr + offsets,
+                mask=rows[:, None] < k,
+                other=0,
+                cache_modifier=".cg",
+            )
         else:
             pairs = tl.load(packed_ptr + offsets, mask=rows[:, None] < k, other=0)
         return (pairs & 65535).to(tl.uint16).to(b_ptr.dtype.element_ty, bitcast=True)
@@ -17730,7 +19633,9 @@ def _load_paired_strided_b(b_ptr, rows, cols, k: tl.constexpr, n: tl.constexpr, 
     else:
         pairs = tl.load(packed_ptr + offsets, mask=mask, other=0)
     value = (pairs & 65535).to(tl.uint16).to(b_ptr.dtype.element_ty, bitcast=True)
-    final = tl.load(b_ptr + rows[:, None] * stride_bk + cols[None, :] * 2, mask=last, other=0)
+    final = tl.load(
+        b_ptr + rows[:, None] * stride_bk + cols[None, :] * 2, mask=last, other=0
+    )
     return tl.where(last, final, value)
 
 
@@ -17802,13 +19707,20 @@ def _register_matmul_core(
         a_ptrs = a_ptr + a_rows[:, None] * stride_am + (k + a_cols[None, :]) * stride_ak
         b_ptrs = b_ptr + (k + b_rows[:, None]) * stride_bk + b_cols[None, :] * stride_bn
         if MASK_ROWS:
-            a = tl.load(a_ptrs, mask=row_mask[:, None], other=0.0, cache_modifier=".cg" if CACHE_A_CG else "")
+            a = tl.load(
+                a_ptrs,
+                mask=row_mask[:, None],
+                other=0.0,
+                cache_modifier=".cg" if CACHE_A_CG else "",
+            )
         elif CACHE_A_CG:
             a = tl.load(a_ptrs, cache_modifier=".cg")
         else:
             a = tl.load(a_ptrs)
         if PACK_B_PAIRS:
-            b = _load_paired_strided_b(b_ptr, k + b_rows, b_cols, K, N, stride_bk, CACHE_B_CG, B_PAIRS_PADDED)
+            b = _load_paired_strided_b(
+                b_ptr, k + b_rows, b_cols, K, N, stride_bk, CACHE_B_CG, B_PAIRS_PADDED
+            )
         elif CACHE_B_CG:
             b = tl.load(b_ptrs, cache_modifier=".cg")
         else:
@@ -17818,7 +19730,9 @@ def _register_matmul_core(
         else:
             acc += tl.dot(a, b, allow_tf32=False, out_dtype=tl.float32)
         if DUAL_B:
-            b2_ptrs = b2_ptr + (k + b_rows[:, None]) * stride_bk + b_cols[None, :] * stride_bn
+            b2_ptrs = (
+                b2_ptr + (k + b_rows[:, None]) * stride_bk + b_cols[None, :] * stride_bn
+            )
             b2 = tl.load(b2_ptrs, cache_modifier=".cg" if CACHE_B_CG else "")
             if ACCUMULATE_IN_DOT:
                 acc2 = tl.dot(a, b2, acc2, allow_tf32=False, out_dtype=tl.float32)
@@ -17834,7 +19748,16 @@ def _register_matmul_core(
         else:
             a = tl.load(a_ptrs, mask=k_mask[None, :], other=0.0)
         if PACK_B_PAIRS:
-            b = _load_paired_strided_b(b_ptr, k + b_rows, b_cols, K, N, stride_bk, CACHE_B_TAIL_CG, B_PAIRS_PADDED)
+            b = _load_paired_strided_b(
+                b_ptr,
+                k + b_rows,
+                b_cols,
+                K,
+                N,
+                stride_bk,
+                CACHE_B_TAIL_CG,
+                B_PAIRS_PADDED,
+            )
         elif CACHE_B_TAIL_CG:
             b = tl.load(b_ptrs, mask=k_mask[:, None], other=0.0, cache_modifier=".cg")
         else:
@@ -17844,8 +19767,15 @@ def _register_matmul_core(
         else:
             acc += tl.dot(a, b, allow_tf32=False, out_dtype=tl.float32)
         if DUAL_B:
-            b2_ptrs = b2_ptr + (k + b_rows[:, None]) * stride_bk + b_cols[None, :] * stride_bn
-            b2 = tl.load(b2_ptrs, mask=k_mask[:, None], other=0.0, cache_modifier=".cg" if CACHE_B_TAIL_CG else "")
+            b2_ptrs = (
+                b2_ptr + (k + b_rows[:, None]) * stride_bk + b_cols[None, :] * stride_bn
+            )
+            b2 = tl.load(
+                b2_ptrs,
+                mask=k_mask[:, None],
+                other=0.0,
+                cache_modifier=".cg" if CACHE_B_TAIL_CG else "",
+            )
             if ACCUMULATE_IN_DOT:
                 acc2 = tl.dot(a, b2, acc2, allow_tf32=False, out_dtype=tl.float32)
             else:
@@ -17877,11 +19807,24 @@ def _normalize_split_register_plan(config):
 
 def _split_register_recipe_key(plan):
     """Return the dedup key for normalized split-register recipes."""
-    return (plan["BLOCK_M"], plan["BLOCK_N"], plan["BLOCK_K"], plan["SPLIT_K"], plan["GROUP_M"], plan["NUM_XCDS"],
-            plan["num_warps"], plan["num_stages"], plan.get("matrix_instr_nonkdim",
-                                                            16), plan.get("waves_per_eu", 0), plan.get("kpack", 1),
-            plan.get("regclass_priority_trumps_globalness",
-                     True), plan["CACHE_B"], plan["ACCUMULATE_IN_DOT"], plan["SERIAL_REDUCE"], plan["K_TAIL"])
+    return (
+        plan["BLOCK_M"],
+        plan["BLOCK_N"],
+        plan["BLOCK_K"],
+        plan["SPLIT_K"],
+        plan["GROUP_M"],
+        plan["NUM_XCDS"],
+        plan["num_warps"],
+        plan["num_stages"],
+        plan.get("matrix_instr_nonkdim", 16),
+        plan.get("waves_per_eu", 0),
+        plan.get("kpack", 1),
+        plan.get("regclass_priority_trumps_globalness", True),
+        plan["CACHE_B"],
+        plan["ACCUMULATE_IN_DOT"],
+        plan["SERIAL_REDUCE"],
+        plan["K_TAIL"],
+    )
 
 
 @triton.jit
@@ -17932,7 +19875,11 @@ def _register_kernel_impl(  # noqa: TR001
         if pid < aligned:
             xcd = pid % NUM_XCDS
             local_pid = pid // NUM_XCDS
-            pid = ((local_pid // xcd_chunk) * NUM_XCDS * xcd_chunk + xcd * xcd_chunk + local_pid % xcd_chunk)
+            pid = (
+                (local_pid // xcd_chunk) * NUM_XCDS * xcd_chunk
+                + xcd * xcd_chunk
+                + local_pid % xcd_chunk
+            )
 
     width = GROUP_M * grid_n
     group_id = pid // width
@@ -17944,19 +19891,30 @@ def _register_kernel_impl(  # noqa: TR001
 
     input_rows = pid_m * BLOCK_M + tl.arange(0, BLOCK_M).to(tl.int32)
     input_cols = pid_n * BLOCK_N + tl.arange(0, BLOCK_N).to(tl.int32)
-    offs_m = (input_rows if M % BLOCK_M == 0 else tl.where(input_rows < M, input_rows, 0))
-    offs_n = (input_cols if N % BLOCK_N == 0 else tl.where(input_cols < N, input_cols, 0))
+    offs_m = input_rows if M % BLOCK_M == 0 else tl.where(input_rows < M, input_rows, 0)
+    offs_n = input_cols if N % BLOCK_N == 0 else tl.where(input_cols < N, input_cols, 0)
     tl.assume(stride_am > 0)
     tl.assume(stride_ak > 0)
     tl.assume(stride_bk > 0)
     tl.assume(stride_bn > 0)
     reg_m = tl.max_contiguous(tl.multiple_of(offs_m, BLOCK_M), BLOCK_M)
     reg_n = tl.max_contiguous(tl.multiple_of(offs_n, BLOCK_N), BLOCK_N)
-    full_a_cg: tl.constexpr = (CACHE_A_CG or (M == 25600 and N == 256 and K == 256)
-                               or (M == 56768 and N == 128 and K == 64) or (M == 65462 and N == 128 and K == 96))
-    full_b_cg: tl.constexpr = CACHE_B_CG or (not PACK_B_PAIRS and ((M == 128 and N == 2688 and K == 4416) or
-                                                                   (M == 128 and N == 3456 and K == 2560)))
-    tail_b_cg: tl.constexpr = CACHE_B_CG or (not PACK_B_PAIRS and (M == 128 and N == 2688 and K == 4416))
+    full_a_cg: tl.constexpr = (
+        CACHE_A_CG
+        or (M == 25600 and N == 256 and K == 256)
+        or (M == 56768 and N == 128 and K == 64)
+        or (M == 65462 and N == 128 and K == 96)
+    )
+    full_b_cg: tl.constexpr = CACHE_B_CG or (
+        not PACK_B_PAIRS
+        and (
+            (M == 128 and N == 2688 and K == 4416)
+            or (M == 128 and N == 3456 and K == 2560)
+        )
+    )
+    tail_b_cg: tl.constexpr = CACHE_B_CG or (
+        not PACK_B_PAIRS and (M == 128 and N == 2688 and K == 4416)
+    )
     acc, _ = _register_matmul_core(
         a_ptr,
         b_ptr,
@@ -17989,7 +19947,9 @@ def _register_kernel_impl(  # noqa: TR001
     idx_n = cols[None, :]
     mask = (idx_m < M) & (idx_n < N)
     if ADD_BIAS:
-        epilogue_dtype: tl.constexpr = c_ptr.dtype.element_ty if OUTPUT_PRECISION_BIAS else tl.float32
+        epilogue_dtype: tl.constexpr = (
+            c_ptr.dtype.element_ty if OUTPUT_PRECISION_BIAS else tl.float32
+        )
         if OUTPUT_PRECISION_BIAS:
             acc = acc.to(epilogue_dtype)
         if stride_bias_m == 0:
@@ -18006,7 +19966,11 @@ def _register_kernel_impl(  # noqa: TR001
                 eviction_policy="evict_last",
             )
         acc += bias.to(epilogue_dtype)
-    if tl.cdiv(M, BLOCK_M) * BLOCK_M * stride_cm + tl.cdiv(N, BLOCK_N) * BLOCK_N * stride_cn >= 1 << 30:
+    if (
+        tl.cdiv(M, BLOCK_M) * BLOCK_M * stride_cm
+        + tl.cdiv(N, BLOCK_N) * BLOCK_N * stride_cn
+        >= 1 << 30
+    ):
         output_offsets = idx_m.to(tl.int64) * stride_cm + idx_n.to(tl.int64) * stride_cn
     else:
         output_offsets = idx_m * stride_cm + idx_n * stride_cn
@@ -18034,8 +19998,12 @@ def _register_kernel_impl(  # noqa: TR001
 
 
 def _register_launch_options(m, n, k, config):
-    disable_agpr = ((k == 256 and n > 256) or (k > 512 and (k % _BLOCK_K != 0 or m * n <= 2 * 1024 * 1024)))
-    launch_options = ({"llvm_fn_attrs": (("amdgpu-agpr-alloc", "0,0"), )} if disable_agpr else {})
+    disable_agpr = (k == 256 and n > 256) or (
+        k > 512 and (k % _BLOCK_K != 0 or m * n <= 2 * 1024 * 1024)
+    )
+    launch_options = (
+        {"llvm_fn_attrs": (("amdgpu-agpr-alloc", "0,0"),)} if disable_agpr else {}
+    )
     if config["BLOCK_K"] == 128 and config["num_stages"] == 3:
         launch_options["reverse_local_assignment"] = True
         if config["BLOCK_M"] == 64 and config["BLOCK_N"] == 64:
@@ -18078,8 +20046,10 @@ def _register_i64_offsets(kernel_args, block_k):
     m, n, k, stride_am, stride_ak, stride_bk, stride_bn = kernel_args[6:13]
     k_extent = (k + block_k - 1) // block_k * block_k
     return {
-        "USE_I64_A_OFFSETS": (m - 1) * stride_am + (k_extent - 1) * stride_ak >= 1 << 31,
-        "USE_I64_B_OFFSETS": (k_extent - 1) * stride_bk + (n - 1) * stride_bn >= 1 << 31,
+        "USE_I64_A_OFFSETS": (m - 1) * stride_am + (k_extent - 1) * stride_ak
+        >= 1 << 31,
+        "USE_I64_B_OFFSETS": (k_extent - 1) * stride_bk + (n - 1) * stride_bn
+        >= 1 << 31,
     }
 
 
@@ -18165,7 +20135,7 @@ def _dense_tn_register_launcher(
     """Return one bounded, signature-exact compiled register launcher."""
     del a_strides, b_strides, out_strides
     config = dict(config_items)
-    grid = (triton.cdiv(m, config["BLOCK_M"]) * triton.cdiv(n, config["BLOCK_N"]), )
+    grid = (triton.cdiv(m, config["BLOCK_M"]) * triton.cdiv(n, config["BLOCK_N"]),)
     launch_options = _register_launch_options(m, n, k, config)
     compile_lock = threading.Lock()
     launcher = None
@@ -18194,8 +20164,15 @@ def _dense_tn_register_launcher(
 
 
 def _can_use_dense_tn_register_launcher(a, b, bias, out):
-    return (bias is None and a.stride(1) == 1 and b.stride(0) == 1 and a.data_ptr() % 16 == 0 and b.data_ptr() % 16 == 0
-            and out.data_ptr() % 16 == 0 and _can_use_wave_grid_compiled_cache(_register_kernel_impl))
+    return (
+        bias is None
+        and a.stride(1) == 1
+        and b.stride(0) == 1
+        and a.data_ptr() % 16 == 0
+        and b.data_ptr() % 16 == 0
+        and out.data_ptr() % 16 == 0
+        and _can_use_wave_grid_compiled_cache(_register_kernel_impl)
+    )
 
 
 def _launch_register_plan(a, b, *, config, bias=None, out=None, _validated=False):
@@ -18203,13 +20180,16 @@ def _launch_register_plan(a, b, *, config, bias=None, out=None, _validated=False
     m, k = a.shape
     b_k, n = b.shape
     if not _validated and k != b_k:
-        raise ValueError(f"Incompatible matrix dimensions: {tuple(a.shape)} and "
-                         f"{tuple(b.shape)}")
+        raise ValueError(
+            f"Incompatible matrix dimensions: {tuple(a.shape)} and {tuple(b.shape)}"
+        )
     if bias is not None:
         if bias.shape != (m, n):
             raise ValueError(f"Bias must expand to ({m}, {n}), got {tuple(bias.shape)}")
         if bias.device != a.device or bias.dtype != a.dtype:
-            raise ValueError("Bias and matrix operands must have matching device and dtype")
+            raise ValueError(
+                "Bias and matrix operands must have matching device and dtype"
+            )
     if out is None:
         out = torch.empty((m, n), device=a.device, dtype=a.dtype)
     if _can_use_dense_tn_register_launcher(a, b, bias, out):
@@ -18225,7 +20205,7 @@ def _launch_register_plan(a, b, *, config, bias=None, out=None, _validated=False
             tuple(sorted(config.items())),
         )(a, b, out)
     launch_options = _register_launch_options(m, n, k, config)
-    grid = (triton.cdiv(m, config["BLOCK_M"]) * triton.cdiv(n, config["BLOCK_N"]), )
+    grid = (triton.cdiv(m, config["BLOCK_M"]) * triton.cdiv(n, config["BLOCK_N"]),)
     kernel_args = _register_kernel_args(a, b, bias, out)
     _register_kernel_impl[grid](
         *kernel_args,
@@ -18252,11 +20232,17 @@ def _range_register_compiled_cache():
 
 def _can_use_range_register_compiled_cache():
     """Keep instrumentation and forced compilation on the normal JIT path."""
-    return not (triton.knobs.compilation.always_compile or _register_kernel_impl.pre_run_hooks
-                or _register_kernel_impl.used_global_vals or triton.knobs.runtime.add_stages_inspection_hook is not None
-                or triton.knobs.runtime.launch_enter_hook or triton.knobs.runtime.launch_exit_hook
-                or _register_kernel_impl.launch_metadata or os.environ.get("TRITON_DUMP_TLX_BENCHMARK")
-                or os.environ.get("TRITON_COMPILE_IQ_COLLECT"))
+    return not (
+        triton.knobs.compilation.always_compile
+        or _register_kernel_impl.pre_run_hooks
+        or _register_kernel_impl.used_global_vals
+        or triton.knobs.runtime.add_stages_inspection_hook is not None
+        or triton.knobs.runtime.launch_enter_hook
+        or triton.knobs.runtime.launch_exit_hook
+        or _register_kernel_impl.launch_metadata
+        or os.environ.get("TRITON_DUMP_TLX_BENCHMARK")
+        or os.environ.get("TRITON_COMPILE_IQ_COLLECT")
+    )
 
 
 def _range_register_cache_key(a, b, out, config, launch_options):
@@ -18303,14 +20289,16 @@ def _remember_range_register_compiled(cache_key, compiled):
     cache[cache_key] = compiled
 
 
-def _launch_range_register_plan(a, b, *, bias=None, config, out=None, _use_compiled_cache=None):
+def _launch_range_register_plan(
+    a, b, *, bias=None, config, out=None, _use_compiled_cache=None
+):
     """Launch one unsplit register configuration from the supported range."""
     m, k = a.shape
     n = b.shape[1]
     if out is None:
         out = torch.empty((m, n), device=a.device, dtype=a.dtype)
     bias_ptr = bias if bias is not None else out
-    grid = (triton.cdiv(m, config["BLOCK_M"]) * triton.cdiv(n, config["BLOCK_N"]), )
+    grid = (triton.cdiv(m, config["BLOCK_M"]) * triton.cdiv(n, config["BLOCK_N"]),)
     runtime_args = (
         a,
         b,
@@ -18345,9 +20333,11 @@ def _launch_range_register_plan(a, b, *, bias=None, config, out=None, _use_compi
         launch_options.get("PACK_B_PAIRS", False),
         launch_options.get("B_PAIRS_PADDED", False),
     )
-    use_compiled_cache = (
-        bias is None
-        and (_can_use_range_register_compiled_cache() if _use_compiled_cache is None else _use_compiled_cache))
+    use_compiled_cache = bias is None and (
+        _can_use_range_register_compiled_cache()
+        if _use_compiled_cache is None
+        else _use_compiled_cache
+    )
     cache_key = None
     if use_compiled_cache:
         cache_key = _range_register_cache_key(a, b, out, config, launch_options)
@@ -18370,8 +20360,15 @@ def _launch_range_register_plan(a, b, *, bias=None, config, out=None, _use_compi
 
 def _column_major_range_candidates(m, n, k, dtype, element_size, a_strides, b_strides):
     """Select unsplit tiles for dense-A, K-contiguous-B GEMMs."""
-    if (dtype != torch.bfloat16 or a_strides != (k, 1) or b_strides[0] != 1 or b_strides[1] < k or b_strides[1] % 8
-            or not 512 <= k <= 4096 or k % 128):
+    if (
+        dtype != torch.bfloat16
+        or a_strides != (k, 1)
+        or b_strides[0] != 1
+        or b_strides[1] < k
+        or b_strides[1] % 8
+        or not 512 <= k <= 4096
+        or k % 128
+    ):
         return ()
 
     def register(bm, bn, bk, group, xcds, warps, stages, cache_b=False):
@@ -18382,12 +20379,25 @@ def _column_major_range_candidates(m, n, k, dtype, element_size, a_strides, b_st
 
     def wave_grid(bm, bn, *, transposed=False, mapping=8, merged=False):
         mi_m, mi_n, warps_m, warps_n = _wg_wave_grid(bm, bn)
-        plan = _wg_regular_wave_grid_plan(mi_m, mi_n, warps_m, warps_n, 64, local_stages=2, pgr2_operands=True,
-                                          direct_to_lds=True, direct_chunk=32 if merged else 128,
-                                          pack_direct_chunks=merged, refill_read_window=1 if merged else 0,
-                                          read_cover_sixteenths=12 if merged else 8, row_wise_epilogue=not transposed,
-                                          num_xcds=8, workgroup_mapping=mapping, sink_insts_to_avoid_spills=True,
-                                          disable_unclustered_high_rp_reschedule=True)
+        plan = _wg_regular_wave_grid_plan(
+            mi_m,
+            mi_n,
+            warps_m,
+            warps_n,
+            64,
+            local_stages=2,
+            pgr2_operands=True,
+            direct_to_lds=True,
+            direct_chunk=32 if merged else 128,
+            pack_direct_chunks=merged,
+            refill_read_window=1 if merged else 0,
+            read_cover_sixteenths=12 if merged else 8,
+            row_wise_epilogue=not transposed,
+            num_xcds=8,
+            workgroup_mapping=mapping,
+            sink_insts_to_avoid_spills=True,
+            disable_unclustered_high_rp_reschedule=True,
+        )
         return ("transposed_wave_grid" if transposed else "wave_grid"), plan
 
     streamed_b = n >= 8 * k and n * k * element_size >= 64 * 1024**2
@@ -18395,26 +20405,57 @@ def _column_major_range_candidates(m, n, k, dtype, element_size, a_strides, b_st
         if not streamed_b:
             return ()
         if m <= 32:
-            candidates = (register(16, 32, 256, 1, 8, 2, 3, True), register(16, 16, 256, 1, 4, 2, 3))
+            candidates = (
+                register(16, 32, 256, 1, 8, 2, 3, True),
+                register(16, 16, 256, 1, 4, 2, 3),
+            )
         else:
             bm = 64 if m <= 64 else 128
-            candidates = (wave_grid(bm, 256 if bm == 64 else 128, mapping=1), wave_grid(bm, 128),
-                          wave_grid(128, bm, transposed=True), register(64, 64, 256, 8, 8, 4, 2, True))
-        if (17 <= m <= 64 and b_strides[1] == k and n >= 512 * _NUM_CU and n * k * element_size >= 512 * 1024**2):
-            plan = _wg_regular_wave_grid_plan(8, 2, 2, 2, 64, local_stages=1, pgr2_operands=True, num_xcds=8,
-                                              workgroup_mapping=1, sink_insts_to_avoid_spills=True,
-                                              disable_unclustered_high_rp_reschedule=True)
-            candidates = (("transposed_wave_grid", plan),
-                          ("transposed_wave_grid", dict(plan, num_xcds=4, workgroup_mapping=4))) + candidates
+            candidates = (
+                wave_grid(bm, 256 if bm == 64 else 128, mapping=1),
+                wave_grid(bm, 128),
+                wave_grid(128, bm, transposed=True),
+                register(64, 64, 256, 8, 8, 4, 2, True),
+            )
+        if (
+            17 <= m <= 64
+            and b_strides[1] == k
+            and n >= 512 * _NUM_CU
+            and n * k * element_size >= 512 * 1024**2
+        ):
+            plan = _wg_regular_wave_grid_plan(
+                8,
+                2,
+                2,
+                2,
+                64,
+                local_stages=1,
+                pgr2_operands=True,
+                num_xcds=8,
+                workgroup_mapping=1,
+                sink_insts_to_avoid_spills=True,
+                disable_unclustered_high_rp_reschedule=True,
+            )
+            candidates = (
+                ("transposed_wave_grid", plan),
+                ("transposed_wave_grid", dict(plan, num_xcds=4, workgroup_mapping=4)),
+            ) + candidates
         return candidates
 
     incumbent = _dispatch_plan(m, n, k, dtype, element_size)
-    if (n < 512 or incumbent is None or incumbent[0] != "lds" or _strong_lds_plan(m, n, k) is not None
-            or (m < 1024 and n < 8 * k)):
+    if (
+        n < 512
+        or incumbent is None
+        or incumbent[0] != "lds"
+        or _strong_lds_plan(m, n, k) is not None
+        or (m < 1024 and n < 8 * k)
+    ):
         return ()
     incumbent = "lds", (incumbent[1][0], incumbent[1][1], 1)
-    candidates = (incumbent, ) + tuple(
-        wave_grid(bm, bn, transposed=True) for bm, bn in ((128, 96), (192, 128), (128, 192), (256, 160)))
+    candidates = (incumbent,) + tuple(
+        wave_grid(bm, bn, transposed=True)
+        for bm, bn in ((128, 96), (192, 128), (128, 192), (256, 160))
+    )
     if n < 8 * k:
 
         def cost(dispatch):
@@ -18425,44 +20466,59 @@ def _column_major_range_candidates(m, n, k, dtype, element_size, a_strides, b_st
                 bn = 16 * plan["mi_wave_tile_m"] * plan["warps_m"]
                 bm = 16 * plan["mi_wave_tile_n"] * plan["warps_n"]
             grid = triton.cdiv(m, bm) * triton.cdiv(n, bn)
-            work = (bm * bn * k / 8_388_608 + (bm + bn) * k / 4_608 + 45 * k / (8 * 64) + bm * bn / 320)
+            work = (
+                bm * bn * k / 8_388_608
+                + (bm + bn) * k / 4_608
+                + 45 * k / (8 * 64)
+                + bm * bn / 320
+            )
             efficiency = (0.9 if bm == 256 else 1.4) if path == "lds" else 1
             return triton.cdiv(grid, _NUM_CU) * work * efficiency
 
         candidates = tuple(sorted(candidates, key=cost))
     merged = tuple(
         wave_grid(bm, bn, transposed=True, merged=True)
-        for bm, bn in ((256, 160), (256, 192), (192, 256), (256, 256))) + (
-            wave_grid(256, 160, transposed=True, mapping=4, merged=True),
-            wave_grid(256, 256, transposed=True, mapping=16, merged=True),
-        )
+        for bm, bn in ((256, 160), (256, 192), (192, 256), (256, 256))
+    ) + (
+        wave_grid(256, 160, transposed=True, mapping=4, merged=True),
+        wave_grid(256, 256, transposed=True, mapping=16, merged=True),
+    )
     if candidates[0][0] == "transposed_wave_grid":
         plan = candidates[0][1]
         bm = 16 * plan["mi_wave_tile_m"] * plan["warps_m"]
         bn = 16 * plan["mi_wave_tile_n"] * plan["warps_n"]
         if bm == 256 and bn == 160:
-            candidates = (merged[0], ) + candidates
-    return candidates + tuple(dispatch for dispatch in merged if dispatch not in candidates) + (register(
-        128, 64, 64, 4, 1, 4, 3), )
+            candidates = (merged[0],) + candidates
+    return (
+        candidates
+        + tuple(dispatch for dispatch in merged if dispatch not in candidates)
+        + (register(128, 64, 64, 4, 1, 4, 3),)
+    )
 
 
 def _offsets_fit_signed_i32(m, n, k, element_size, a_strides, b_strides):
-    max_offset = max((m - 1) * a_strides[0] + k - 1, (k - 1) * b_strides[0] + (n - 1) * b_strides[1], m * n)
+    max_offset = max(
+        (m - 1) * a_strides[0] + k - 1,
+        (k - 1) * b_strides[0] + (n - 1) * b_strides[1],
+        m * n,
+    )
     return max_offset * element_size < 2**31
 
 
-_BF16_M27_QKV_SPLIT_REGISTER_PLAN = _normalize_split_register_plan({
-    "BLOCK_M": 32,
-    "BLOCK_N": 32,
-    "BLOCK_K": 64,
-    "SPLIT_K": 8,
-    "num_warps": 2,
-    "num_stages": 3,
-    "matrix_instr_nonkdim": 16,
-    "waves_per_eu": 0,
-    "kpack": 1,
-    "regclass_priority_trumps_globalness": False,
-})
+_BF16_M27_QKV_SPLIT_REGISTER_PLAN = _normalize_split_register_plan(
+    {
+        "BLOCK_M": 32,
+        "BLOCK_N": 32,
+        "BLOCK_K": 64,
+        "SPLIT_K": 8,
+        "num_warps": 2,
+        "num_stages": 3,
+        "matrix_instr_nonkdim": 16,
+        "waves_per_eu": 0,
+        "kpack": 1,
+        "regclass_priority_trumps_globalness": False,
+    }
+)
 
 
 @triton.jit
@@ -18621,29 +20677,42 @@ def _split_register_reduce_kernel(
             result += values.to(tl.float32)
     else:
         splits = tl.arange(0, SPLIT_K)
-        offsets = splits[:, None, None] * M * N + rows[None, :, None] * N + cols[None, None, :]
-        values = tl.load(partials_ptr + offsets, mask=(rows[None, :, None] < M) & (cols[None, None, :] < N), other=0)
+        offsets = (
+            splits[:, None, None] * M * N
+            + rows[None, :, None] * N
+            + cols[None, None, :]
+        )
+        values = tl.load(
+            partials_ptr + offsets,
+            mask=(rows[None, :, None] < M) & (cols[None, None, :] < N),
+            other=0,
+        )
         result = tl.sum(values, axis=0)
-    tl.store(out_ptr + rows[:, None] * stride_cm + cols[None, :] * stride_cn, result.to(out_ptr.dtype.element_ty),
-             mask=out_mask)
+    tl.store(
+        out_ptr + rows[:, None] * stride_cm + cols[None, :] * stride_cn,
+        result.to(out_ptr.dtype.element_ty),
+        mask=out_mask,
+    )
 
 
 # Plan keys consumed by the host launcher; everything else in a plan mapping
 # is forwarded to the Triton launch (compiler options such as ``kpack``).
-_SPLIT_REGISTER_HOST_KEYS = frozenset({
-    "BLOCK_M",
-    "BLOCK_N",
-    "BLOCK_K",
-    "SPLIT_K",
-    "GROUP_M",
-    "NUM_XCDS",
-    "CACHE_B",
-    "ACCUMULATE_IN_DOT",
-    "SERIAL_REDUCE",
-    "K_TAIL",
-    "num_warps",
-    "num_stages",
-})
+_SPLIT_REGISTER_HOST_KEYS = frozenset(
+    {
+        "BLOCK_M",
+        "BLOCK_N",
+        "BLOCK_K",
+        "SPLIT_K",
+        "GROUP_M",
+        "NUM_XCDS",
+        "CACHE_B",
+        "ACCUMULATE_IN_DOT",
+        "SERIAL_REDUCE",
+        "K_TAIL",
+        "num_warps",
+        "num_stages",
+    }
+)
 
 
 def _launch_split_register(a, b, out, plan, *, fallback_plan=None, workspace=None):
@@ -18671,27 +20740,56 @@ def _launch_split_register(a, b, out, plan, *, fallback_plan=None, workspace=Non
     tail_policy = plan.get("K_TAIL", "forbid")
     if tail_policy not in ("forbid", "mask"):
         raise InvalidInput("split-register K_TAIL policy must be 'forbid' or 'mask'")
-    if (split_k <= 1 or a.dtype not in (torch.float16, torch.bfloat16) or b.dtype != a.dtype or min(m, n, k) <= 0
-            or min(*a.stride(), *b.stride()) <= 0):
-        raise InvalidInput("split-register requires FP16/BF16 TN operands with positive strides")
-    if out.shape != (m, n) or out.dtype != a.dtype or out.device != a.device or min(out.stride()) <= 0:
-        raise InvalidInput("split-register output must match inputs with positive strides")
+    if (
+        split_k <= 1
+        or a.dtype not in (torch.float16, torch.bfloat16)
+        or b.dtype != a.dtype
+        or min(m, n, k) <= 0
+        or min(*a.stride(), *b.stride()) <= 0
+    ):
+        raise InvalidInput(
+            "split-register requires FP16/BF16 TN operands with positive strides"
+        )
+    if (
+        out.shape != (m, n)
+        or out.dtype != a.dtype
+        or out.device != a.device
+        or min(out.stride()) <= 0
+    ):
+        raise InvalidInput(
+            "split-register output must match inputs with positive strides"
+        )
     if _needs_i64_offsets(out):
-        raise InvalidInput("split-register output exceeds the FP32 reducer's signed-i32 offsets")
+        raise InvalidInput(
+            "split-register output exceeds the FP32 reducer's signed-i32 offsets"
+        )
     slice_len, tail = divmod(k, split_k)
     if tail_policy == "mask":
         if tail:
             raise InvalidInput("split-register requires equal K slices")
         if slice_len < 32:
-            raise InvalidInput("split-register requires K slices of at least 32 elements")
-    elif (tail or a.data_ptr() % 16 or b.data_ptr() % 16 or slice_len < 4 * block_k or slice_len % block_k):
+            raise InvalidInput(
+                "split-register requires K slices of at least 32 elements"
+            )
+    elif (
+        tail
+        or a.data_ptr() % 16
+        or b.data_ptr() % 16
+        or slice_len < 4 * block_k
+        or slice_len % block_k
+    ):
         if fallback_plan is None:
-            fallback_plan = dict(_fixed_register_plan(32, 16, 512, 4, 8, 2, 3), CACHE_B_CG=True,
-                                 regclass_priority_trumps_globalness=False)
+            fallback_plan = dict(
+                _fixed_register_plan(32, 16, 512, 4, 8, 2, 3),
+                CACHE_B_CG=True,
+                regclass_priority_trumps_globalness=False,
+            )
         return _launch_range_register_plan(a, b, out=out, config=fallback_plan)
     # The FP32 workspace holds one (M, N) slab per split; validate the total
     # offset bound before allocating, as the original shared-core route did.
-    if _needs_i64_offsets(torch.empty((split_k, m, n), device="meta", dtype=torch.float32)):
+    if _needs_i64_offsets(
+        torch.empty((split_k, m, n), device="meta", dtype=torch.float32)
+    ):
         raise InvalidInput("split-register FP32 workspace exceeds signed-i32 offsets")
     group_m = plan.get("GROUP_M", 1)
     num_xcds = plan.get("NUM_XCDS", 1)
@@ -18703,30 +20801,71 @@ def _launch_split_register(a, b, out, plan, *, fallback_plan=None, workspace=Non
     if workspace is None:
         partials = torch.empty((split_k, m, n), device=a.device, dtype=torch.float32)
     else:
-        if (not isinstance(workspace, torch.Tensor) or workspace.dtype != torch.float32 or workspace.device != a.device
-                or not workspace.is_contiguous() or workspace.shape not in ((split_k, m, n), (split_k * m, n))):
-            raise InvalidInput("split-register workspace must be contiguous device FP32 "
-                               "with shape (SPLIT_K, M, N) or (SPLIT_K * M, N)")
-        partials = workspace if workspace.shape == (split_k * m, n) else workspace.reshape(split_k * m, n)
+        if (
+            not isinstance(workspace, torch.Tensor)
+            or workspace.dtype != torch.float32
+            or workspace.device != a.device
+            or not workspace.is_contiguous()
+            or workspace.shape not in ((split_k, m, n), (split_k * m, n))
+        ):
+            raise InvalidInput(
+                "split-register workspace must be contiguous device FP32 "
+                "with shape (SPLIT_K, M, N) or (SPLIT_K * M, N)"
+            )
+        partials = (
+            workspace
+            if workspace.shape == (split_k * m, n)
+            else workspace.reshape(split_k * m, n)
+        )
     full_n_tile = n % block_n == 0
     grid = (triton.cdiv(m, block_m) * triton.cdiv(n, block_n), split_k)
     # The runtime-K kernel stays strictly inside the operand's K extent; the
     # masked BLOCK_K tail lanes count, as in ``_register_i64_offsets``.
-    k_extent = (split_k - 1) * slice_len + (slice_len + block_k - 1) // block_k * block_k
+    k_extent = (split_k - 1) * slice_len + (
+        slice_len + block_k - 1
+    ) // block_k * block_k
     use_i64_a = (m - 1) * a.stride(0) + (k_extent - 1) * a.stride(1) >= 1 << 31
     use_i64_b = (k_extent - 1) * b.stride(0) + (n - 1) * b.stride(1) >= 1 << 31
-    pipe_iters = (16 if (k == 16 * split_k * block_k and a.stride() == (k, 1) and b.stride() == (1, k)) else 0)
+    pipe_iters = (
+        16
+        if (
+            k == 16 * split_k * block_k
+            and a.stride() == (k, 1)
+            and b.stride() == (1, k)
+        )
+        else 0
+    )
     launch_options = dict(_register_launch_options(m, n, k, plan))
     for key, value in plan.items():
         if key not in _SPLIT_REGISTER_HOST_KEYS:
             launch_options[key] = value
-    _split_register_kernel[grid](a, b, partials, m, n, k, *a.stride(), *b.stride(), BLOCK_M=block_m, BLOCK_N=block_n,
-                                 BLOCK_K=block_k, SPLIT_K=split_k, GROUP_M=group_m, NUM_XCDS=num_xcds,
-                                 FULL_N_TILE=full_n_tile, VALID_M_ROWS=m if m <= block_m else 0, PIPE_ITERS=pipe_iters,
-                                 ACCUMULATE_IN_DOT=accumulate_in_dot, CACHE_B_CG=cache_b,
-                                 MASK_TAIL=tail_policy == "mask", USE_I64_A_OFFSETS=use_i64_a,
-                                 USE_I64_B_OFFSETS=use_i64_b, num_warps=plan["num_warps"],
-                                 num_stages=plan["num_stages"], **launch_options)
+    _split_register_kernel[grid](
+        a,
+        b,
+        partials,
+        m,
+        n,
+        k,
+        *a.stride(),
+        *b.stride(),
+        BLOCK_M=block_m,
+        BLOCK_N=block_n,
+        BLOCK_K=block_k,
+        SPLIT_K=split_k,
+        GROUP_M=group_m,
+        NUM_XCDS=num_xcds,
+        FULL_N_TILE=full_n_tile,
+        VALID_M_ROWS=m if m <= block_m else 0,
+        PIPE_ITERS=pipe_iters,
+        ACCUMULATE_IN_DOT=accumulate_in_dot,
+        CACHE_B_CG=cache_b,
+        MASK_TAIL=tail_policy == "mask",
+        USE_I64_A_OFFSETS=use_i64_a,
+        USE_I64_B_OFFSETS=use_i64_b,
+        num_warps=plan["num_warps"],
+        num_stages=plan["num_stages"],
+        **launch_options,
+    )
     reduce_kwargs = {}
     if m <= 32 and n == 72 * 32 and out.stride() == (n, 1):
         reduce_kwargs = dict(DENSE_C=True, GRID_N=72)
@@ -18751,63 +20890,115 @@ def _launch_split_register(a, b, out, plan, *, fallback_plan=None, workspace=Non
 @lru_cache(maxsize=None)
 def _range_family_candidates(m, n, k, dtype, element_size, a_strides, b_strides):
     """Return bounded register and staging candidates for contiguous-A GEMM."""
-    if (dtype not in (torch.float16, torch.bfloat16) or min(m, n, k) <= 0 or a_strides[1] != 1
-            or min(*a_strides, *b_strides) <= 0):
+    if (
+        dtype not in (torch.float16, torch.bfloat16)
+        or min(m, n, k) <= 0
+        or a_strides[1] != 1
+        or min(*a_strides, *b_strides) <= 0
+    ):
         return ()
     if _supports_short_k_register(m, n, k, dtype):
-        return (("short_k_register", None), )
+        return (("short_k_register", None),)
     if not _offsets_fit_signed_i32(m, n, k, element_size, a_strides, b_strides):
         return ()
     if dtype == torch.bfloat16 and m == 1 and b_strides == (1, k):
         plan = _GEMV_CONFIGS.get((n, k))
         if plan is not None:
-            return (("gemv", plan), )
-    if dtype == torch.bfloat16 and m == 1 and a_strides == (k, 1) and b_strides == (1, k):
+            return (("gemv", plan),)
+    if (
+        dtype == torch.bfloat16
+        and m == 1
+        and a_strides == (k, 1)
+        and b_strides == (1, k)
+    ):
         plan = _BF16_M1_REGISTER_CONFIGS.get((n, k))
         if plan is not None:
-            return (("range_register", plan), )
-    if dtype == torch.bfloat16 and m == 27 and a_strides == (k, 1) and b_strides == (1, k):
+            return (("range_register", plan),)
+    if (
+        dtype == torch.bfloat16
+        and m == 27
+        and a_strides == (k, 1)
+        and b_strides == (1, k)
+    ):
         plan = _BF16_M27_REGISTER_CONFIGS.get((n, k))
         if plan is not None:
             if (n, k) == (2304, 8192):
-                return (("split_register", _BF16_M27_QKV_SPLIT_REGISTER_PLAN), ("range_register", plan))
-            return (("range_register", plan), )
+                return (
+                    ("split_register", _BF16_M27_QKV_SPLIT_REGISTER_PLAN),
+                    ("range_register", plan),
+                )
+            return (("range_register", plan),)
     if not 128 <= k <= 4096 or n < 128:
         return ()
     if dtype == torch.bfloat16 and a_strides == (k, 1) and b_strides == (1, k):
         promotion = _BF16_TRANSPOSED_INTER_WAVE_PROMOTIONS.get((m, n, k))
         if promotion is not None:
-            return (("transposed_inter_wave", promotion), ("inter_wave", _BF16_TRANSPOSED_INTER_WAVE_FALLBACKS[(m, n,
-                                                                                                                k)]))
+            return (
+                ("transposed_inter_wave", promotion),
+                ("inter_wave", _BF16_TRANSPOSED_INTER_WAVE_FALLBACKS[(m, n, k)]),
+            )
     if dtype == torch.bfloat16 and b_strides[0] == 1:
         promotion = _BF16_INTER_WAVE_PROMOTIONS.get((m, n, k))
         if promotion is not None:
-            return (("inter_wave", promotion), )
-    column_major = _column_major_range_candidates(m, n, k, dtype, element_size, a_strides, b_strides)
+            return (("inter_wave", promotion),)
+    column_major = _column_major_range_candidates(
+        m, n, k, dtype, element_size, a_strides, b_strides
+    )
     if column_major:
         return column_major
 
     def register(bm, bn, bk, group, xcds, warps, stages, waves=0):
-        return ("range_register", _fixed_register_plan(bm, bn, bk, group, xcds, warps, stages, waves_per_eu=waves))
+        return (
+            "range_register",
+            _fixed_register_plan(
+                bm, bn, bk, group, xcds, warps, stages, waves_per_eu=waves
+            ),
+        )
 
     if dtype == torch.bfloat16 and m <= 32:
         return (register(16, 16, 256, 1, 4, 2, 3), register(32, 32, 256, 4, 8, 4, 3, 2))
     if dtype == torch.bfloat16 and m <= 128:
-        return (register(32, 32, 256, 4, 8, 4, 3, 2), register(64, 32, 256, 4, 8, 4, 3, 2))
+        return (
+            register(32, 32, 256, 4, 8, 4, 3, 2),
+            register(64, 32, 256, 4, 8, 4, 3, 2),
+        )
     if dtype == torch.bfloat16 and k % 64:
         return (register(64, 128, 64, 4, 1, 8, 3), register(128, 64, 64, 4, 1, 4, 3))
     if b_strides[1] != 1:
         if dtype == torch.bfloat16 and b_strides[0] != 1:
-            fallback = (register(128, 64, 64, 4, 1, 4, 3), register(64, 128, 64, 4, 1, 8, 3))
-            if (b_strides[1] == 2 and b_strides[0] % 2 == 0 and m >= 1024 and n >= 512 and k % 256 == 0
-                    and triton.cdiv(m, 128) * triton.cdiv(n, 64) <= _NUM_CU):
-                paired = MappingProxyType(dict(_fixed_register_plan(128, 64, 256, 4, 8, 4, 2), PACK_B_PAIRS=True))
+            fallback = (
+                register(128, 64, 64, 4, 1, 4, 3),
+                register(64, 128, 64, 4, 1, 8, 3),
+            )
+            if (
+                b_strides[1] == 2
+                and b_strides[0] % 2 == 0
+                and m >= 1024
+                and n >= 512
+                and k % 256 == 0
+                and triton.cdiv(m, 128) * triton.cdiv(n, 64) <= _NUM_CU
+            ):
+                paired = MappingProxyType(
+                    dict(
+                        _fixed_register_plan(128, 64, 256, 4, 8, 4, 2),
+                        PACK_B_PAIRS=True,
+                    )
+                )
                 if n % 64 == 0:
                     padded = MappingProxyType(
-                        dict(_fixed_register_plan(128, 64, 128, 4, 8, 4, 2, matrix_instr_nonkdim=32), PACK_B_PAIRS=True,
-                             B_PAIRS_PADDED=True))
-                    return (("range_register", padded), ("range_register", paired)) + fallback
-                return (("range_register", paired), ) + fallback
+                        dict(
+                            _fixed_register_plan(
+                                128, 64, 128, 4, 8, 4, 2, matrix_instr_nonkdim=32
+                            ),
+                            PACK_B_PAIRS=True,
+                            B_PAIRS_PADDED=True,
+                        )
+                    )
+                    return (
+                        ("range_register", padded),
+                        ("range_register", paired),
+                    ) + fallback
+                return (("range_register", paired),) + fallback
             return fallback
         return ()
     if dtype == torch.float16:
@@ -18816,35 +21007,90 @@ def _range_family_candidates(m, n, k, dtype, element_size, a_strides, b_strides)
         return (register(128, 128, 64, 16, 8, 4, 2), register(256, 256, 64, 8, 8, 8, 2))
 
     extreme_axis = m >= 8 * n or n >= 8 * k
-    square_group_m = min(triton.cdiv(m, 256), 256) if n % 256 == 0 or extreme_axis else 8
+    square_group_m = (
+        min(triton.cdiv(m, 256), 256) if n % 256 == 0 or extreme_axis else 8
+    )
     square = register(256, 256, 64, square_group_m, 1, 8, 2)
     compact = register(128, 128, 64, 16, 8, 4, 3)
-    direct_legal = (k % 128 == 0 and k >= 512 and n % 8 == 0 and a_strides[0] % 8 == 0 and b_strides[0] % 8 == 0)
+    direct_legal = (
+        k % 128 == 0
+        and k >= 512
+        and n % 8 == 0
+        and a_strides[0] % 8 == 0
+        and b_strides[0] % 8 == 0
+    )
     if not direct_legal:
         return (compact, square)
-    if (240 <= n <= 256 and k >= 1024 and a_strides == (k, 1) and b_strides == (n, 1)
-            and _NUM_CU // 2 <= triton.cdiv(m, 160) <= _NUM_CU):
-        warps_n = 4 if 1536 <= k <= 2048 and triton.cdiv(m, 160) >= 3 * _NUM_CU // 4 else 2
-        narrow_direct = _wg_regular_wave_grid_plan(5, 16 // warps_n, 2, warps_n, 64, local_stages=2, pgr2_operands=True,
-                                                   direct_to_lds=True, direct_chunk=64, row_major_b_lds=True,
-                                                   row_wise_epilogue=True, num_xcds=1, workgroup_mapping=1,
-                                                   reverse_local_assignment=True, sink_insts_to_avoid_spills=True,
-                                                   disable_unclustered_high_rp_reschedule=True, waves_per_eu=1)
+    if (
+        240 <= n <= 256
+        and k >= 1024
+        and a_strides == (k, 1)
+        and b_strides == (n, 1)
+        and _NUM_CU // 2 <= triton.cdiv(m, 160) <= _NUM_CU
+    ):
+        warps_n = (
+            4 if 1536 <= k <= 2048 and triton.cdiv(m, 160) >= 3 * _NUM_CU // 4 else 2
+        )
+        narrow_direct = _wg_regular_wave_grid_plan(
+            5,
+            16 // warps_n,
+            2,
+            warps_n,
+            64,
+            local_stages=2,
+            pgr2_operands=True,
+            direct_to_lds=True,
+            direct_chunk=64,
+            row_major_b_lds=True,
+            row_wise_epilogue=True,
+            num_xcds=1,
+            workgroup_mapping=1,
+            reverse_local_assignment=True,
+            sink_insts_to_avoid_spills=True,
+            disable_unclustered_high_rp_reschedule=True,
+            waves_per_eu=1,
+        )
         return (("wave_grid", narrow_direct), compact, square)
     if n <= 256 and m >= 16 * n:
         mi_n = min(8, triton.next_power_of_2(triton.cdiv(n, 32)))
         if n % (32 * mi_n):
             return (compact, square)
-        narrow = _wg_regular_wave_grid_plan(5, mi_n, 2, 2, 64, local_stages=1, pgr2_operands=True,
-                                            row_wise_epilogue=True, num_xcds=1, workgroup_mapping=1,
-                                            reverse_local_assignment=True, sink_insts_to_avoid_spills=True,
-                                            disable_unclustered_high_rp_reschedule=True, waves_per_eu=1)
+        narrow = _wg_regular_wave_grid_plan(
+            5,
+            mi_n,
+            2,
+            2,
+            64,
+            local_stages=1,
+            pgr2_operands=True,
+            row_wise_epilogue=True,
+            num_xcds=1,
+            workgroup_mapping=1,
+            reverse_local_assignment=True,
+            sink_insts_to_avoid_spills=True,
+            disable_unclustered_high_rp_reschedule=True,
+            waves_per_eu=1,
+        )
         return (("wave_grid", narrow), compact, square)
-    wide = _wg_regular_wave_grid_plan(8, 8, 2, 2, 64, local_stages=2, pgr2_operands=True, direct_to_lds=True,
-                                      direct_chunk=128, row_major_b_lds=True, row_wise_epilogue=True,
-                                      wide_epilogue=True, num_xcds=8, workgroup_mapping=6,
-                                      reverse_local_assignment=False, sink_insts_to_avoid_spills=True,
-                                      disable_unclustered_high_rp_reschedule=True)
+    wide = _wg_regular_wave_grid_plan(
+        8,
+        8,
+        2,
+        2,
+        64,
+        local_stages=2,
+        pgr2_operands=True,
+        direct_to_lds=True,
+        direct_chunk=128,
+        row_major_b_lds=True,
+        row_wise_epilogue=True,
+        wide_epilogue=True,
+        num_xcds=8,
+        workgroup_mapping=6,
+        reverse_local_assignment=False,
+        sink_insts_to_avoid_spills=True,
+        disable_unclustered_high_rp_reschedule=True,
+    )
     if extreme_axis:
         return (square, ("wave_grid", wide), compact)
     return (("wave_grid", wide), square, compact)
@@ -18867,8 +21113,12 @@ def _range_prefers_family(m, n, k, dtype, b_strides):
 
 
 @lru_cache(maxsize=64)
-def _range_dispatch_candidates(m, n, k, dtype, element_size, a_strides, b_strides, *, include_incumbent=True):
-    candidates = _range_family_candidates(m, n, k, dtype, element_size, a_strides, b_strides)
+def _range_dispatch_candidates(
+    m, n, k, dtype, element_size, a_strides, b_strides, *, include_incumbent=True
+):
+    candidates = _range_family_candidates(
+        m, n, k, dtype, element_size, a_strides, b_strides
+    )
     if not candidates or candidates[0][0] == "short_k_register":
         return candidates
     prefer_family = _range_prefers_family(m, n, k, dtype, b_strides)
@@ -18876,31 +21126,65 @@ def _range_dispatch_candidates(m, n, k, dtype, element_size, a_strides, b_stride
         return candidates
     genuinely_strided = a_strides[1] != 1 or (b_strides[0] != 1 and b_strides[1] != 1)
     if genuinely_strided or (b_strides[0] != 1 and m < 1024):
-        config = _unsplit_register_config_for_shape(m, n, k, None if genuinely_strided else dtype)
+        config = _unsplit_register_config_for_shape(
+            m, n, k, None if genuinely_strided else dtype
+        )
         incumbent = "register", config or _intermediate_register_config(m, n, k)
     else:
-        incumbent = _incumbent_heuristic_config(m, n, k, dtype, element_size, a_strides, b_strides)
+        incumbent = _incumbent_heuristic_config(
+            m, n, k, dtype, element_size, a_strides, b_strides
+        )
     if incumbent is None or incumbent[0] != "register":
         return candidates
     if prefer_family:
-        return candidates + (incumbent, )
-    return (incumbent, ) + candidates
+        return candidates + (incumbent,)
+    return (incumbent,) + candidates
 
 
 _RANGE_ALIGNED_PATHS = frozenset(
-    {"wave_grid", "transposed_wave_grid", "transposed_inter_wave", "lds", "split_register"})
+    {
+        "wave_grid",
+        "transposed_wave_grid",
+        "transposed_inter_wave",
+        "lds",
+        "split_register",
+    }
+)
 
 
 def _range_dispatch_for(a, b):
-    if (a.ndim != 2 or b.ndim != 2 or a.dtype != b.dtype or not a.is_cuda or a.device != b.device
-            or a.shape[1] != b.shape[0] or _device_arch(a.device) != "gfx950"):
+    if (
+        a.ndim != 2
+        or b.ndim != 2
+        or a.dtype != b.dtype
+        or not a.is_cuda
+        or a.device != b.device
+        or a.shape[1] != b.shape[0]
+        or _device_arch(a.device) != "gfx950"
+    ):
         return None
-    candidates = _range_dispatch_candidates(a.shape[0], b.shape[1], a.shape[1], a.dtype, a.element_size(), a.stride(),
-                                            b.stride(), include_incumbent=False)
+    candidates = _range_dispatch_candidates(
+        a.shape[0],
+        b.shape[1],
+        a.shape[1],
+        a.dtype,
+        a.element_size(),
+        a.stride(),
+        b.stride(),
+        include_incumbent=False,
+    )
     for path, plan in candidates:
-        if path == "range_register" and plan.get("PACK_B_PAIRS", False) and b.data_ptr() % 4:
+        if (
+            path == "range_register"
+            and plan.get("PACK_B_PAIRS", False)
+            and b.data_ptr() % 4
+        ):
             continue
-        if path == "range_register" and plan.get("B_PAIRS_PADDED", False) and not _paired_b_has_padding(b):
+        if (
+            path == "range_register"
+            and plan.get("B_PAIRS_PADDED", False)
+            and not _paired_b_has_padding(b)
+        ):
             continue
         if path in _RANGE_ALIGNED_PATHS and (a.data_ptr() % 16 or b.data_ptr() % 16):
             continue
@@ -18918,20 +21202,33 @@ def _paired_b_has_padding(b):
 def _range_register_launch_options(a, b, config):
     options = {}
     if a.dtype == torch.bfloat16 and config["BLOCK_K"] == 64:
-        options["llvm_fn_attrs"] = (("amdgpu-agpr-alloc", "0,0"), )
+        options["llvm_fn_attrs"] = (("amdgpu-agpr-alloc", "0,0"),)
         square = config["BLOCK_M"] == config["BLOCK_N"] == 256
-        if (not square and config["BLOCK_M"] >= 128 and b.shape[1] % config["BLOCK_N"] != 0 and b.stride(1) == 1
-                and a.shape[0] >= 8 * b.shape[1]):
+        if (
+            not square
+            and config["BLOCK_M"] >= 128
+            and b.shape[1] % config["BLOCK_N"] != 0
+            and b.stride(1) == 1
+            and a.shape[0] >= 8 * b.shape[1]
+        ):
             options["CACHE_A_CG"] = True
         if square and b.shape[1] % 256 == 0:
             grid_m = triton.cdiv(a.shape[0], 256)
             grid_n = triton.cdiv(b.shape[1], 256)
             if grid_m >= 2 * grid_n:
                 options["disable_unclustered_high_rp_reschedule"] = True
-    options["PACK_B_PAIRS"] = (config.get("PACK_B_PAIRS", False) and a.dtype == torch.bfloat16 and b.stride(1) == 2
-                               and b.stride(0) % 2 == 0 and b.data_ptr() % 4 == 0)
-    options["B_PAIRS_PADDED"] = (options["PACK_B_PAIRS"] and config.get("B_PAIRS_PADDED", False)
-                                 and _paired_b_has_padding(b))
+    options["PACK_B_PAIRS"] = (
+        config.get("PACK_B_PAIRS", False)
+        and a.dtype == torch.bfloat16
+        and b.stride(1) == 2
+        and b.stride(0) % 2 == 0
+        and b.data_ptr() % 4 == 0
+    )
+    options["B_PAIRS_PADDED"] = (
+        options["PACK_B_PAIRS"]
+        and config.get("B_PAIRS_PADDED", False)
+        and _paired_b_has_padding(b)
+    )
     return options
 
 
@@ -18940,8 +21237,19 @@ _RANGE_TUNED_PLAN_CACHE_LIMIT = 64
 
 
 def _range_tuned_plan_cache_key(a, b, out):
-    return (a.device, a.dtype, tuple(a.shape), tuple(b.shape), a.stride(), b.stride(), out.stride(), a.data_ptr() % 16,
-            b.data_ptr() % 16, out.data_ptr() % 16, _paired_b_has_padding(b))
+    return (
+        a.device,
+        a.dtype,
+        tuple(a.shape),
+        tuple(b.shape),
+        a.stride(),
+        b.stride(),
+        out.stride(),
+        a.data_ptr() % 16,
+        b.data_ptr() % 16,
+        out.data_ptr() % 16,
+        _paired_b_has_padding(b),
+    )
 
 
 def _launch_range_autotuned(a, b, out, candidates):
@@ -18954,16 +21262,28 @@ def _launch_range_autotuned(a, b, out, candidates):
     if selected is None:
         executable = []
         for dispatch in candidates:
-            if (dispatch[0] == "split_register"
-                    or dispatch[0] == "lds" and dispatch[1][2] > 1) and _needs_i64_offsets(out):
+            if (
+                dispatch[0] == "split_register"
+                or dispatch[0] == "lds"
+                and dispatch[1][2] > 1
+            ) and _needs_i64_offsets(out):
                 # The shared FP32 finalizer forms signed-i32 output offsets.
                 continue
-            if dispatch[0] == "range_register" and dispatch[1].get("PACK_B_PAIRS", False) and b.data_ptr() % 4:
+            if (
+                dispatch[0] == "range_register"
+                and dispatch[1].get("PACK_B_PAIRS", False)
+                and b.data_ptr() % 4
+            ):
                 continue
-            if dispatch[0] == "range_register" and dispatch[1].get("B_PAIRS_PADDED",
-                                                                   False) and not _paired_b_has_padding(b):
+            if (
+                dispatch[0] == "range_register"
+                and dispatch[1].get("B_PAIRS_PADDED", False)
+                and not _paired_b_has_padding(b)
+            ):
                 continue
-            if dispatch[0] in _RANGE_ALIGNED_PATHS and (a.data_ptr() % 16 or b.data_ptr() % 16):
+            if dispatch[0] in _RANGE_ALIGNED_PATHS and (
+                a.data_ptr() % 16 or b.data_ptr() % 16
+            ):
                 continue
             try:
                 _launch_dispatch(a, b, out, dispatch)
@@ -18971,13 +21291,24 @@ def _launch_range_autotuned(a, b, out, candidates):
                 continue
             executable.append(dispatch)
         if not executable:
-            raise InvalidInput("no executable gfx950 GEMM candidate in the selected range")
+            raise InvalidInput(
+                "no executable gfx950 GEMM candidate in the selected range"
+            )
         timings = [[] for _ in executable]
         m, k = a.shape
-        column_candidates = (_column_major_range_candidates(m, b.shape[1], k, a.dtype, a.element_size(), a.stride(),
-                                                            b.stride()) if use_cache and m > 128 else ())
-        use_paired_graphs = use_cache and (bool(column_candidates) or _supports_dense_tn_full_search(
-            m, b.shape[1], k, a.dtype, a.element_size(), a.stride(), b.stride()))
+        column_candidates = (
+            _column_major_range_candidates(
+                m, b.shape[1], k, a.dtype, a.element_size(), a.stride(), b.stride()
+            )
+            if use_cache and m > 128
+            else ()
+        )
+        use_paired_graphs = use_cache and (
+            bool(column_candidates)
+            or _supports_dense_tn_full_search(
+                m, b.shape[1], k, a.dtype, a.element_size(), a.stride(), b.stride()
+            )
+        )
         if use_paired_graphs:
             graphs = []
             with torch.cuda.device(a.device):
@@ -19013,12 +21344,21 @@ def _launch_range_autotuned(a, b, out, candidates):
                         return _launch_dispatch(a, b, out, dispatch)
 
                     if use_cache:
-                        elapsed = testing.do_bench_cudagraph(launch, rep=10, return_mode="median")
+                        elapsed = testing.do_bench_cudagraph(
+                            launch, rep=10, return_mode="median"
+                        )
                     else:
-                        elapsed = testing.do_bench(launch, warmup=5, rep=10, return_mode="median")
+                        elapsed = testing.do_bench(
+                            launch, warmup=5, rep=10, return_mode="median"
+                        )
                     timings[index].append(elapsed)
-        winner = min(range(len(executable)), key=lambda index: sorted(timings[index])[len(timings[index]) // 2])
-        if winner and not _range_winner_is_stable(a, b, out, executable, timings, winner, use_cache):
+        winner = min(
+            range(len(executable)),
+            key=lambda index: sorted(timings[index])[len(timings[index]) // 2],
+        )
+        if winner and not _range_winner_is_stable(
+            a, b, out, executable, timings, winner, use_cache
+        ):
             winner = 0
         selected = executable[winner]
         if use_cache:
@@ -19033,7 +21373,7 @@ def _register_split_k_for(grid_mn, k):
     best = 1
     for split_k in range(2, _NUM_CU // grid_mn + 1):
         split_size = k // split_k
-        if (k % split_k == 0 and split_size >= min_ks and split_size % _BLOCK_K == 0):
+        if k % split_k == 0 and split_size >= min_ks and split_size % _BLOCK_K == 0:
             best = split_k
     return best
 
@@ -19051,7 +21391,9 @@ def _default_lds_block_m(m, n, k):
 def _register_config_for(m, n, k):
     small_grid = triton.cdiv(m, 128) * triton.cdiv(n, 128)
     large_grid = triton.cdiv(m, 256) * triton.cdiv(n, 256)
-    if not (k > 512 and k % _BLOCK_K == _BLOCK_K // 2 and large_grid < _NUM_CU <= small_grid):
+    if not (
+        k > 512 and k % _BLOCK_K == _BLOCK_K // 2 and large_grid < _NUM_CU <= small_grid
+    ):
         return None
     return {
         "BLOCK_M": 128,
@@ -19069,13 +21411,13 @@ def _register_config_for(m, n, k):
 
 def _balanced_short_k_register_config(m, n, k):
     """Select the register pipeline for balanced K256/K512 GEMMs."""
-    if (k not in (256, 512) or min(m, n) < 2048 or max(m, n) > 2 * min(m, n)):
+    if k not in (256, 512) or min(m, n) < 2048 or max(m, n) > 2 * min(m, n):
         return None
     if k == 512:
         grid_mn_128 = triton.cdiv(m, 128) * triton.cdiv(n, 128)
         if grid_mn_128 > 5 * _NUM_CU:
             return None
-        if (grid_mn_128 >= 2 * _NUM_CU and 2 * max(m, n) < 3 * min(m, n)):
+        if grid_mn_128 >= 2 * _NUM_CU and 2 * max(m, n) < 3 * min(m, n):
             return {
                 "BLOCK_M": 128,
                 "BLOCK_N": 64,
@@ -19218,9 +21560,11 @@ NUM_WARPS = 8
 GROUP_SIZE_M = 4
 NUM_XCDS = 8
 
-MIN_K = 2 * BLOCK_K  # pipeline prefetches 2 whole K-tiles; the rest goes to the masked tail
+MIN_K = (
+    2 * BLOCK_K
+)  # pipeline prefetches 2 whole K-tiles; the rest goes to the masked tail
 KERNEL_NAME = "a16w16_8wave"
-_LLVM_ATTRS = (("amdgpu-agpr-alloc", "0,0"), )
+_LLVM_ATTRS = (("amdgpu-agpr-alloc", "0,0"),)
 _READY_VALUE = 3
 
 
@@ -19228,25 +21572,44 @@ def _prune_register_configs(configs, named_args, **_):
     k = named_args["K"]
     if 128 <= k < 256 and named_args["M"] >= 16384 and named_args["N"] <= 128:
         preferred = [
-            config for config in configs if config.kwargs["NUM_XCDS"] == 1 and config.kwargs["BLOCK_M"] == 128
-            and config.kwargs["BLOCK_N"] == 64 and config.kwargs["BLOCK_K"] == 64 and config.kwargs["GROUP_M"] == 4
-            and config.kwargs["waves_per_eu"] == 0 and config.num_warps == 4 and config.num_stages == 2
+            config
+            for config in configs
+            if config.kwargs["NUM_XCDS"] == 1
+            and config.kwargs["BLOCK_M"] == 128
+            and config.kwargs["BLOCK_N"] == 64
+            and config.kwargs["BLOCK_K"] == 64
+            and config.kwargs["GROUP_M"] == 4
+            and config.kwargs["waves_per_eu"] == 0
+            and config.num_warps == 4
+            and config.num_stages == 2
         ]
         if preferred:
             return preferred
     if k == 1536 and named_args["M"] == 3072 and named_args["N"] == 3072:
         preferred = [
-            config for config in configs if config.kwargs["NUM_XCDS"] == 8 and config.kwargs["BLOCK_M"] == 128
-            and config.kwargs["BLOCK_N"] == 128 and config.kwargs["BLOCK_K"] == 64 and config.kwargs["GROUP_M"] == 16
-            and config.kwargs["waves_per_eu"] == 0 and config.num_warps == 4 and config.num_stages == 2
+            config
+            for config in configs
+            if config.kwargs["NUM_XCDS"] == 8
+            and config.kwargs["BLOCK_M"] == 128
+            and config.kwargs["BLOCK_N"] == 128
+            and config.kwargs["BLOCK_K"] == 64
+            and config.kwargs["GROUP_M"] == 16
+            and config.kwargs["waves_per_eu"] == 0
+            and config.num_warps == 4
+            and config.num_stages == 2
         ]
         if preferred:
             return preferred
     if k == 256 and named_args["M"] <= 1024 and named_args["N"] >= 16384:
         preferred = [
-            config for config in configs
-            if config.kwargs["BLOCK_M"] == 256 and config.kwargs["BLOCK_N"] == 128 and config.kwargs["BLOCK_K"] == 32
-            and config.kwargs["GROUP_M"] == 4 and config.kwargs["waves_per_eu"] == 2 and config.num_warps == 4
+            config
+            for config in configs
+            if config.kwargs["BLOCK_M"] == 256
+            and config.kwargs["BLOCK_N"] == 128
+            and config.kwargs["BLOCK_K"] == 32
+            and config.kwargs["GROUP_M"] == 4
+            and config.kwargs["waves_per_eu"] == 2
+            and config.num_warps == 4
         ]
         if preferred:
             return preferred
@@ -19269,7 +21632,8 @@ _REGISTER_CONFIGS = [
         },
         num_warps=num_warps,
         num_stages=2,
-    ) for block_m, block_n, block_k, group_m, num_warps, waves_per_eu in (
+    )
+    for block_m, block_n, block_k, group_m, num_warps, waves_per_eu in (
         (16, 16, 256, 4, 4, 2),
         (32, 16, 256, 4, 4, 0),
         (32, 32, 16, 8, 4, 2),
@@ -19323,7 +21687,8 @@ _REGISTER_CONFIGS += [
         },
         num_warps=num_warps,
         num_stages=num_stages,
-    ) for block_m, block_n, block_k, group_m, num_warps, num_stages, waves_per_eu in (
+    )
+    for block_m, block_n, block_k, group_m, num_warps, num_stages, waves_per_eu in (
         (128, 64, 64, 4, 4, 2, 0),
         (128, 64, 64, 4, 4, 3, 0),
         (128, 64, 64, 16, 4, 3, 0),
@@ -19354,7 +21719,8 @@ _REGISTER_CONFIGS += [
         },
         num_warps=num_warps,
         num_stages=num_stages,
-    ) for block_m, block_n, block_k, group_m, num_warps, num_stages, waves_per_eu in (
+    )
+    for block_m, block_n, block_k, group_m, num_warps, num_stages, waves_per_eu in (
         (128, 64, 64, 4, 4, 2, 0),
         (128, 64, 64, 4, 4, 3, 0),
         (128, 128, 64, 8, 4, 2, 0),
@@ -19371,7 +21737,9 @@ _REGISTER_CONFIGS += [
 # so tritongpu-coalesce sets the store to this #linear layout and AMD
 # OptimizeEpilogue leaves it alone (it only rewrites #blocked stores) -- keeping the
 # wide coalesced store instead of the narrow MMA-accumulator (dwordx2) fallback.
-_C_STORE_SIMD_LAYOUT = tlx.layout(shape=((16, 4, 8), (8, 4)), stride=((8, 128, 512), (1, 4096)))
+_C_STORE_SIMD_LAYOUT = tlx.layout(
+    shape=((16, 4, 8), (8, 4)), stride=((8, 128, 512), (1, 4096))
+)
 
 
 def _swz_offset_bases(shape, contig_dim):
@@ -19395,7 +21763,9 @@ def _swz_offset_bases(shape, contig_dim):
     cb = int(shape[contig_dim]).bit_length() - 1
     fb = int(shape[free_dim]).bit_length() - 1
     contig = [basis(contig_dim, i) for i in range(cb)]
-    free = ([basis(free_dim, i) for i in range(4, fb)] + [basis(free_dim, i) for i in range(min(4, fb))])
+    free = [basis(free_dim, i) for i in range(4, fb)] + [
+        basis(free_dim, i) for i in range(min(4, fb))
+    ]
     return contig + free
 
 
@@ -19413,8 +21783,12 @@ _B_BASES_128 = tl.constexpr(_swz_offset_bases([BLOCK_K, _HALF_128], 0))
 # Direct-to-LDS offset layouts inferred by the aligned 256x256 path. Pinning
 # these keeps a merely 16-byte-aligned leading stride from falling back to a
 # blocked layout that the AMD buffer-load lowering cannot consume.
-_A_OFFSET_LAYOUT_256 = tlx.layout(shape=((8, 8, 8), (8, 2)), stride=((8, 1024, 64), (1, 512)))
-_B_OFFSET_LAYOUT_256 = tlx.layout(shape=((8, 8, 8), (8, 2)), stride=((1024, 16, 1), (128, 8)))
+_A_OFFSET_LAYOUT_256 = tlx.layout(
+    shape=((8, 8, 8), (8, 2)), stride=((8, 1024, 64), (1, 512))
+)
+_B_OFFSET_LAYOUT_256 = tlx.layout(
+    shape=((8, 8, 8), (8, 2)), stride=((1024, 16, 1), (128, 8))
+)
 
 _register_kernel = triton.autotune(
     configs=_REGISTER_CONFIGS,
@@ -19443,16 +21817,24 @@ def _launch_register(a, b, bias=None, config=None, out=None):
     M, K = a.shape
     b_k, N = b.shape
     if K != b_k:
-        raise ValueError(f"Incompatible matrix dimensions: {tuple(a.shape)} and {tuple(b.shape)}")
+        raise ValueError(
+            f"Incompatible matrix dimensions: {tuple(a.shape)} and {tuple(b.shape)}"
+        )
     if bias is not None:
         if bias.shape != (M, N):
             raise ValueError(f"Bias must expand to ({M}, {N}), got {tuple(bias.shape)}")
         if bias.device != a.device or bias.dtype != a.dtype:
-            raise ValueError("Bias and matrix operands must have matching device and dtype")
+            raise ValueError(
+                "Bias and matrix operands must have matching device and dtype"
+            )
     if out is None:
         out = torch.empty((M, N), device=a.device, dtype=a.dtype)
-    disable_agpr = (K == 256 and N > 256) or (K > 512 and (K % BLOCK_K != 0 or M * N <= 2 * 1024 * 1024))
-    launch_options = {"llvm_fn_attrs": (("amdgpu-agpr-alloc", "0,0"), )} if disable_agpr else {}
+    disable_agpr = (K == 256 and N > 256) or (
+        K > 512 and (K % BLOCK_K != 0 or M * N <= 2 * 1024 * 1024)
+    )
+    launch_options = (
+        {"llvm_fn_attrs": (("amdgpu-agpr-alloc", "0,0"),)} if disable_agpr else {}
+    )
     bias_ptr = bias if bias is not None else out
     args = (
         a,
@@ -19473,7 +21855,9 @@ def _launch_register(a, b, bias=None, config=None, out=None):
         out.stride(0),
         out.stride(1),
     )
-    grid = lambda meta: (triton.cdiv(M, meta["BLOCK_M"]) * triton.cdiv(N, meta["BLOCK_N"]), )
+    grid = lambda meta: (
+        triton.cdiv(M, meta["BLOCK_M"]) * triton.cdiv(N, meta["BLOCK_N"]),
+    )
     # BLOCK_K is chosen by the autotuner, so count the K tail of the largest candidate.
     max_block_k = max(candidate.kwargs["BLOCK_K"] for candidate in _REGISTER_CONFIGS)
     _register_kernel[grid](
@@ -19488,9 +21872,26 @@ def _launch_register(a, b, bias=None, config=None, out=None):
 
 
 @triton.jit
-def matmul_tile(a_ptr, b_ptr, smem_a_top, smem_a_bot, smem_b_left, smem_b_right, a_top_off, a_bot_off, b_left_off,
-                b_right_off, ka, kb, n_steps, stride_ak, stride_bk, BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr,
-                BLOCK_K: tl.constexpr):
+def matmul_tile(
+    a_ptr,
+    b_ptr,
+    smem_a_top,
+    smem_a_bot,
+    smem_b_left,
+    smem_b_right,
+    a_top_off,
+    a_bot_off,
+    b_left_off,
+    b_right_off,
+    ka,
+    kb,
+    n_steps,
+    stride_ak,
+    stride_bk,
+    BLOCK_M: tl.constexpr,
+    BLOCK_N: tl.constexpr,
+    BLOCK_K: tl.constexpr,
+):
     """Compute one output tile over an even contiguous range of K64 steps.
 
     ``ka`` and ``kb`` are the initial element offsets along K. ``n_steps`` must
@@ -19665,8 +22066,12 @@ def _streamk_schedule(M, N, K, block_m=BLOCK_M, block_n=BLOCK_N):
     # The optimized fixup assumes one resident full-tile wave followed by the
     # distributed tail. Multi-wave full-tile loops currently put the helper's
     # async waits inside an outer warp-pipeline region on the AMD pipeline pass.
-    use_streamk = (K == k_pipe_steps * BLOCK_K and total_tiles - streamk_tiles == NUM_CU and streamk_tiles > 0
-                   and total_streamk_units >= NUM_CU)
+    use_streamk = (
+        K == k_pipe_steps * BLOCK_K
+        and total_tiles - streamk_tiles == NUM_CU
+        and streamk_tiles > 0
+        and total_streamk_units >= NUM_CU
+    )
     units_per_program = total_streamk_units // NUM_CU if use_streamk else 0
     remainder_units = total_streamk_units % NUM_CU if use_streamk else 0
 
@@ -19724,7 +22129,10 @@ def a16w16_8wave(
     WRITE_STATS: tl.constexpr,
     IS_RMS_NORM: tl.constexpr,
 ):
-    tl.static_assert((SPLIT_K == 1 and not DEFER_EPILOGUE) or workspace_ptr.dtype.element_ty == tl.float32)
+    tl.static_assert(
+        (SPLIT_K == 1 and not DEFER_EPILOGUE)
+        or workspace_ptr.dtype.element_ty == tl.float32
+    )
     # ── Split-K: grid is grid_mn*SPLIT_K. Peel off split_id, keep the MN pid for
     # the XCD/group remap below. Exact partitions use KS; uneven partitions
     # derive a contiguous whole-K64 range from split_id.
@@ -19777,7 +22185,11 @@ def a16w16_8wave(
         if xcd < tall_xcds:
             pid = xcd * pids_per_xcd + local_pid
         else:
-            pid = (tall_xcds * pids_per_xcd + (xcd - tall_xcds) * (pids_per_xcd - 1) + local_pid)
+            pid = (
+                tall_xcds * pids_per_xcd
+                + (xcd - tall_xcds) * (pids_per_xcd - 1)
+                + local_pid
+            )
 
     if GROUP_SIZE_M == 1:
         pid_m = pid // num_pid_n
@@ -19817,18 +22229,30 @@ def a16w16_8wave(
     # (gfx950 has no direct-to-LDS scattering -> extra write swizzle). Net: this
     # padded layout is the fastest option and still beats vendor -- the stall is the
     # price of the cheap direct-to-LDS write on a small square tile.
-    a_top_bases: tl.constexpr = (_A_BASES_256 if TOP_M == 128 else _A_BASES_128)
-    a_bot_bases: tl.constexpr = (_A_BASES_256 if BOTTOM_M == 128 else _A_BASES_128)
+    a_top_bases: tl.constexpr = _A_BASES_256 if TOP_M == 128 else _A_BASES_128
+    a_bot_bases: tl.constexpr = _A_BASES_256 if BOTTOM_M == 128 else _A_BASES_128
     b_bases: tl.constexpr = _B_BASES_256 if BLOCK_N == 256 else _B_BASES_128
-    a_top_shared: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases([(512, 16)], a_top_bases,
-                                                                              [TOP_M, BLOCK_K])
-    a_bot_shared: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases([(512, 16)], a_bot_bases,
-                                                                              [BOTTOM_M, BLOCK_K])
-    b_shared: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases([(512, 16)], b_bases, [BLOCK_K, HALF_N])
-    smem_a_top = tlx.local_alloc((TOP_M, BLOCK_K), tlx.dtype_of(a_ptr), 2, layout=a_top_shared)
-    smem_a_bot = tlx.local_alloc((BOTTOM_M, BLOCK_K), tlx.dtype_of(a_ptr), 2, layout=a_bot_shared)
-    smem_b_left = tlx.local_alloc((BLOCK_K, HALF_N), tlx.dtype_of(b_ptr), 2, layout=b_shared)
-    smem_b_right = tlx.local_alloc((BLOCK_K, HALF_N), tlx.dtype_of(b_ptr), 2, layout=b_shared)
+    a_top_shared: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+        [(512, 16)], a_top_bases, [TOP_M, BLOCK_K]
+    )
+    a_bot_shared: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+        [(512, 16)], a_bot_bases, [BOTTOM_M, BLOCK_K]
+    )
+    b_shared: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+        [(512, 16)], b_bases, [BLOCK_K, HALF_N]
+    )
+    smem_a_top = tlx.local_alloc(
+        (TOP_M, BLOCK_K), tlx.dtype_of(a_ptr), 2, layout=a_top_shared
+    )
+    smem_a_bot = tlx.local_alloc(
+        (BOTTOM_M, BLOCK_K), tlx.dtype_of(a_ptr), 2, layout=a_bot_shared
+    )
+    smem_b_left = tlx.local_alloc(
+        (BLOCK_K, HALF_N), tlx.dtype_of(b_ptr), 2, layout=b_shared
+    )
+    smem_b_right = tlx.local_alloc(
+        (BLOCK_K, HALF_N), tlx.dtype_of(b_ptr), 2, layout=b_shared
+    )
 
     # The direct-to-LDS buffer_load write is coalesced only when each offset
     # tensor's #linear layout matches the swizzled LDS layout above. We pin only
@@ -19919,7 +22343,9 @@ def a16w16_8wave(
     if HAS_N_TAIL:
         b_right_mask = tl.broadcast_to(offs_bn_right[None, :] < N, b_right_off.shape)
     else:
-        b_right_mask = tl.broadcast_to((offs_bn[None, :] + HALF_N) < N, b_right_off.shape)
+        b_right_mask = tl.broadcast_to(
+            (offs_bn[None, :] + HALF_N) < N, b_right_off.shape
+        )
     # Keep this pipeline inline: its K-contiguous B producer layout is inferred
     # together with the bank-conflict-free LDS layout. Moving it through a JIT
     # helper boundary loses that relationship on current layout propagation.
@@ -20151,31 +22577,55 @@ def a16w16_8wave(
     # to C = sum_k A*B), so this is correct for arbitrary K. Runs 0-2 iterations;
     # the whole-tile even hot path (n_pipe*BLOCK_K == K) skips it entirely.
     if HAS_REGISTER_TAIL:
-        offs_am_bot = (pid_m * BLOCK_M + TOP_M + tl.arange(0, BOTTOM_M))
+        offs_am_bot = pid_m * BLOCK_M + TOP_M + tl.arange(0, BOTTOM_M)
         offs_bn_right = offs_bn + HALF_N
         for kk in tl.range(
-                n_pipe * BLOCK_K,
-                split_ks,
-                BLOCK_K,
-                num_stages=1,
+            n_pipe * BLOCK_K,
+            split_ks,
+            BLOCK_K,
+            num_stages=1,
         ):
             offs_kt = kk + offs_k
             k_mask = offs_kt < split_ks
-            a_top_t = tl.load(a_ptr + ak_split + offs_am[:, None] * stride_am + offs_kt[None, :] * stride_ak,
-                              mask=(offs_am[:, None] < M) & k_mask[None, :], other=0.0)
-            a_bot_t = tl.load(a_ptr + ak_split + offs_am_bot[:, None] * stride_am + offs_kt[None, :] * stride_ak,
-                              mask=(offs_am_bot[:, None] < M) & k_mask[None, :], other=0.0)
-            b_left_t = tl.load(b_ptr + bk_split + offs_kt[:, None] * stride_bk + offs_bn[None, :] * stride_bn,
-                               mask=k_mask[:, None] & (offs_bn[None, :] < N), other=0.0)
-            b_right_t = tl.load(b_ptr + bk_split + offs_kt[:, None] * stride_bk + offs_bn_right[None, :] * stride_bn,
-                                mask=k_mask[:, None] & (offs_bn_right[None, :] < N), other=0.0)
+            a_top_t = tl.load(
+                a_ptr
+                + ak_split
+                + offs_am[:, None] * stride_am
+                + offs_kt[None, :] * stride_ak,
+                mask=(offs_am[:, None] < M) & k_mask[None, :],
+                other=0.0,
+            )
+            a_bot_t = tl.load(
+                a_ptr
+                + ak_split
+                + offs_am_bot[:, None] * stride_am
+                + offs_kt[None, :] * stride_ak,
+                mask=(offs_am_bot[:, None] < M) & k_mask[None, :],
+                other=0.0,
+            )
+            b_left_t = tl.load(
+                b_ptr
+                + bk_split
+                + offs_kt[:, None] * stride_bk
+                + offs_bn[None, :] * stride_bn,
+                mask=k_mask[:, None] & (offs_bn[None, :] < N),
+                other=0.0,
+            )
+            b_right_t = tl.load(
+                b_ptr
+                + bk_split
+                + offs_kt[:, None] * stride_bk
+                + offs_bn_right[None, :] * stride_bn,
+                mask=k_mask[:, None] & (offs_bn_right[None, :] < N),
+                other=0.0,
+            )
             acc_tl = tl.dot(a_top_t, b_left_t, acc_tl)
             acc_bl = tl.dot(a_bot_t, b_left_t, acc_bl)
             acc_tr = tl.dot(a_top_t, b_right_t, acc_tr)
             acc_br = tl.dot(a_bot_t, b_right_t, acc_br)
 
     offs_cm_top = pid_m * BLOCK_M + tl.arange(0, TOP_M)
-    offs_cm_bot = (pid_m * BLOCK_M + TOP_M + tl.arange(0, BOTTOM_M))
+    offs_cm_bot = pid_m * BLOCK_M + TOP_M + tl.arange(0, BOTTOM_M)
     offs_cn_left = pid_n * BLOCK_N + tl.arange(0, HALF_N)
     offs_cn_right = offs_cn_left + HALF_N
     m_top = offs_cm_top[:, None] < M
@@ -20199,7 +22649,9 @@ def a16w16_8wave(
 
     if SPLIT_K == 1 and not DEFER_EPILOGUE:
         if ADD_BIAS:
-            if stride_bias_m == 0 and ((M >= 8192 and N <= 5120) or (M == 2048 and N == 40192)):
+            if stride_bias_m == 0 and (
+                (M >= 8192 and N <= 5120) or (M == 2048 and N == 40192)
+            ):
                 bias_left = tl.load(
                     bias_ptr + stride_bias_n * offs_cn_left,
                     mask=offs_cn_left < N,
@@ -20216,22 +22668,30 @@ def a16w16_8wave(
                 acc_br += bias_right
             else:
                 acc_tl += tl.load(
-                    bias_ptr + stride_bias_m * offs_cm_top[:, None] + stride_bias_n * offs_cn_left[None, :],
+                    bias_ptr
+                    + stride_bias_m * offs_cm_top[:, None]
+                    + stride_bias_n * offs_cn_left[None, :],
                     mask=m_top & n_left,
                     other=0.0,
                 ).to(tl.float32)
                 acc_bl += tl.load(
-                    bias_ptr + stride_bias_m * offs_cm_bot[:, None] + stride_bias_n * offs_cn_left[None, :],
+                    bias_ptr
+                    + stride_bias_m * offs_cm_bot[:, None]
+                    + stride_bias_n * offs_cn_left[None, :],
                     mask=m_bot & n_left,
                     other=0.0,
                 ).to(tl.float32)
                 acc_tr += tl.load(
-                    bias_ptr + stride_bias_m * offs_cm_top[:, None] + stride_bias_n * offs_cn_right[None, :],
+                    bias_ptr
+                    + stride_bias_m * offs_cm_top[:, None]
+                    + stride_bias_n * offs_cn_right[None, :],
                     mask=m_top & n_right,
                     other=0.0,
                 ).to(tl.float32)
                 acc_br += tl.load(
-                    bias_ptr + stride_bias_m * offs_cm_bot[:, None] + stride_bias_n * offs_cn_right[None, :],
+                    bias_ptr
+                    + stride_bias_m * offs_cm_bot[:, None]
+                    + stride_bias_n * offs_cn_right[None, :],
                     mask=m_bot & n_right,
                     other=0.0,
                 ).to(tl.float32)
@@ -20283,8 +22743,12 @@ def a16w16_8wave(
             # Stop the wide epilogue-store layout from propagating backward
             # through the extracted tile function. Split-K and the 128 tile keep
             # the original inferred accumulator layout.
-            acc_layout: tl.constexpr = tlx.amd_mfma_layout(version=4, instr_shape=[16, 16, 32], transposed=True,
-                                                           warps_per_cta=[2, 4])
+            acc_layout: tl.constexpr = tlx.amd_mfma_layout(
+                version=4,
+                instr_shape=[16, 16, 32],
+                transposed=True,
+                warps_per_cta=[2, 4],
+            )
             acc_tl = tlx.require_layout(acc_tl, acc_layout, pin=False)
             acc_bl = tlx.require_layout(acc_bl, acc_layout, pin=False)
             acc_tr = tlx.require_layout(acc_tr, acc_layout, pin=False)
@@ -20301,9 +22765,15 @@ def a16w16_8wave(
             # a wide dwordx4. Fails compilation if a future change drops the pin.
             tlx.assert_same_layout(c_tl, L)
             tl.store(c_ptr + c_top_left, c_tl, mask=m_top & n_left)
-            tl.store(c_ptr + c_bot_left, tlx.require_layout(c_bl, L), mask=m_bot & n_left)
-            tl.store(c_ptr + c_top_right, tlx.require_layout(c_tr, L), mask=m_top & n_right)
-            tl.store(c_ptr + c_bot_right, tlx.require_layout(c_br, L), mask=m_bot & n_right)
+            tl.store(
+                c_ptr + c_bot_left, tlx.require_layout(c_bl, L), mask=m_bot & n_left
+            )
+            tl.store(
+                c_ptr + c_top_right, tlx.require_layout(c_tr, L), mask=m_top & n_right
+            )
+            tl.store(
+                c_ptr + c_bot_right, tlx.require_layout(c_br, L), mask=m_bot & n_right
+            )
         else:
             tl.store(c_ptr + c_top_left, c_tl, mask=m_top & n_left)
             tl.store(c_ptr + c_bot_left, c_bl, mask=m_bot & n_left)
@@ -20314,21 +22784,61 @@ def a16w16_8wave(
         # (rows [split_id*M, split_id*M+M)). Mask stays in relative-M coords; the
         # row offset is added only to the store index.
         rb = split_id * M
-        tl.store(workspace_ptr + stride_cm * (rb + offs_cm_top)[:, None] + stride_cn * offs_cn_left[None, :], acc_tl,
-                 mask=m_top & n_left)
-        tl.store(workspace_ptr + stride_cm * (rb + offs_cm_bot)[:, None] + stride_cn * offs_cn_left[None, :], acc_bl,
-                 mask=m_bot & n_left)
-        tl.store(workspace_ptr + stride_cm * (rb + offs_cm_top)[:, None] + stride_cn * offs_cn_right[None, :], acc_tr,
-                 mask=m_top & n_right)
-        tl.store(workspace_ptr + stride_cm * (rb + offs_cm_bot)[:, None] + stride_cn * offs_cn_right[None, :], acc_br,
-                 mask=m_bot & n_right)
+        tl.store(
+            workspace_ptr
+            + stride_cm * (rb + offs_cm_top)[:, None]
+            + stride_cn * offs_cn_left[None, :],
+            acc_tl,
+            mask=m_top & n_left,
+        )
+        tl.store(
+            workspace_ptr
+            + stride_cm * (rb + offs_cm_bot)[:, None]
+            + stride_cn * offs_cn_left[None, :],
+            acc_bl,
+            mask=m_bot & n_left,
+        )
+        tl.store(
+            workspace_ptr
+            + stride_cm * (rb + offs_cm_top)[:, None]
+            + stride_cn * offs_cn_right[None, :],
+            acc_tr,
+            mask=m_top & n_right,
+        )
+        tl.store(
+            workspace_ptr
+            + stride_cm * (rb + offs_cm_bot)[:, None]
+            + stride_cn * offs_cn_right[None, :],
+            acc_br,
+            mask=m_bot & n_right,
+        )
 
 
 @triton.jit
-def _matmul_full_tile(a_ptr, b_ptr, c_ptr, smem_a_top, smem_a_bot, smem_b_left, smem_b_right, pid_m, pid_n, K,
-                      stride_am, stride_ak, stride_bk, stride_bn, stride_cm, stride_cn, BLOCK_M: tl.constexpr,
-                      BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr, K_PIPE_STEPS: tl.constexpr,
-                      HAS_K_TAIL: tl.constexpr, c_layout: tl.constexpr):
+def _matmul_full_tile(
+    a_ptr,
+    b_ptr,
+    c_ptr,
+    smem_a_top,
+    smem_a_bot,
+    smem_b_left,
+    smem_b_right,
+    pid_m,
+    pid_n,
+    K,
+    stride_am,
+    stride_ak,
+    stride_bk,
+    stride_bn,
+    stride_cm,
+    stride_cn,
+    BLOCK_M: tl.constexpr,
+    BLOCK_N: tl.constexpr,
+    BLOCK_K: tl.constexpr,
+    K_PIPE_STEPS: tl.constexpr,
+    HAS_K_TAIL: tl.constexpr,
+    c_layout: tl.constexpr,
+):
     """Compute and store one complete output tile."""
     HALF_M: tl.constexpr = BLOCK_M // 2
     HALF_N: tl.constexpr = BLOCK_N // 2
@@ -20343,39 +22853,83 @@ def _matmul_full_tile(a_ptr, b_ptr, c_ptr, smem_a_top, smem_a_bot, smem_b_left, 
     a_bot_off = offs_m_bot[:, None] * stride_am + offs_k[None, :] * stride_ak
     b_left_off = offs_k[:, None] * stride_bk + offs_n_left[None, :] * stride_bn
     b_right_off = offs_k[:, None] * stride_bk + offs_n_right[None, :] * stride_bn
-    acc_tl, acc_bl, acc_tr, acc_br = matmul_tile(a_ptr, b_ptr, smem_a_top, smem_a_bot, smem_b_left, smem_b_right,
-                                                 a_top_off, a_bot_off, b_left_off, b_right_off, 0, 0, K_PIPE_STEPS,
-                                                 stride_ak, stride_bk, BLOCK_M, BLOCK_N, BLOCK_K)
+    acc_tl, acc_bl, acc_tr, acc_br = matmul_tile(
+        a_ptr,
+        b_ptr,
+        smem_a_top,
+        smem_a_bot,
+        smem_b_left,
+        smem_b_right,
+        a_top_off,
+        a_bot_off,
+        b_left_off,
+        b_right_off,
+        0,
+        0,
+        K_PIPE_STEPS,
+        stride_ak,
+        stride_bk,
+        BLOCK_M,
+        BLOCK_N,
+        BLOCK_K,
+    )
     if HAS_K_TAIL:
         # Mask odd full and/or partial K64 steps left after the even pipelined prefix.
         for kk in tl.range(K_PIPE_STEPS * BLOCK_K, K, BLOCK_K, num_stages=1):
             offs_kt = kk + offs_k
             k_mask = offs_kt < K
-            a_top = tl.load(a_ptr + offs_m_top[:, None] * stride_am + offs_kt[None, :] * stride_ak,
-                            mask=k_mask[None, :], other=0.0)
-            a_bot = tl.load(a_ptr + offs_m_bot[:, None] * stride_am + offs_kt[None, :] * stride_ak,
-                            mask=k_mask[None, :], other=0.0)
-            b_left = tl.load(b_ptr + offs_kt[:, None] * stride_bk + offs_n_left[None, :] * stride_bn,
-                             mask=k_mask[:, None], other=0.0)
-            b_right = tl.load(b_ptr + offs_kt[:, None] * stride_bk + offs_n_right[None, :] * stride_bn,
-                              mask=k_mask[:, None], other=0.0)
+            a_top = tl.load(
+                a_ptr + offs_m_top[:, None] * stride_am + offs_kt[None, :] * stride_ak,
+                mask=k_mask[None, :],
+                other=0.0,
+            )
+            a_bot = tl.load(
+                a_ptr + offs_m_bot[:, None] * stride_am + offs_kt[None, :] * stride_ak,
+                mask=k_mask[None, :],
+                other=0.0,
+            )
+            b_left = tl.load(
+                b_ptr + offs_kt[:, None] * stride_bk + offs_n_left[None, :] * stride_bn,
+                mask=k_mask[:, None],
+                other=0.0,
+            )
+            b_right = tl.load(
+                b_ptr
+                + offs_kt[:, None] * stride_bk
+                + offs_n_right[None, :] * stride_bn,
+                mask=k_mask[:, None],
+                other=0.0,
+            )
             acc_tl = tl.dot(a_top, b_left, acc_tl)
             acc_bl = tl.dot(a_bot, b_left, acc_bl)
             acc_tr = tl.dot(a_top, b_right, acc_tr)
             acc_br = tl.dot(a_bot, b_right, acc_br)
     et: tl.constexpr = c_ptr.dtype.element_ty
-    tl.store(c_ptr + offs_m_top[:, None] * stride_cm + offs_n_left[None, :] * stride_cn,
-             tlx.require_layout(acc_tl.to(et), c_layout))
-    tl.store(c_ptr + offs_m_bot[:, None] * stride_cm + offs_n_left[None, :] * stride_cn,
-             tlx.require_layout(acc_bl.to(et), c_layout))
-    tl.store(c_ptr + offs_m_top[:, None] * stride_cm + offs_n_right[None, :] * stride_cn,
-             tlx.require_layout(acc_tr.to(et), c_layout))
-    tl.store(c_ptr + offs_m_bot[:, None] * stride_cm + offs_n_right[None, :] * stride_cn,
-             tlx.require_layout(acc_br.to(et), c_layout))
+    tl.store(
+        c_ptr + offs_m_top[:, None] * stride_cm + offs_n_left[None, :] * stride_cn,
+        tlx.require_layout(acc_tl.to(et), c_layout),
+    )
+    tl.store(
+        c_ptr + offs_m_bot[:, None] * stride_cm + offs_n_left[None, :] * stride_cn,
+        tlx.require_layout(acc_bl.to(et), c_layout),
+    )
+    tl.store(
+        c_ptr + offs_m_top[:, None] * stride_cm + offs_n_right[None, :] * stride_cn,
+        tlx.require_layout(acc_tr.to(et), c_layout),
+    )
+    tl.store(
+        c_ptr + offs_m_bot[:, None] * stride_cm + offs_n_right[None, :] * stride_cn,
+        tlx.require_layout(acc_br.to(et), c_layout),
+    )
 
 
 @triton.jit
-def _grouped_tile_coords(tile_id, NUM_PID_M: tl.constexpr, NUM_PID_N: tl.constexpr, GROUP_SIZE_M: tl.constexpr):
+def _grouped_tile_coords(
+    tile_id,
+    NUM_PID_M: tl.constexpr,
+    NUM_PID_N: tl.constexpr,
+    GROUP_SIZE_M: tl.constexpr,
+):
     """Map a linear tile ID to the grouped M-major output grid."""
     tiles_per_group: tl.constexpr = GROUP_SIZE_M * NUM_PID_N
     group_id = tile_id // tiles_per_group
@@ -20406,22 +22960,58 @@ def _reduce_and_store_streamk_quadrant(
     c_layout: tl.constexpr,
 ):
     """Reduce one quadrant across a tile's contributors and store it."""
-    acc = tlx.require_layout(tl.load(partials_ptr + first_contributor * tile_elems + partial_off, cache_modifier=".cv"),
-                             acc_layout, pin=False)
+    acc = tlx.require_layout(
+        tl.load(
+            partials_ptr + first_contributor * tile_elems + partial_off,
+            cache_modifier=".cv",
+        ),
+        acc_layout,
+        pin=False,
+    )
     for peer in range(1, num_contributors):
         acc += tlx.require_layout(
-            tl.load(partials_ptr + (first_contributor + peer) * tile_elems + partial_off, cache_modifier=".cv"),
-            acc_layout, pin=False)
+            tl.load(
+                partials_ptr + (first_contributor + peer) * tile_elems + partial_off,
+                cache_modifier=".cv",
+            ),
+            acc_layout,
+            pin=False,
+        )
     tl.store(c_ptrs, tlx.require_layout(acc.to(c_ptrs.dtype.element_ty), c_layout))
 
 
 @triton.jit
-def streamk_kernel(a_ptr, b_ptr, c_ptr, partials_ptr, locks_ptr, ready_value, K, stride_am, stride_ak, stride_bk,
-                   stride_bn, stride_cm, stride_cn, BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
-                   NUM_XCDS: tl.constexpr, NUM_CU: tl.constexpr, NUM_PROGRAMS: tl.constexpr, HAS_STREAMK: tl.constexpr,
-                   NUM_FULL_TILES: tl.constexpr, HAS_K_TAIL: tl.constexpr, NUM_PID_M: tl.constexpr,
-                   NUM_PID_N: tl.constexpr, GROUP_SIZE_M: tl.constexpr, K_PIPE_STEPS: tl.constexpr,
-                   K_PIPE_PAIRS: tl.constexpr, UNITS_PER_PROGRAM: tl.constexpr, REMAINDER_UNITS: tl.constexpr):
+def streamk_kernel(
+    a_ptr,
+    b_ptr,
+    c_ptr,
+    partials_ptr,
+    locks_ptr,
+    ready_value,
+    K,
+    stride_am,
+    stride_ak,
+    stride_bk,
+    stride_bn,
+    stride_cm,
+    stride_cn,
+    BLOCK_M: tl.constexpr,
+    BLOCK_N: tl.constexpr,
+    BLOCK_K: tl.constexpr,
+    NUM_XCDS: tl.constexpr,
+    NUM_CU: tl.constexpr,
+    NUM_PROGRAMS: tl.constexpr,
+    HAS_STREAMK: tl.constexpr,
+    NUM_FULL_TILES: tl.constexpr,
+    HAS_K_TAIL: tl.constexpr,
+    NUM_PID_M: tl.constexpr,
+    NUM_PID_N: tl.constexpr,
+    GROUP_SIZE_M: tl.constexpr,
+    K_PIPE_STEPS: tl.constexpr,
+    K_PIPE_PAIRS: tl.constexpr,
+    UNITS_PER_PROGRAM: tl.constexpr,
+    REMAINDER_UNITS: tl.constexpr,
+):
     """Persistent full tiles plus owner or distributed Stream-K fixup."""
     tl.static_assert(not HAS_STREAMK or partials_ptr.dtype.element_ty == tl.float32)
     pid = tl.program_id(0)
@@ -20429,17 +23019,26 @@ def streamk_kernel(a_ptr, b_ptr, c_ptr, partials_ptr, locks_ptr, ready_value, K,
     # When every flattened interval is one equal segment of one tile, all
     # contributors can participate in fixup instead of serializing it in the
     # tile owner. This is a reduction optimization, not a separate schedule.
-    DISTRIBUTED_FIXUP: tl.constexpr = (HAS_STREAMK and NUM_FULL_TILES == NUM_PROGRAMS and REMAINDER_UNITS == 0
-                                       and K_PIPE_PAIRS % max(UNITS_PER_PROGRAM, 1) == 0
-                                       and (contributors_per_tile == 2 or contributors_per_tile == 4))
+    DISTRIBUTED_FIXUP: tl.constexpr = (
+        HAS_STREAMK
+        and NUM_FULL_TILES == NUM_PROGRAMS
+        and REMAINDER_UNITS == 0
+        and K_PIPE_PAIRS % max(UNITS_PER_PROGRAM, 1) == 0
+        and (contributors_per_tile == 2 or contributors_per_tile == 4)
+    )
     HALF_M: tl.constexpr = BLOCK_M // 2
     HALF_N: tl.constexpr = BLOCK_N // 2
-    acc_layout: tl.constexpr = tlx.amd_mfma_layout(version=4, instr_shape=[16, 16, 32], transposed=True,
-                                                   warps_per_cta=[2, 4])
+    acc_layout: tl.constexpr = tlx.amd_mfma_layout(
+        version=4, instr_shape=[16, 16, 32], transposed=True, warps_per_cta=[2, 4]
+    )
     a_bases: tl.constexpr = _A_BASES_256 if BLOCK_M == 256 else _A_BASES_128
     b_bases: tl.constexpr = _B_BASES_256 if BLOCK_N == 256 else _B_BASES_128
-    a_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases([(512, 16)], a_bases, [HALF_M, BLOCK_K])
-    b_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases([(512, 16)], b_bases, [BLOCK_K, HALF_N])
+    a_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+        [(512, 16)], a_bases, [HALF_M, BLOCK_K]
+    )
+    b_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+        [(512, 16)], b_bases, [BLOCK_K, HALF_N]
+    )
     et: tl.constexpr = a_ptr.dtype.element_ty
     smem_a_top = tlx.local_alloc((HALF_M, BLOCK_K), et, 2, layout=a_layout)
     smem_a_bot = tlx.local_alloc((HALF_M, BLOCK_K), et, 2, layout=a_layout)
@@ -20448,7 +23047,9 @@ def streamk_kernel(a_ptr, b_ptr, c_ptr, partials_ptr, locks_ptr, ready_value, K,
     offs_m = tl.arange(0, HALF_M)
     offs_n = tl.arange(0, HALF_N)
     offs_k = tl.arange(0, BLOCK_K)
-    C: tl.constexpr = _C_STORE_SIMD_LAYOUT if BLOCK_M == 256 and BLOCK_N == 256 else acc_layout
+    C: tl.constexpr = (
+        _C_STORE_SIMD_LAYOUT if BLOCK_M == 256 and BLOCK_N == 256 else acc_layout
+    )
     tile_elems: tl.constexpr = BLOCK_M * BLOCK_N
     partial_tl_off = offs_m[:, None] * BLOCK_N + offs_n[None, :]
     partial_bl_off = partial_tl_off + HALF_M * BLOCK_N
@@ -20466,9 +23067,30 @@ def streamk_kernel(a_ptr, b_ptr, c_ptr, partials_ptr, locks_ptr, ready_value, K,
         # Fast path: each Stream-K program owns one full tile, so no loop is needed.
         head_pid_m = stream_pid % NUM_PID_M
         head_pid_n = stream_pid // NUM_PID_M
-        _matmul_full_tile(a_ptr, b_ptr, c_ptr, smem_a_top, smem_a_bot, smem_b_left, smem_b_right, head_pid_m,
-                          head_pid_n, K, stride_am, stride_ak, stride_bk, stride_bn, stride_cm, stride_cn, BLOCK_M,
-                          BLOCK_N, BLOCK_K, K_PIPE_STEPS, HAS_K_TAIL, C)
+        _matmul_full_tile(
+            a_ptr,
+            b_ptr,
+            c_ptr,
+            smem_a_top,
+            smem_a_bot,
+            smem_b_left,
+            smem_b_right,
+            head_pid_m,
+            head_pid_n,
+            K,
+            stride_am,
+            stride_ak,
+            stride_bk,
+            stride_bn,
+            stride_cm,
+            stride_cn,
+            BLOCK_M,
+            BLOCK_N,
+            BLOCK_K,
+            K_PIPE_STEPS,
+            HAS_K_TAIL,
+            C,
+        )
     else:
         # General path for both persistent and generic Stream-K.
         pids_per_xcd: tl.constexpr = (NUM_FULL_TILES + NUM_XCDS - 1) // NUM_XCDS
@@ -20480,11 +23102,38 @@ def streamk_kernel(a_ptr, b_ptr, c_ptr, partials_ptr, locks_ptr, ready_value, K,
             if xcd < tall_xcds:
                 tile_id = xcd * pids_per_xcd + local_pid
             else:
-                tile_id = (tall_xcds * pids_per_xcd + (xcd - tall_xcds) * (pids_per_xcd - 1) + local_pid)
-            pid_m, pid_n = _grouped_tile_coords(tile_id, NUM_PID_M, NUM_PID_N, GROUP_SIZE_M)
-            _matmul_full_tile(a_ptr, b_ptr, c_ptr, smem_a_top, smem_a_bot, smem_b_left, smem_b_right, pid_m, pid_n, K,
-                              stride_am, stride_ak, stride_bk, stride_bn, stride_cm, stride_cn, BLOCK_M, BLOCK_N,
-                              BLOCK_K, K_PIPE_STEPS, HAS_K_TAIL, C)
+                tile_id = (
+                    tall_xcds * pids_per_xcd
+                    + (xcd - tall_xcds) * (pids_per_xcd - 1)
+                    + local_pid
+                )
+            pid_m, pid_n = _grouped_tile_coords(
+                tile_id, NUM_PID_M, NUM_PID_N, GROUP_SIZE_M
+            )
+            _matmul_full_tile(
+                a_ptr,
+                b_ptr,
+                c_ptr,
+                smem_a_top,
+                smem_a_bot,
+                smem_b_left,
+                smem_b_right,
+                pid_m,
+                pid_n,
+                K,
+                stride_am,
+                stride_ak,
+                stride_bk,
+                stride_bn,
+                stride_cm,
+                stride_cn,
+                BLOCK_M,
+                BLOCK_N,
+                BLOCK_K,
+                K_PIPE_STEPS,
+                HAS_K_TAIL,
+                C,
+            )
     if not HAS_STREAMK:
         return
 
@@ -20496,21 +23145,47 @@ def streamk_kernel(a_ptr, b_ptr, c_ptr, partials_ptr, locks_ptr, ready_value, K,
         contributor_id = stream_pid % contributors_per_tile
         tail_tile = NUM_FULL_TILES + stream_pid // contributors_per_tile
 
-        tail_pid_m, tail_pid_n = _grouped_tile_coords(tail_tile, NUM_PID_M, NUM_PID_N, GROUP_SIZE_M)
+        tail_pid_m, tail_pid_n = _grouped_tile_coords(
+            tail_tile, NUM_PID_M, NUM_PID_N, GROUP_SIZE_M
+        )
         tail_offs_m_top = tail_pid_m * BLOCK_M + offs_m
         tail_offs_m_bot = tail_offs_m_top + HALF_M
         tail_offs_n_left = tail_pid_n * BLOCK_N + offs_n
         tail_offs_n_right = tail_offs_n_left + HALF_N
-        tail_a_top_off = tail_offs_m_top[:, None] * stride_am + offs_k[None, :] * stride_ak
-        tail_a_bot_off = tail_offs_m_bot[:, None] * stride_am + offs_k[None, :] * stride_ak
-        tail_b_left_off = offs_k[:, None] * stride_bk + tail_offs_n_left[None, :] * stride_bn
-        tail_b_right_off = offs_k[:, None] * stride_bk + tail_offs_n_right[None, :] * stride_bn
+        tail_a_top_off = (
+            tail_offs_m_top[:, None] * stride_am + offs_k[None, :] * stride_ak
+        )
+        tail_a_bot_off = (
+            tail_offs_m_bot[:, None] * stride_am + offs_k[None, :] * stride_ak
+        )
+        tail_b_left_off = (
+            offs_k[:, None] * stride_bk + tail_offs_n_left[None, :] * stride_bn
+        )
+        tail_b_right_off = (
+            offs_k[:, None] * stride_bk + tail_offs_n_right[None, :] * stride_bn
+        )
         segment_k_steps: tl.constexpr = UNITS_PER_PROGRAM * 2
         segment_k_offset = contributor_id * segment_k_steps * BLOCK_K
-        acc_tl, acc_bl, acc_tr, acc_br = matmul_tile(a_ptr, b_ptr, smem_a_top, smem_a_bot, smem_b_left, smem_b_right,
-                                                     tail_a_top_off, tail_a_bot_off, tail_b_left_off, tail_b_right_off,
-                                                     segment_k_offset * stride_ak, segment_k_offset * stride_bk,
-                                                     segment_k_steps, stride_ak, stride_bk, BLOCK_M, BLOCK_N, BLOCK_K)
+        acc_tl, acc_bl, acc_tr, acc_br = matmul_tile(
+            a_ptr,
+            b_ptr,
+            smem_a_top,
+            smem_a_bot,
+            smem_b_left,
+            smem_b_right,
+            tail_a_top_off,
+            tail_a_bot_off,
+            tail_b_left_off,
+            tail_b_right_off,
+            segment_k_offset * stride_ak,
+            segment_k_offset * stride_bk,
+            segment_k_steps,
+            stride_ak,
+            stride_bk,
+            BLOCK_M,
+            BLOCK_N,
+            BLOCK_K,
+        )
 
         # Pin and publish all four partial quadrants before any contributor waits.
         # This avoids cyclic dependencies and lets the MFMA accumulators die before
@@ -20521,10 +23196,18 @@ def streamk_kernel(a_ptr, b_ptr, c_ptr, partials_ptr, locks_ptr, ready_value, K,
         acc_tr = tlx.require_layout(acc_tr, acc_layout, pin=False)
         acc_br = tlx.require_layout(acc_br, acc_layout, pin=False)
         partial_base = partials_ptr + stream_pid * tile_elems
-        partial_tl_ptr = tlx.require_layout(partial_base + partial_tl_off, acc_layout, pin=False)
-        partial_bl_ptr = tlx.require_layout(partial_base + partial_bl_off, acc_layout, pin=False)
-        partial_tr_ptr = tlx.require_layout(partial_base + partial_tr_off, acc_layout, pin=False)
-        partial_br_ptr = tlx.require_layout(partial_base + partial_br_off, acc_layout, pin=False)
+        partial_tl_ptr = tlx.require_layout(
+            partial_base + partial_tl_off, acc_layout, pin=False
+        )
+        partial_bl_ptr = tlx.require_layout(
+            partial_base + partial_bl_off, acc_layout, pin=False
+        )
+        partial_tr_ptr = tlx.require_layout(
+            partial_base + partial_tr_off, acc_layout, pin=False
+        )
+        partial_br_ptr = tlx.require_layout(
+            partial_base + partial_br_off, acc_layout, pin=False
+        )
         tl.store(partial_tl_ptr, acc_tl, cache_modifier=".wt")
         tl.store(partial_bl_ptr, acc_bl, cache_modifier=".wt")
         tl.store(partial_tr_ptr, acc_tr, cache_modifier=".wt")
@@ -20544,48 +23227,117 @@ def streamk_kernel(a_ptr, b_ptr, c_ptr, partials_ptr, locks_ptr, ready_value, K,
         bottom_right_owner: tl.constexpr = 1 if contributors_per_tile == 2 else 3
         if contributor_id == 0:
             _reduce_and_store_streamk_quadrant(
-                partials_ptr, c_ptr + tail_offs_m_top[:, None] * stride_cm + tail_offs_n_left[None, :] * stride_cn,
-                first_contributor, contributors_per_tile, partial_tl_off, tile_elems, acc_layout, C)
+                partials_ptr,
+                c_ptr
+                + tail_offs_m_top[:, None] * stride_cm
+                + tail_offs_n_left[None, :] * stride_cn,
+                first_contributor,
+                contributors_per_tile,
+                partial_tl_off,
+                tile_elems,
+                acc_layout,
+                C,
+            )
         if contributor_id == bottom_left_owner:
             _reduce_and_store_streamk_quadrant(
-                partials_ptr, c_ptr + tail_offs_m_bot[:, None] * stride_cm + tail_offs_n_left[None, :] * stride_cn,
-                first_contributor, contributors_per_tile, partial_bl_off, tile_elems, acc_layout, C)
+                partials_ptr,
+                c_ptr
+                + tail_offs_m_bot[:, None] * stride_cm
+                + tail_offs_n_left[None, :] * stride_cn,
+                first_contributor,
+                contributors_per_tile,
+                partial_bl_off,
+                tile_elems,
+                acc_layout,
+                C,
+            )
         if contributor_id == top_right_owner:
             _reduce_and_store_streamk_quadrant(
-                partials_ptr, c_ptr + tail_offs_m_top[:, None] * stride_cm + tail_offs_n_right[None, :] * stride_cn,
-                first_contributor, contributors_per_tile, partial_tr_off, tile_elems, acc_layout, C)
+                partials_ptr,
+                c_ptr
+                + tail_offs_m_top[:, None] * stride_cm
+                + tail_offs_n_right[None, :] * stride_cn,
+                first_contributor,
+                contributors_per_tile,
+                partial_tr_off,
+                tile_elems,
+                acc_layout,
+                C,
+            )
         if contributor_id == bottom_right_owner:
             _reduce_and_store_streamk_quadrant(
-                partials_ptr, c_ptr + tail_offs_m_bot[:, None] * stride_cm + tail_offs_n_right[None, :] * stride_cn,
-                first_contributor, contributors_per_tile, partial_br_off, tile_elems, acc_layout, C)
+                partials_ptr,
+                c_ptr
+                + tail_offs_m_bot[:, None] * stride_cm
+                + tail_offs_n_right[None, :] * stride_cn,
+                first_contributor,
+                contributors_per_tile,
+                partial_br_off,
+                tile_elems,
+                acc_layout,
+                C,
+            )
     else:
         # Standard Stream-K fixup path: Divide remaining flattened pairs of K
         # pipeline steps almost evenly across CUs.
         logical_pid = stream_pid
         streamk_base = NUM_FULL_TILES * K_PIPE_PAIRS
-        start_unit = (streamk_base + logical_pid * UNITS_PER_PROGRAM + min(logical_pid, REMAINDER_UNITS))
-        last_unit = (streamk_base + (logical_pid + 1) * UNITS_PER_PROGRAM + min(logical_pid + 1, REMAINDER_UNITS))
+        start_unit = (
+            streamk_base
+            + logical_pid * UNITS_PER_PROGRAM
+            + min(logical_pid, REMAINDER_UNITS)
+        )
+        last_unit = (
+            streamk_base
+            + (logical_pid + 1) * UNITS_PER_PROGRAM
+            + min(logical_pid + 1, REMAINDER_UNITS)
+        )
 
         while start_unit < last_unit:
             tile_id = start_unit // K_PIPE_PAIRS
             tile_start = tile_id * K_PIPE_PAIRS
             tile_end = tile_start + K_PIPE_PAIRS
             segment_end = min(last_unit, tile_end)
-            pid_m, pid_n = _grouped_tile_coords(tile_id, NUM_PID_M, NUM_PID_N, GROUP_SIZE_M)
+            pid_m, pid_n = _grouped_tile_coords(
+                tile_id, NUM_PID_M, NUM_PID_N, GROUP_SIZE_M
+            )
             tile_offs_m_top = pid_m * BLOCK_M + offs_m
             tile_offs_m_bot = tile_offs_m_top + HALF_M
             tile_offs_n_left = pid_n * BLOCK_N + offs_n
             tile_offs_n_right = tile_offs_n_left + HALF_N
-            tile_a_top_off = tile_offs_m_top[:, None] * stride_am + offs_k[None, :] * stride_ak
-            tile_a_bot_off = tile_offs_m_bot[:, None] * stride_am + offs_k[None, :] * stride_ak
-            tile_b_left_off = offs_k[:, None] * stride_bk + tile_offs_n_left[None, :] * stride_bn
-            tile_b_right_off = offs_k[:, None] * stride_bk + tile_offs_n_right[None, :] * stride_bn
+            tile_a_top_off = (
+                tile_offs_m_top[:, None] * stride_am + offs_k[None, :] * stride_ak
+            )
+            tile_a_bot_off = (
+                tile_offs_m_bot[:, None] * stride_am + offs_k[None, :] * stride_ak
+            )
+            tile_b_left_off = (
+                offs_k[:, None] * stride_bk + tile_offs_n_left[None, :] * stride_bn
+            )
+            tile_b_right_off = (
+                offs_k[:, None] * stride_bk + tile_offs_n_right[None, :] * stride_bn
+            )
             k_step = (start_unit - tile_start) * 2 * BLOCK_K
-            acc_tl, acc_bl, acc_tr, acc_br = matmul_tile(a_ptr, b_ptr, smem_a_top, smem_a_bot, smem_b_left,
-                                                         smem_b_right, tile_a_top_off, tile_a_bot_off, tile_b_left_off,
-                                                         tile_b_right_off, k_step * stride_ak, k_step * stride_bk,
-                                                         (segment_end - start_unit) * 2, stride_ak, stride_bk, BLOCK_M,
-                                                         BLOCK_N, BLOCK_K)
+            acc_tl, acc_bl, acc_tr, acc_br = matmul_tile(
+                a_ptr,
+                b_ptr,
+                smem_a_top,
+                smem_a_bot,
+                smem_b_left,
+                smem_b_right,
+                tile_a_top_off,
+                tile_a_bot_off,
+                tile_b_left_off,
+                tile_b_right_off,
+                k_step * stride_ak,
+                k_step * stride_bk,
+                (segment_end - start_unit) * 2,
+                stride_ak,
+                stride_bk,
+                BLOCK_M,
+                BLOCK_N,
+                BLOCK_K,
+            )
             if start_unit != tile_start:
                 # A contributor publishes one partial. Its range can then start
                 # the next tile, so continue instead of returning immediately.
@@ -20594,10 +23346,18 @@ def streamk_kernel(a_ptr, b_ptr, c_ptr, partials_ptr, locks_ptr, ready_value, K,
                 acc_tr = tlx.require_layout(acc_tr, acc_layout, pin=False)
                 acc_br = tlx.require_layout(acc_br, acc_layout, pin=False)
                 base = logical_pid * tile_elems
-                partial_tl_ptr = tlx.require_layout(partials_ptr + base + partial_tl_off, acc_layout, pin=False)
-                partial_bl_ptr = tlx.require_layout(partials_ptr + base + partial_bl_off, acc_layout, pin=False)
-                partial_tr_ptr = tlx.require_layout(partials_ptr + base + partial_tr_off, acc_layout, pin=False)
-                partial_br_ptr = tlx.require_layout(partials_ptr + base + partial_br_off, acc_layout, pin=False)
+                partial_tl_ptr = tlx.require_layout(
+                    partials_ptr + base + partial_tl_off, acc_layout, pin=False
+                )
+                partial_bl_ptr = tlx.require_layout(
+                    partials_ptr + base + partial_bl_off, acc_layout, pin=False
+                )
+                partial_tr_ptr = tlx.require_layout(
+                    partials_ptr + base + partial_tr_off, acc_layout, pin=False
+                )
+                partial_br_ptr = tlx.require_layout(
+                    partials_ptr + base + partial_br_off, acc_layout, pin=False
+                )
                 tl.store(partial_tl_ptr, acc_tl, cache_modifier=".wt")
                 tl.store(partial_bl_ptr, acc_bl, cache_modifier=".wt")
                 tl.store(partial_tr_ptr, acc_tr, cache_modifier=".wt")
@@ -20613,33 +23373,90 @@ def streamk_kernel(a_ptr, b_ptr, c_ptr, partials_ptr, locks_ptr, ready_value, K,
                     _wait_for_streamk_partial(locks_ptr, next_pid, ready_value)
                     peer_base = next_pid * tile_elems
                     acc_tl += tlx.require_layout(
-                        tl.load(partials_ptr + peer_base + partial_tl_off, cache_modifier=".cv"), acc_layout, pin=False)
+                        tl.load(
+                            partials_ptr + peer_base + partial_tl_off,
+                            cache_modifier=".cv",
+                        ),
+                        acc_layout,
+                        pin=False,
+                    )
                     acc_bl += tlx.require_layout(
-                        tl.load(partials_ptr + peer_base + partial_bl_off, cache_modifier=".cv"), acc_layout, pin=False)
+                        tl.load(
+                            partials_ptr + peer_base + partial_bl_off,
+                            cache_modifier=".cv",
+                        ),
+                        acc_layout,
+                        pin=False,
+                    )
                     acc_tr += tlx.require_layout(
-                        tl.load(partials_ptr + peer_base + partial_tr_off, cache_modifier=".cv"), acc_layout, pin=False)
+                        tl.load(
+                            partials_ptr + peer_base + partial_tr_off,
+                            cache_modifier=".cv",
+                        ),
+                        acc_layout,
+                        pin=False,
+                    )
                     acc_br += tlx.require_layout(
-                        tl.load(partials_ptr + peer_base + partial_br_off, cache_modifier=".cv"), acc_layout, pin=False)
+                        tl.load(
+                            partials_ptr + peer_base + partial_br_off,
+                            cache_modifier=".cv",
+                        ),
+                        acc_layout,
+                        pin=False,
+                    )
                     covered_end += UNITS_PER_PROGRAM + (next_pid < REMAINDER_UNITS)
                     next_pid += 1
-                tl.store(c_ptr + tile_offs_m_top[:, None] * stride_cm + tile_offs_n_left[None, :] * stride_cn,
-                         tlx.require_layout(acc_tl.to(et), C))
-                tl.store(c_ptr + tile_offs_m_bot[:, None] * stride_cm + tile_offs_n_left[None, :] * stride_cn,
-                         tlx.require_layout(acc_bl.to(et), C))
-                tl.store(c_ptr + tile_offs_m_top[:, None] * stride_cm + tile_offs_n_right[None, :] * stride_cn,
-                         tlx.require_layout(acc_tr.to(et), C))
-                tl.store(c_ptr + tile_offs_m_bot[:, None] * stride_cm + tile_offs_n_right[None, :] * stride_cn,
-                         tlx.require_layout(acc_br.to(et), C))
+                tl.store(
+                    c_ptr
+                    + tile_offs_m_top[:, None] * stride_cm
+                    + tile_offs_n_left[None, :] * stride_cn,
+                    tlx.require_layout(acc_tl.to(et), C),
+                )
+                tl.store(
+                    c_ptr
+                    + tile_offs_m_bot[:, None] * stride_cm
+                    + tile_offs_n_left[None, :] * stride_cn,
+                    tlx.require_layout(acc_bl.to(et), C),
+                )
+                tl.store(
+                    c_ptr
+                    + tile_offs_m_top[:, None] * stride_cm
+                    + tile_offs_n_right[None, :] * stride_cn,
+                    tlx.require_layout(acc_tr.to(et), C),
+                )
+                tl.store(
+                    c_ptr
+                    + tile_offs_m_bot[:, None] * stride_cm
+                    + tile_offs_n_right[None, :] * stride_cn,
+                    tlx.require_layout(acc_br.to(et), C),
+                )
             start_unit = segment_end
 
 
-_TORCH_TO_TL = {torch.float16: tl.float16, torch.bfloat16: tl.bfloat16, torch.float32: tl.float32}
+_TORCH_TO_TL = {
+    torch.float16: tl.float16,
+    torch.bfloat16: tl.bfloat16,
+    torch.float32: tl.float32,
+}
 
 
 @triton.jit
-def _reduce_k_kernel(workspace_ptr, bias_ptr, c_ptr, M, N, stride_bias_m, stride_bias_n, stride_cm, stride_cn,
-                     SPLIT_K: tl.constexpr, BLOCK_SIZE_M: tl.constexpr, BLOCK_SIZE_N: tl.constexpr,
-                     OUTPUT_DTYPE: tl.constexpr, ADD_BIAS: tl.constexpr):
+def _reduce_k_kernel(
+    workspace_ptr,
+    bias_ptr,
+    c_ptr,
+    M,
+    N,
+    stride_bias_m,
+    stride_bias_n,
+    stride_cm,
+    stride_cn,
+    SPLIT_K: tl.constexpr,
+    BLOCK_SIZE_M: tl.constexpr,
+    BLOCK_SIZE_N: tl.constexpr,
+    OUTPUT_DTYPE: tl.constexpr,
+    ADD_BIAS: tl.constexpr,
+):
     tl.static_assert(workspace_ptr.dtype.element_ty == tl.float32)
     # Sum the SPLIT_K partials (each a contiguous (M, N) slab in workspace) into
     # C with fp32 accumulation. Small tiles (32x32) so small outputs still spawn
@@ -20656,7 +23473,9 @@ def _reduce_k_kernel(workspace_ptr, bias_ptr, c_ptr, M, N, stride_bias_m, stride
         acc += partial.to(tl.float32)
     if ADD_BIAS:
         bias = tl.load(
-            bias_ptr + offs_m[:, None] * stride_bias_m + offs_n[None, :] * stride_bias_n,
+            bias_ptr
+            + offs_m[:, None] * stride_bias_m
+            + offs_n[None, :] * stride_bias_n,
             mask=mask,
             other=0.0,
         )
@@ -20665,24 +23484,26 @@ def _reduce_k_kernel(workspace_ptr, bias_ptr, c_ptr, M, N, stride_bias_m, stride
     tl.store(c_ptr + output_offsets, acc.to(OUTPUT_DTYPE), mask=mask)
 
 
-_PRODUCTION_COMPILED_WAVE_GRID_SHAPES = frozenset({
-    # The first entry is the transposed launch for public 128x70770x192.
-    (70_770, 128, 192),
-    (1_920, 2_304, 8_192),
-    (3_840, 2_304, 8_192),
-    (2_688, 128, 4_416),
-    (8_192, 3_840, 1_024),
-    (10_304, 128, 1_728),
-    (10_752, 128, 2_560),
-    (3_072, 2_304, 4_608),
-    (3_072, 2_304, 5_120),
-    (4_096, 2_048, 6_144),
-    (3_072, 2_048, 6_144),
-    (3_072, 2_048, 6_640),
-    (34_272, 128, 384),
-    (128, 9_216, 7_392),
-    (128, 224, 20_926),
-})
+_PRODUCTION_COMPILED_WAVE_GRID_SHAPES = frozenset(
+    {
+        # The first entry is the transposed launch for public 128x70770x192.
+        (70_770, 128, 192),
+        (1_920, 2_304, 8_192),
+        (3_840, 2_304, 8_192),
+        (2_688, 128, 4_416),
+        (8_192, 3_840, 1_024),
+        (10_304, 128, 1_728),
+        (10_752, 128, 2_560),
+        (3_072, 2_304, 4_608),
+        (3_072, 2_304, 5_120),
+        (4_096, 2_048, 6_144),
+        (3_072, 2_048, 6_144),
+        (3_072, 2_048, 6_640),
+        (34_272, 128, 384),
+        (128, 9_216, 7_392),
+        (128, 224, 20_926),
+    }
+)
 
 
 def _regular_wave_grid_kernel_args(a, b, out):
@@ -20742,12 +23563,20 @@ def _regular_wave_grid_options(plan, split_k):
         "num_stages": 1,
         "matrix_instr_nonkdim": 16,
         "waves_per_eu": plan.get("waves_per_eu", 0),
-        "regclass_priority_trumps_globalness": plan.get("regclass_priority_trumps_globalness", True),
+        "regclass_priority_trumps_globalness": plan.get(
+            "regclass_priority_trumps_globalness", True
+        ),
         "reverse_local_assignment": plan.get("reverse_local_assignment", True),
         "sink_insts_to_avoid_spills": plan.get("sink_insts_to_avoid_spills", False),
-        "disable_unclustered_high_rp_reschedule": plan.get("disable_unclustered_high_rp_reschedule", False),
-        "enable_sched_group_barrier_scheduler": plan.get("enable_sched_group_barrier_scheduler", False),
-        "sched_group_barrier_mfma_per_dwordx4": plan.get("sched_group_barrier_mfma_per_dwordx4", 4),
+        "disable_unclustered_high_rp_reschedule": plan.get(
+            "disable_unclustered_high_rp_reschedule", False
+        ),
+        "enable_sched_group_barrier_scheduler": plan.get(
+            "enable_sched_group_barrier_scheduler", False
+        ),
+        "sched_group_barrier_mfma_per_dwordx4": plan.get(
+            "sched_group_barrier_mfma_per_dwordx4", 4
+        ),
         "llvm_fn_attrs": plan.get("llvm_fn_attrs", ""),
     }
 
@@ -20820,20 +23649,28 @@ def _production_wave_grid_launcher(
             )
             target = workspace
         kernel_args = _regular_wave_grid_kernel_args(a, b, target)
-        reduction = (_wave_grid_reduction_args(workspace, out, m, n, plan) if workspace is not None else None)
+        reduction = (
+            _wave_grid_reduction_args(workspace, out, m, n, plan)
+            if workspace is not None
+            else None
+        )
         if launchers is None:
             with compile_lock:
                 if launchers is None:
                     main = _compile_regular_wave_grid(kernel_args, grid, plan, split_k)
-                    reduce = (_compile_wave_grid_reduction(
-                        reduction[1],
-                        reduction[0],
-                        out,
-                        plan,
-                        split_k,
-                        reduction[2],
-                        reduction[3],
-                    ) if reduction is not None else None)
+                    reduce = (
+                        _compile_wave_grid_reduction(
+                            reduction[1],
+                            reduction[0],
+                            out,
+                            plan,
+                            split_k,
+                            reduction[2],
+                            reduction[3],
+                        )
+                        if reduction is not None
+                        else None
+                    )
                     launchers = main, reduce
         main, reduce = launchers
         main(*kernel_args)
@@ -20881,7 +23718,7 @@ def _lds_split_k_for(grid_mn, K):
 def _fill_with_uneven_split_k(grid_mn, K, split_k):
     """Increase split_k with whole-K64, unevenly sized partitions."""
     exact_fill = grid_mn * split_k
-    if (K % BLOCK_K != 0 or exact_fill >= NUM_CU or exact_fill * 4 >= NUM_CU * 3):
+    if K % BLOCK_K != 0 or exact_fill >= NUM_CU or exact_fill * 4 >= NUM_CU * 3:
         return split_k
     k_tiles = K // BLOCK_K
     max_split = min(
@@ -20927,7 +23764,9 @@ def _needs_i64_offsets(tensor):
     """Return whether this view can address beyond signed i32 byte offsets."""
     if any(stride < 0 for stride in tensor.stride()):
         return True
-    max_element_offset = sum((size - 1) * stride for size, stride in zip(tensor.shape, tensor.stride()))
+    max_element_offset = sum(
+        (size - 1) * stride for size, stride in zip(tensor.shape, tensor.stride())
+    )
     max_byte_offset = max_element_offset * tensor.element_size()
     return max_byte_offset > (1 << 31) - 1
 
@@ -20996,7 +23835,16 @@ def _matmul_plan(M, N, K, dtype):
     return "lds", _lds_plan_for_shape(M, N, K)
 
 
-def _launch_lds(a, b, bias=None, SPLIT_K=None, TILE=None, K_LIMIT=None, DEFER_EPILOGUE=False, out=None):
+def _launch_lds(
+    a,
+    b,
+    bias=None,
+    SPLIT_K=None,
+    TILE=None,
+    K_LIMIT=None,
+    DEFER_EPILOGUE=False,
+    out=None,
+):
     """Launch the shared gfx950 GEMM core, optionally with a fused bias."""
     M, input_k = a.shape
     b_k, N = b.shape
@@ -21004,12 +23852,20 @@ def _launch_lds(a, b, bias=None, SPLIT_K=None, TILE=None, K_LIMIT=None, DEFER_EP
     K = input_k if K_LIMIT is None else K_LIMIT
     assert 0 < K <= input_k, f"K_LIMIT={K} must be in (0, {input_k}]"
     if bias is not None:
-        assert bias.shape == (M, N), f"Bias must expand to ({M}, {N}), got {tuple(bias.shape)}"
-        assert bias.device == a.device, "Bias and matrix operands must be on the same device"
-        assert bias.dtype == a.dtype, "Bias and matrix operands must have the same dtype"
+        assert bias.shape == (M, N), (
+            f"Bias must expand to ({M}, {N}), got {tuple(bias.shape)}"
+        )
+        assert bias.device == a.device, (
+            "Bias and matrix operands must be on the same device"
+        )
+        assert bias.dtype == a.dtype, (
+            "Bias and matrix operands must have the same dtype"
+        )
         if _needs_i64_offsets(bias):
-            raise ValueError("gfx950 inter-wave GEMM bias exceeds signed-i32 byte offsets; "
-                             f"shape={tuple(bias.shape)}, strides={bias.stride()}")
+            raise ValueError(
+                "gfx950 inter-wave GEMM bias exceeds signed-i32 byte offsets; "
+                f"shape={tuple(bias.shape)}, strides={bias.stride()}"
+            )
     if TILE is not None:
         BM, BN = TILE
         grid_mn = triton.cdiv(M, BM) * triton.cdiv(N, BN)
@@ -21024,18 +23880,26 @@ def _launch_lds(a, b, bias=None, SPLIT_K=None, TILE=None, K_LIMIT=None, DEFER_EP
     # boundary. Full BLOCK_K tiles use direct-to-LDS; the remainder is handled by
     # the masked register tail in the kernel.
     if uneven_split_k:
-        assert K % BLOCK_K == 0, (f"Uneven Split-K requires K={K} to be divisible by BLOCK_K={BLOCK_K}")
-    min_ks = ((K // BLOCK_K // SPLIT_K) * BLOCK_K if uneven_split_k else KS)
-    assert min_ks >= 2 * BLOCK_K, (f"K/SPLIT_K={min_ks} must be at least {2 * BLOCK_K}")
-    assert min_ks * a.element_size() % 16 == 0, (f"K/SPLIT_K={min_ks} must preserve 16-byte split alignment")
+        assert K % BLOCK_K == 0, (
+            f"Uneven Split-K requires K={K} to be divisible by BLOCK_K={BLOCK_K}"
+        )
+    min_ks = (K // BLOCK_K // SPLIT_K) * BLOCK_K if uneven_split_k else KS
+    assert min_ks >= 2 * BLOCK_K, f"K/SPLIT_K={min_ks} must be at least {2 * BLOCK_K}"
+    assert min_ks * a.element_size() % 16 == 0, (
+        f"K/SPLIT_K={min_ks} must preserve 16-byte split alignment"
+    )
     c = torch.empty((M, N), device=a.device, dtype=a.dtype) if out is None else out
     GRID_MN = triton.cdiv(M, BM) * triton.cdiv(N, BN)
     if SPLIT_K > 1 or DEFER_EPILOGUE:
         workspace_shape = (SPLIT_K * M, N)
-        workspace_view = torch.empty(workspace_shape, device="meta", dtype=torch.float32)
+        workspace_view = torch.empty(
+            workspace_shape, device="meta", dtype=torch.float32
+        )
         if _needs_i64_offsets(workspace_view):
-            raise ValueError("gfx950 inter-wave GEMM FP32 workspace exceeds signed-i32 byte offsets; "
-                             f"shape={workspace_shape}, SPLIT_K={SPLIT_K}, DEFER_EPILOGUE={DEFER_EPILOGUE}")
+            raise ValueError(
+                "gfx950 inter-wave GEMM FP32 workspace exceeds signed-i32 byte offsets; "
+                f"shape={workspace_shape}, SPLIT_K={SPLIT_K}, DEFER_EPILOGUE={DEFER_EPILOGUE}"
+            )
         # fp32 workspace: partials are stored without a rounding step, so the
         # split-K result matches a single fp32-accumulated GEMM (an fp16 workspace
         # would lose ~1e-1 near cancellation). The reduce sums in fp32 too.
@@ -21048,7 +23912,7 @@ def _launch_lds(a, b, bias=None, SPLIT_K=None, TILE=None, K_LIMIT=None, DEFER_EP
     kernel_output = workspace if SPLIT_K > 1 or DEFER_EPILOGUE else c
     use_i64_c_offsets = _needs_i64_offsets(kernel_output)
     group_size_m, num_xcds = _lds_grid_mapping(M, N, K, a.dtype)
-    a16w16_8wave[(GRID_MN * SPLIT_K, )](
+    a16w16_8wave[(GRID_MN * SPLIT_K,)](
         a,
         b,
         bias_ptr,
@@ -21091,8 +23955,10 @@ def _launch_lds(a, b, bias=None, SPLIT_K=None, TILE=None, K_LIMIT=None, DEFER_EP
         matrix_instr_nonkdim=16,
         # Forbid AGPRs: f32 accumulators write VGPRs directly (packs tighter, no
         # v_accvgpr moves around each mfma). Essential to match the reference perf.
-        llvm_fn_attrs=(("amdgpu-agpr-alloc", "0,0"), ),
-        enable_sched_group_barrier_scheduler=((M, N, K, a.dtype) not in _LDS_DISABLE_SCHEDULER_SHAPES),
+        llvm_fn_attrs=(("amdgpu-agpr-alloc", "0,0"),),
+        enable_sched_group_barrier_scheduler=(
+            (M, N, K, a.dtype) not in _LDS_DISABLE_SCHEDULER_SHAPES
+        ),
     )
     if SPLIT_K > 1:
         # Adaptive reduce tile: small outputs need many small CTAs to fill the CUs;
@@ -21157,13 +24023,15 @@ def _lds_matmul(a, b, SPLIT_K=None):
 
 def _validate_streamk(a, b):
     assert a.is_cuda and b.is_cuda
-    assert a.dtype == b.dtype and a.dtype in (torch.float16, torch.bfloat16),\
+    assert a.dtype == b.dtype and a.dtype in (torch.float16, torch.bfloat16), (
         "streamk_matmul requires matching FP16 or BF16 operands"
+    )
     assert a.ndim == 2 and b.ndim == 2 and a.shape[1] == b.shape[0]
     M, K = a.shape
     _, N = b.shape
-    assert M % BLOCK_M == 0 and N % BLOCK_N == 0,\
+    assert M % BLOCK_M == 0 and N % BLOCK_N == 0, (
         f"M and N must be multiples of {BLOCK_M}"
+    )
     assert K >= MIN_K, f"K must be at least {MIN_K}"
     assert K % (2 * BLOCK_K) == 0, f"K must be a multiple of {2 * BLOCK_K}"
     return M, N, K
@@ -21189,19 +24057,43 @@ def streamk_matmul(a, b):
     # Keep the extracted async pipeline out of an outer multi-wave tile loop;
     # the AMD warp-pipeline pass cannot nest its waits in that region. The
     # data-centric kernel keeps the same pipeline inline for this case.
-    if not schedule["HAS_STREAMK"] and schedule["NUM_FULL_TILES"] > schedule["NUM_PROGRAMS"]:
+    if (
+        not schedule["HAS_STREAMK"]
+        and schedule["NUM_FULL_TILES"] > schedule["NUM_PROGRAMS"]
+    ):
         return _lds_matmul(a, b)
     c = torch.empty((M, N), device=a.device, dtype=a.dtype)
     if schedule["HAS_STREAMK"]:
         partials = torch.empty((NUM_CU, BM, BN), device=a.device, dtype=torch.float32)
-        locks = torch.empty((NUM_CU, ), device=a.device, dtype=torch.int32)
+        locks = torch.empty((NUM_CU,), device=a.device, dtype=torch.int32)
     else:
         partials = locks = c
-    streamk_kernel[(schedule["NUM_PROGRAMS"], )](a, b, c, partials, locks, _READY_VALUE, K, a.stride(0), a.stride(1),
-                                                 b.stride(0), b.stride(1), c.stride(0), c.stride(1), BLOCK_M=BM,
-                                                 BLOCK_N=BN, BLOCK_K=BLOCK_K, NUM_XCDS=NUM_XCDS, NUM_CU=NUM_CU,
-                                                 GROUP_SIZE_M=GROUP_SIZE_M, **schedule, num_warps=NUM_WARPS,
-                                                 num_stages=1, matrix_instr_nonkdim=16, llvm_fn_attrs=_LLVM_ATTRS)
+    streamk_kernel[(schedule["NUM_PROGRAMS"],)](
+        a,
+        b,
+        c,
+        partials,
+        locks,
+        _READY_VALUE,
+        K,
+        a.stride(0),
+        a.stride(1),
+        b.stride(0),
+        b.stride(1),
+        c.stride(0),
+        c.stride(1),
+        BLOCK_M=BM,
+        BLOCK_N=BN,
+        BLOCK_K=BLOCK_K,
+        NUM_XCDS=NUM_XCDS,
+        NUM_CU=NUM_CU,
+        GROUP_SIZE_M=GROUP_SIZE_M,
+        **schedule,
+        num_warps=NUM_WARPS,
+        num_stages=1,
+        matrix_instr_nonkdim=16,
+        llvm_fn_attrs=_LLVM_ATTRS,
+    )
     return c
 
 
@@ -21219,9 +24111,11 @@ _iw_NUM_WARPS = 8
 _iw_GROUP_SIZE_M = 4
 _iw_NUM_XCDS = 8
 
-_iw_MIN_K = (2 * _iw_BLOCK_K)  # pipeline prefetches 2 whole K-tiles; the rest goes to the masked tail
+_iw_MIN_K = (
+    2 * _iw_BLOCK_K
+)  # pipeline prefetches 2 whole K-tiles; the rest goes to the masked tail
 _iw_KERNEL_NAME = "a16w16_8wave"
-_iw_LLVM_ATTRS = (("amdgpu-agpr-alloc", "0,0"), )
+_iw_LLVM_ATTRS = (("amdgpu-agpr-alloc", "0,0"),)
 _iw_READY_VALUE = 3
 
 # Coalesced SIMD layout for a 128x128 fp16 output quadrant.  Keeping the
@@ -21253,7 +24147,9 @@ def _iw_swz_offset_bases(shape, contig_dim):
     cb = int(shape[contig_dim]).bit_length() - 1
     fb = int(shape[free_dim]).bit_length() - 1
     contig = [basis(contig_dim, i) for i in range(cb)]
-    free = [basis(free_dim, i) for i in range(4, fb)] + [basis(free_dim, i) for i in range(min(4, fb))]
+    free = [basis(free_dim, i) for i in range(4, fb)] + [
+        basis(free_dim, i) for i in range(min(4, fb))
+    ]
     return contig + free
 
 
@@ -21272,15 +24168,19 @@ _iw_B_BASES_64 = tl.constexpr(_iw_swz_offset_bases([_iw_BLOCK_K, 32], 0))
 # Direct-to-LDS offset layouts inferred by the aligned 256x256 path. Pinning
 # these keeps a merely 16-byte-aligned leading stride from falling back to a
 # blocked layout that the AMD buffer-load lowering cannot consume.
-_iw_A_OFFSET_LAYOUT_256 = tlx.layout(shape=((8, 8, 8), (8, 2)), stride=((8, 1024, 64), (1, 512)))
-_iw_B_OFFSET_LAYOUT_256 = tlx.layout(shape=((8, 8, 8), (8, 2)), stride=((1024, 16, 1), (128, 8)))
+_iw_A_OFFSET_LAYOUT_256 = tlx.layout(
+    shape=((8, 8, 8), (8, 2)), stride=((8, 1024, 64), (1, 512))
+)
+_iw_B_OFFSET_LAYOUT_256 = tlx.layout(
+    shape=((8, 8, 8), (8, 2)), stride=((1024, 16, 1), (128, 8))
+)
 _iw_A_OFFSET_LAYOUT_64_8W = tlx.layout(
-    shape=((8, 4, 8, 2), (8, )),
-    stride=((8, 1024, 64, 512), (1, )),
+    shape=((8, 4, 8, 2), (8,)),
+    stride=((8, 1024, 64, 512), (1,)),
 )
 _iw_B_OFFSET_LAYOUT_64_8W = tlx.layout(
-    shape=((8, 4, 8, 2), (8, )),
-    stride=((512, 16, 1, 8), (64, )),
+    shape=((8, 4, 8, 2), (8,)),
+    stride=((512, 16, 1, 8), (64,)),
 )
 
 
@@ -21488,8 +24388,12 @@ def _iw_streamk_schedule(M, N, K, block_m=_iw_BLOCK_M, block_n=_iw_BLOCK_N):
     # A sub-wave output grid distributes every K-pair across the resident
     # programs.  Larger grids keep complete device waves data-parallel and
     # distribute only the sparse final wave.
-    use_streamk = (K == k_pipe_steps * _iw_BLOCK_K and (sparse_grid or total_tiles >= _iw_NUM_CU) and streamk_tiles > 0
-                   and total_streamk_units >= _iw_NUM_CU)
+    use_streamk = (
+        K == k_pipe_steps * _iw_BLOCK_K
+        and (sparse_grid or total_tiles >= _iw_NUM_CU)
+        and streamk_tiles > 0
+        and total_streamk_units >= _iw_NUM_CU
+    )
     units_per_program = total_streamk_units // _iw_NUM_CU if use_streamk else 0
     remainder_units = total_streamk_units % _iw_NUM_CU if use_streamk else 0
 
@@ -21560,7 +24464,10 @@ def _iw_a16w16_8wave(
     HAS_HALF_N_TAIL: tl.constexpr = False,
     PIPE_TILES: tl.constexpr = 0,
 ):
-    tl.static_assert((SPLIT_K == 1 and not DEFER_EPILOGUE) or workspace_ptr.dtype.element_ty == tl.float32)
+    tl.static_assert(
+        (SPLIT_K == 1 and not DEFER_EPILOGUE)
+        or workspace_ptr.dtype.element_ty == tl.float32
+    )
     # ── Split-K: grid is GRID_MN*SPLIT_K. Peel off split_id, keep the MN pid for
     # the XCD/group remap below. Each split owns a contiguous K-slice of size KS.
     # We do NOT shift a_ptr/b_ptr (AMD buffer_load builds its resource descriptor
@@ -21606,7 +24513,11 @@ def _iw_a16w16_8wave(
         if xcd < tall_xcds:
             pid = xcd * pids_per_xcd + local_pid
         else:
-            pid = (tall_xcds * pids_per_xcd + (xcd - tall_xcds) * (pids_per_xcd - 1) + local_pid)
+            pid = (
+                tall_xcds * pids_per_xcd
+                + (xcd - tall_xcds) * (pids_per_xcd - 1)
+                + local_pid
+            )
 
     if WORKGROUP_MAPPING > 0:
         # Tensile-style positive blocked workgroup mapping.  Hardware PIDs are
@@ -21663,22 +24574,40 @@ def _iw_a16w16_8wave(
     # price of the cheap direct-to-LDS write on a small square tile.
     a_top_bases: tl.constexpr = _iw_A_BASES_256 if FIRST_M == 128 else _iw_A_BASES_128
     a_bot_bases: tl.constexpr = _iw_A_BASES_256 if SECOND_M == 128 else _iw_A_BASES_128
-    b_left_bases: tl.constexpr = (_iw_B_BASES_256 if FIRST_N == 128 else
-                                  (_iw_B_BASES_128 if FIRST_N == 64 else _iw_B_BASES_64))
-    b_right_bases: tl.constexpr = (_iw_B_BASES_256 if SECOND_N == 128 else
-                                   (_iw_B_BASES_128 if SECOND_N == 64 else _iw_B_BASES_64))
-    a_top_shared: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases([(512, 16)], a_top_bases,
-                                                                              [FIRST_M, _iw_BLOCK_K])
-    a_bot_shared: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases([(512, 16)], a_bot_bases,
-                                                                              [SECOND_M, _iw_BLOCK_K])
-    b_left_shared: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases([(512, 16)], b_left_bases,
-                                                                               [_iw_BLOCK_K, FIRST_N])
-    b_right_shared: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases([(512, 16)], b_right_bases,
-                                                                                [_iw_BLOCK_K, SECOND_N])
-    smem_a_top = tlx.local_alloc((FIRST_M, _iw_BLOCK_K), tlx.dtype_of(a_ptr), 2, layout=a_top_shared)
-    smem_a_bot = tlx.local_alloc((SECOND_M, _iw_BLOCK_K), tlx.dtype_of(a_ptr), 2, layout=a_bot_shared)
-    smem_b_left = tlx.local_alloc((_iw_BLOCK_K, FIRST_N), tlx.dtype_of(b_ptr), 2, layout=b_left_shared)
-    smem_b_right = tlx.local_alloc((_iw_BLOCK_K, SECOND_N), tlx.dtype_of(b_ptr), 2, layout=b_right_shared)
+    b_left_bases: tl.constexpr = (
+        _iw_B_BASES_256
+        if FIRST_N == 128
+        else (_iw_B_BASES_128 if FIRST_N == 64 else _iw_B_BASES_64)
+    )
+    b_right_bases: tl.constexpr = (
+        _iw_B_BASES_256
+        if SECOND_N == 128
+        else (_iw_B_BASES_128 if SECOND_N == 64 else _iw_B_BASES_64)
+    )
+    a_top_shared: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+        [(512, 16)], a_top_bases, [FIRST_M, _iw_BLOCK_K]
+    )
+    a_bot_shared: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+        [(512, 16)], a_bot_bases, [SECOND_M, _iw_BLOCK_K]
+    )
+    b_left_shared: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+        [(512, 16)], b_left_bases, [_iw_BLOCK_K, FIRST_N]
+    )
+    b_right_shared: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+        [(512, 16)], b_right_bases, [_iw_BLOCK_K, SECOND_N]
+    )
+    smem_a_top = tlx.local_alloc(
+        (FIRST_M, _iw_BLOCK_K), tlx.dtype_of(a_ptr), 2, layout=a_top_shared
+    )
+    smem_a_bot = tlx.local_alloc(
+        (SECOND_M, _iw_BLOCK_K), tlx.dtype_of(a_ptr), 2, layout=a_bot_shared
+    )
+    smem_b_left = tlx.local_alloc(
+        (_iw_BLOCK_K, FIRST_N), tlx.dtype_of(b_ptr), 2, layout=b_left_shared
+    )
+    smem_b_right = tlx.local_alloc(
+        (_iw_BLOCK_K, SECOND_N), tlx.dtype_of(b_ptr), 2, layout=b_right_shared
+    )
 
     # The direct-to-LDS buffer_load write is coalesced only when each offset
     # tensor's #linear layout matches the swizzled LDS layout above. We pin only
@@ -21796,18 +24725,34 @@ def _iw_a16w16_8wave(
     # zero-fill semantics.
     tlx.async_load(b_ptr + b_left_off + kb, smem_b_left[0])
     tlx.async_load_commit_group()
-    tlx.async_load(a_ptr + a_top_off + ka, smem_a_top[0], cache_modifier=".cg" if CACHE_A_CG else "")
+    tlx.async_load(
+        a_ptr + a_top_off + ka,
+        smem_a_top[0],
+        cache_modifier=".cg" if CACHE_A_CG else "",
+    )
     tlx.async_load_commit_group()
-    tlx.async_load(a_ptr + a_bot_off + ka, smem_a_bot[0], cache_modifier=".cg" if CACHE_A_CG else "")
+    tlx.async_load(
+        a_ptr + a_bot_off + ka,
+        smem_a_bot[0],
+        cache_modifier=".cg" if CACHE_A_CG else "",
+    )
     tlx.async_load_commit_group()
     tlx.async_load(b_ptr + b_right_off + kb, smem_b_right[0])
     tlx.async_load_commit_group()
 
     tlx.async_load(b_ptr + b_left_off_n + kb, smem_b_left[1])
     tlx.async_load_commit_group()
-    tlx.async_load(a_ptr + a_top_off_n + ka, smem_a_top[1], cache_modifier=".cg" if CACHE_A_CG else "")
+    tlx.async_load(
+        a_ptr + a_top_off_n + ka,
+        smem_a_top[1],
+        cache_modifier=".cg" if CACHE_A_CG else "",
+    )
     tlx.async_load_commit_group()
-    tlx.async_load(a_ptr + a_bot_off_n + ka, smem_a_bot[1], cache_modifier=".cg" if CACHE_A_CG else "")
+    tlx.async_load(
+        a_ptr + a_bot_off_n + ka,
+        smem_a_bot[1],
+        cache_modifier=".cg" if CACHE_A_CG else "",
+    )
     tlx.async_load_commit_group()
     tlx.async_load(b_ptr + b_right_off_n + kb, smem_b_right[1])
     tlx.async_load_commit_group()
@@ -21833,7 +24778,11 @@ def _iw_a16w16_8wave(
             acc_bl = tl.dot(a_bot, b_left, acc_bl)
         with tlx.warp_pipeline_stage("mem", priority=1):
             b_right = tlx.local_load(smem_b_right[0], relaxed=True)
-            tlx.async_load(a_ptr + a_top_off + ka, smem_a_top[0], cache_modifier=".cg" if CACHE_A_CG else "")
+            tlx.async_load(
+                a_ptr + a_top_off + ka,
+                smem_a_top[0],
+                cache_modifier=".cg" if CACHE_A_CG else "",
+            )
             tlx.async_load_commit_group()
 
         tlx.async_load_wait_group(5)
@@ -21841,7 +24790,11 @@ def _iw_a16w16_8wave(
             acc_tr = tl.dot(a_top, b_right, acc_tr)
         with tlx.warp_pipeline_stage("mem", priority=1):
             b_left = tlx.local_load(smem_b_left[1], relaxed=True)
-            tlx.async_load(a_ptr + a_bot_off + ka, smem_a_bot[0], cache_modifier=".cg" if CACHE_A_CG else "")
+            tlx.async_load(
+                a_ptr + a_bot_off + ka,
+                smem_a_bot[0],
+                cache_modifier=".cg" if CACHE_A_CG else "",
+            )
             tlx.async_load_commit_group()
 
         tlx.async_load_wait_group(5)
@@ -21865,7 +24818,11 @@ def _iw_a16w16_8wave(
             acc_bl = tl.dot(a_bot, b_left, acc_bl)
         with tlx.warp_pipeline_stage("mem", priority=1):
             b_right = tlx.local_load(smem_b_right[1], relaxed=True)
-            tlx.async_load(a_ptr + a_top_off_n + ka, smem_a_top[1], cache_modifier=".cg" if CACHE_A_CG else "")
+            tlx.async_load(
+                a_ptr + a_top_off_n + ka,
+                smem_a_top[1],
+                cache_modifier=".cg" if CACHE_A_CG else "",
+            )
             tlx.async_load_commit_group()
 
         tlx.async_load_wait_group(5)
@@ -21873,7 +24830,11 @@ def _iw_a16w16_8wave(
             acc_tr = tl.dot(a_top, b_right, acc_tr)
         with tlx.warp_pipeline_stage("mem", priority=1):
             b_left = tlx.local_load(smem_b_left[0], relaxed=True)
-            tlx.async_load(a_ptr + a_bot_off_n + ka, smem_a_bot[1], cache_modifier=".cg" if CACHE_A_CG else "")
+            tlx.async_load(
+                a_ptr + a_bot_off_n + ka,
+                smem_a_bot[1],
+                cache_modifier=".cg" if CACHE_A_CG else "",
+            )
             tlx.async_load_commit_group()
 
         tlx.async_load_wait_group(5)
@@ -21919,22 +24880,34 @@ def _iw_a16w16_8wave(
             offs_kt = kk + offs_k
             k_mask = offs_kt < KS
             a_top_t = tl.load(
-                a_ptr + ak_split + offs_am[:, None] * stride_am + offs_kt[None, :] * stride_ak,
+                a_ptr
+                + ak_split
+                + offs_am[:, None] * stride_am
+                + offs_kt[None, :] * stride_ak,
                 mask=(offs_am[:, None] < M) & k_mask[None, :],
                 other=0.0,
             )
             a_bot_t = tl.load(
-                a_ptr + ak_split + offs_am_bot[:, None] * stride_am + offs_kt[None, :] * stride_ak,
+                a_ptr
+                + ak_split
+                + offs_am_bot[:, None] * stride_am
+                + offs_kt[None, :] * stride_ak,
                 mask=(offs_am_bot[:, None] < M) & k_mask[None, :],
                 other=0.0,
             )
             b_left_t = tl.load(
-                b_ptr + bk_split + offs_kt[:, None] * stride_bk + offs_bn[None, :] * stride_bn,
+                b_ptr
+                + bk_split
+                + offs_kt[:, None] * stride_bk
+                + offs_bn[None, :] * stride_bn,
                 mask=k_mask[:, None] & (offs_bn[None, :] < N),
                 other=0.0,
             )
             b_right_t = tl.load(
-                b_ptr + bk_split + offs_kt[:, None] * stride_bk + offs_bn_right[None, :] * stride_bn,
+                b_ptr
+                + bk_split
+                + offs_kt[:, None] * stride_bk
+                + offs_bn_right[None, :] * stride_bn,
                 mask=k_mask[:, None] & (offs_bn_right[None, :] < N),
                 other=0.0,
             )
@@ -21968,14 +24941,20 @@ def _iw_a16w16_8wave(
 
     if SPLIT_K == 1 and not DEFER_EPILOGUE:
         if ADD_BIAS:
-            use_output_precision_bias: tl.constexpr = OUTPUT_PRECISION_BIAS and WARPS_M * WARPS_N == 8
-            epilogue_dtype: tl.constexpr = c_ptr.dtype.element_ty if use_output_precision_bias else tl.float32
+            use_output_precision_bias: tl.constexpr = (
+                OUTPUT_PRECISION_BIAS and WARPS_M * WARPS_N == 8
+            )
+            epilogue_dtype: tl.constexpr = (
+                c_ptr.dtype.element_ty if use_output_precision_bias else tl.float32
+            )
             if use_output_precision_bias:
                 acc_tl = acc_tl.to(epilogue_dtype)
                 acc_bl = acc_bl.to(epilogue_dtype)
                 acc_tr = acc_tr.to(epilogue_dtype)
                 acc_br = acc_br.to(epilogue_dtype)
-            if stride_bias_m == 0 and ((M >= 8192 and N <= 5120) or (M == 2048 and N == 40192)):
+            if stride_bias_m == 0 and (
+                (M >= 8192 and N <= 5120) or (M == 2048 and N == 40192)
+            ):
                 bias_left = tl.load(
                     bias_ptr + stride_bias_n * offs_cn_left,
                     mask=offs_cn_left < N,
@@ -21992,22 +24971,30 @@ def _iw_a16w16_8wave(
                 acc_br += bias_right
             else:
                 acc_tl += tl.load(
-                    bias_ptr + stride_bias_m * offs_cm_top[:, None] + stride_bias_n * offs_cn_left[None, :],
+                    bias_ptr
+                    + stride_bias_m * offs_cm_top[:, None]
+                    + stride_bias_n * offs_cn_left[None, :],
                     mask=m_top & n_left,
                     other=0.0,
                 ).to(epilogue_dtype)
                 acc_bl += tl.load(
-                    bias_ptr + stride_bias_m * offs_cm_bot[:, None] + stride_bias_n * offs_cn_left[None, :],
+                    bias_ptr
+                    + stride_bias_m * offs_cm_bot[:, None]
+                    + stride_bias_n * offs_cn_left[None, :],
                     mask=m_bot & n_left,
                     other=0.0,
                 ).to(epilogue_dtype)
                 acc_tr += tl.load(
-                    bias_ptr + stride_bias_m * offs_cm_top[:, None] + stride_bias_n * offs_cn_right[None, :],
+                    bias_ptr
+                    + stride_bias_m * offs_cm_top[:, None]
+                    + stride_bias_n * offs_cn_right[None, :],
                     mask=m_top & n_right,
                     other=0.0,
                 ).to(epilogue_dtype)
                 acc_br += tl.load(
-                    bias_ptr + stride_bias_m * offs_cm_bot[:, None] + stride_bias_n * offs_cn_right[None, :],
+                    bias_ptr
+                    + stride_bias_m * offs_cm_bot[:, None]
+                    + stride_bias_n * offs_cn_right[None, :],
                     mask=m_bot & n_right,
                     other=0.0,
                 ).to(epilogue_dtype)
@@ -22033,15 +25020,29 @@ def _iw_a16w16_8wave(
             # _C_STORE_SIMD_LAYOUT is derived for the 128x128 quadrant, so it only
             # applies to the 256x256 tile; a smaller tile (64x64 quadrant) uses a
             # plain store.
-            L: tl.constexpr = (_iw_C_STORE_SIMD_TRANSPOSED_LAYOUT if STORE_TRANSPOSED else _iw_C_STORE_SIMD_LAYOUT)
+            L: tl.constexpr = (
+                _iw_C_STORE_SIMD_TRANSPOSED_LAYOUT
+                if STORE_TRANSPOSED
+                else _iw_C_STORE_SIMD_LAYOUT
+            )
             if FIRST_M == 128 and FIRST_N == 128:
                 c_tl = tlx.require_layout(acc_tl.to(et), L)
                 # Static guard (no device code): the pin must survive
                 # coalesce/remove-layout-conversions/AMD optimize-epilogue.
                 tlx.assert_same_layout(c_tl, L)
-                tl.store(c_ptr + c_top_left, c_tl, mask=m_top & n_left, cache_modifier=STORE_CACHE)
+                tl.store(
+                    c_ptr + c_top_left,
+                    c_tl,
+                    mask=m_top & n_left,
+                    cache_modifier=STORE_CACHE,
+                )
             else:
-                tl.store(c_ptr + c_top_left, acc_tl.to(et), mask=m_top & n_left, cache_modifier=STORE_CACHE)
+                tl.store(
+                    c_ptr + c_top_left,
+                    acc_tl.to(et),
+                    mask=m_top & n_left,
+                    cache_modifier=STORE_CACHE,
+                )
             if SECOND_M == 128 and FIRST_N == 128:
                 tl.store(
                     c_ptr + c_bot_left,
@@ -22050,7 +25051,12 @@ def _iw_a16w16_8wave(
                     cache_modifier=STORE_CACHE,
                 )
             else:
-                tl.store(c_ptr + c_bot_left, acc_bl.to(et), mask=m_bot & n_left, cache_modifier=STORE_CACHE)
+                tl.store(
+                    c_ptr + c_bot_left,
+                    acc_bl.to(et),
+                    mask=m_bot & n_left,
+                    cache_modifier=STORE_CACHE,
+                )
             if FIRST_M == 128 and SECOND_N == 128:
                 tl.store(
                     c_ptr + c_top_right,
@@ -22059,7 +25065,12 @@ def _iw_a16w16_8wave(
                     cache_modifier=STORE_CACHE,
                 )
             else:
-                tl.store(c_ptr + c_top_right, acc_tr.to(et), mask=m_top & n_right, cache_modifier=STORE_CACHE)
+                tl.store(
+                    c_ptr + c_top_right,
+                    acc_tr.to(et),
+                    mask=m_top & n_right,
+                    cache_modifier=STORE_CACHE,
+                )
             if SECOND_M == 128 and SECOND_N == 128:
                 tl.store(
                     c_ptr + c_bot_right,
@@ -22068,34 +25079,67 @@ def _iw_a16w16_8wave(
                     cache_modifier=STORE_CACHE,
                 )
             else:
-                tl.store(c_ptr + c_bot_right, acc_br.to(et), mask=m_bot & n_right, cache_modifier=STORE_CACHE)
+                tl.store(
+                    c_ptr + c_bot_right,
+                    acc_br.to(et),
+                    mask=m_bot & n_right,
+                    cache_modifier=STORE_CACHE,
+                )
         else:
-            tl.store(c_ptr + c_top_left, acc_tl.to(et), mask=m_top & n_left, cache_modifier=STORE_CACHE)
-            tl.store(c_ptr + c_bot_left, acc_bl.to(et), mask=m_bot & n_left, cache_modifier=STORE_CACHE)
-            tl.store(c_ptr + c_top_right, acc_tr.to(et), mask=m_top & n_right, cache_modifier=STORE_CACHE)
-            tl.store(c_ptr + c_bot_right, acc_br.to(et), mask=m_bot & n_right, cache_modifier=STORE_CACHE)
+            tl.store(
+                c_ptr + c_top_left,
+                acc_tl.to(et),
+                mask=m_top & n_left,
+                cache_modifier=STORE_CACHE,
+            )
+            tl.store(
+                c_ptr + c_bot_left,
+                acc_bl.to(et),
+                mask=m_bot & n_left,
+                cache_modifier=STORE_CACHE,
+            )
+            tl.store(
+                c_ptr + c_top_right,
+                acc_tr.to(et),
+                mask=m_top & n_right,
+                cache_modifier=STORE_CACHE,
+            )
+            tl.store(
+                c_ptr + c_bot_right,
+                acc_br.to(et),
+                mask=m_bot & n_right,
+                cache_modifier=STORE_CACHE,
+            )
     else:
         # Split-K: every split writes its fp32 partial into its workspace slice
         # (rows [split_id*M, split_id*M+M)). Mask stays in relative-M coords; the
         # row offset is added only to the store index.
         rb = split_id * M
         tl.store(
-            workspace_ptr + stride_cm * (rb + offs_cm_top)[:, None] + stride_cn * offs_cn_left[None, :],
+            workspace_ptr
+            + stride_cm * (rb + offs_cm_top)[:, None]
+            + stride_cn * offs_cn_left[None, :],
             acc_tl,
             mask=m_top & n_left,
         )
         tl.store(
-            workspace_ptr + stride_cm * (rb + offs_cm_bot)[:, None] + stride_cn * offs_cn_left[None, :],
+            workspace_ptr
+            + stride_cm * (rb + offs_cm_bot)[:, None]
+            + stride_cn * offs_cn_left[None, :],
             acc_bl,
             mask=m_bot & n_left,
         )
         tl.store(
-            workspace_ptr + stride_cm * (rb + offs_cm_top)[:, None] + stride_cn * offs_cn_right[None, :],
+            workspace_ptr
+            + stride_cm * (rb + offs_cm_top)[:, None]
+            + stride_cn * offs_cn_right[None, :],
             acc_tr,
             mask=m_top & n_right,
         )
         tl.store(
-            workspace_ptr + stride_cm * (rb + offs_cm_bot)[:, None] + stride_cn * offs_cn_right[None, :],
+            workspace_ptr
+            + stride_cm * (rb + offs_cm_bot)[:, None]
+            + stride_cn * offs_cn_right[None, :],
             acc_br,
             mask=m_bot & n_right,
         )
@@ -22194,7 +25238,9 @@ def _iw_matmul_full_tile(
                 other=0.0,
             )
             b_right = tl.load(
-                b_ptr + offs_kt[:, None] * stride_bk + load_n_right[None, :] * stride_bn,
+                b_ptr
+                + offs_kt[:, None] * stride_bk
+                + load_n_right[None, :] * stride_bn,
                 mask=k_mask[:, None],
                 other=0.0,
             )
@@ -22392,17 +25438,26 @@ def _iw_streamk_kernel(
     # When every flattened interval is one equal segment of one tile, all
     # contributors can participate in fixup instead of serializing it in the
     # tile owner. This is a reduction optimization, not a separate schedule.
-    DISTRIBUTED_FIXUP: tl.constexpr = (HAS_STREAMK and NUM_FULL_TILES == NUM_PROGRAMS and REMAINDER_UNITS == 0
-                                       and K_PIPE_PAIRS % max(UNITS_PER_PROGRAM, 1) == 0
-                                       and (contributors_per_tile == 2 or contributors_per_tile == 4))
+    DISTRIBUTED_FIXUP: tl.constexpr = (
+        HAS_STREAMK
+        and NUM_FULL_TILES == NUM_PROGRAMS
+        and REMAINDER_UNITS == 0
+        and K_PIPE_PAIRS % max(UNITS_PER_PROGRAM, 1) == 0
+        and (contributors_per_tile == 2 or contributors_per_tile == 4)
+    )
     HALF_M: tl.constexpr = _iw_BLOCK_M // 2
     HALF_N: tl.constexpr = _iw_BLOCK_N // 2
-    acc_layout: tl.constexpr = tlx.amd_mfma_layout(version=4, instr_shape=[16, 16, 32], transposed=True,
-                                                   warps_per_cta=[2, 4])
+    acc_layout: tl.constexpr = tlx.amd_mfma_layout(
+        version=4, instr_shape=[16, 16, 32], transposed=True, warps_per_cta=[2, 4]
+    )
     a_bases: tl.constexpr = _iw_A_BASES_256 if _iw_BLOCK_M == 256 else _iw_A_BASES_128
     b_bases: tl.constexpr = _iw_B_BASES_256 if _iw_BLOCK_N == 256 else _iw_B_BASES_128
-    a_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases([(512, 16)], a_bases, [HALF_M, _iw_BLOCK_K])
-    b_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases([(512, 16)], b_bases, [_iw_BLOCK_K, HALF_N])
+    a_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+        [(512, 16)], a_bases, [HALF_M, _iw_BLOCK_K]
+    )
+    b_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_bases(
+        [(512, 16)], b_bases, [_iw_BLOCK_K, HALF_N]
+    )
     et: tl.constexpr = a_ptr.dtype.element_ty
     smem_a_top = tlx.local_alloc((HALF_M, _iw_BLOCK_K), et, 2, layout=a_layout)
     smem_a_bot = tlx.local_alloc((HALF_M, _iw_BLOCK_K), et, 2, layout=a_layout)
@@ -22411,7 +25466,11 @@ def _iw_streamk_kernel(
     offs_m = tl.arange(0, HALF_M)
     offs_n = tl.arange(0, HALF_N)
     offs_k = tl.arange(0, _iw_BLOCK_K)
-    C: tl.constexpr = (_iw_C_STORE_SIMD_LAYOUT if _iw_BLOCK_M == 256 and _iw_BLOCK_N == 256 else acc_layout)
+    C: tl.constexpr = (
+        _iw_C_STORE_SIMD_LAYOUT
+        if _iw_BLOCK_M == 256 and _iw_BLOCK_N == 256
+        else acc_layout
+    )
     tile_elems: tl.constexpr = _iw_BLOCK_M * _iw_BLOCK_N
     partial_tl_off = offs_m[:, None] * _iw_BLOCK_N + offs_n[None, :]
     partial_bl_off = partial_tl_off + HALF_M * _iw_BLOCK_N
@@ -22419,11 +25478,15 @@ def _iw_streamk_kernel(
     partial_br_off = partial_bl_off + HALF_N
     stream_pid = pid
     if HAS_STREAMK:
-        stream_pid = (pid % _iw_NUM_XCDS) * (_iw_NUM_CU // _iw_NUM_XCDS) + pid // _iw_NUM_XCDS
+        stream_pid = (pid % _iw_NUM_XCDS) * (
+            _iw_NUM_CU // _iw_NUM_XCDS
+        ) + pid // _iw_NUM_XCDS
 
     if HAS_STREAMK and NUM_FULL_TILES == NUM_PROGRAMS:
         # Fast path: each Stream-K program owns one full tile, so no loop is needed.
-        head_pid_m, head_pid_n = _iw_grouped_tile_coords(stream_pid, NUM_PID_M, NUM_PID_N, _iw_GROUP_SIZE_M)
+        head_pid_m, head_pid_n = _iw_grouped_tile_coords(
+            stream_pid, NUM_PID_M, NUM_PID_N, _iw_GROUP_SIZE_M
+        )
         _iw_matmul_full_tile(
             a_ptr,
             b_ptr,
@@ -22458,15 +25521,23 @@ def _iw_streamk_kernel(
         # General path for both persistent and generic Stream-K.
         pids_per_xcd: tl.constexpr = (NUM_FULL_TILES + _iw_NUM_XCDS - 1) // _iw_NUM_XCDS
         remainder_xcds: tl.constexpr = NUM_FULL_TILES % _iw_NUM_XCDS
-        tall_xcds: tl.constexpr = _iw_NUM_XCDS if remainder_xcds == 0 else remainder_xcds
+        tall_xcds: tl.constexpr = (
+            _iw_NUM_XCDS if remainder_xcds == 0 else remainder_xcds
+        )
         for virtual_pid in range(pid, NUM_FULL_TILES, NUM_PROGRAMS):
             xcd = virtual_pid % _iw_NUM_XCDS
             local_pid = virtual_pid // _iw_NUM_XCDS
             if xcd < tall_xcds:
                 tile_id = xcd * pids_per_xcd + local_pid
             else:
-                tile_id = (tall_xcds * pids_per_xcd + (xcd - tall_xcds) * (pids_per_xcd - 1) + local_pid)
-            pid_m, pid_n = _iw_grouped_tile_coords(tile_id, NUM_PID_M, NUM_PID_N, _iw_GROUP_SIZE_M)
+                tile_id = (
+                    tall_xcds * pids_per_xcd
+                    + (xcd - tall_xcds) * (pids_per_xcd - 1)
+                    + local_pid
+                )
+            pid_m, pid_n = _iw_grouped_tile_coords(
+                tile_id, NUM_PID_M, NUM_PID_N, _iw_GROUP_SIZE_M
+            )
             _iw_matmul_full_tile(
                 a_ptr,
                 b_ptr,
@@ -22508,7 +25579,9 @@ def _iw_streamk_kernel(
         contributor_id = stream_pid % contributors_per_tile
         tail_tile = NUM_FULL_TILES + stream_pid // contributors_per_tile
 
-        tail_pid_m, tail_pid_n = _iw_grouped_tile_coords(tail_tile, NUM_PID_M, NUM_PID_N, _iw_GROUP_SIZE_M)
+        tail_pid_m, tail_pid_n = _iw_grouped_tile_coords(
+            tail_tile, NUM_PID_M, NUM_PID_N, _iw_GROUP_SIZE_M
+        )
         tail_offs_m_top = tail_pid_m * _iw_BLOCK_M + offs_m
         tail_offs_m_bot = tail_offs_m_top + HALF_M
         tail_offs_n_left = tail_pid_n * _iw_BLOCK_N + offs_n
@@ -22520,7 +25593,9 @@ def _iw_streamk_kernel(
         tail_a_top_off = load_m_top[:, None] * stride_am + offs_k[None, :] * stride_ak
         tail_a_bot_off = load_m_bot[:, None] * stride_am + offs_k[None, :] * stride_ak
         tail_b_left_off = offs_k[:, None] * stride_bk + load_n_left[None, :] * stride_bn
-        tail_b_right_off = (offs_k[:, None] * stride_bk + load_n_right[None, :] * stride_bn)
+        tail_b_right_off = (
+            offs_k[:, None] * stride_bk + load_n_right[None, :] * stride_bn
+        )
         segment_k_steps: tl.constexpr = UNITS_PER_PROGRAM * 2
         segment_k_offset = contributor_id * segment_k_steps * _iw_BLOCK_K
         acc_tl, acc_bl, acc_tr, acc_br = _iw_matmul_tile(
@@ -22553,10 +25628,18 @@ def _iw_streamk_kernel(
         acc_tr = tlx.require_layout(acc_tr, acc_layout, pin=False)
         acc_br = tlx.require_layout(acc_br, acc_layout, pin=False)
         partial_base = partials_ptr + stream_pid * tile_elems
-        partial_tl_ptr = tlx.require_layout(partial_base + partial_tl_off, acc_layout, pin=False)
-        partial_bl_ptr = tlx.require_layout(partial_base + partial_bl_off, acc_layout, pin=False)
-        partial_tr_ptr = tlx.require_layout(partial_base + partial_tr_off, acc_layout, pin=False)
-        partial_br_ptr = tlx.require_layout(partial_base + partial_br_off, acc_layout, pin=False)
+        partial_tl_ptr = tlx.require_layout(
+            partial_base + partial_tl_off, acc_layout, pin=False
+        )
+        partial_bl_ptr = tlx.require_layout(
+            partial_base + partial_bl_off, acc_layout, pin=False
+        )
+        partial_tr_ptr = tlx.require_layout(
+            partial_base + partial_tr_off, acc_layout, pin=False
+        )
+        partial_br_ptr = tlx.require_layout(
+            partial_base + partial_br_off, acc_layout, pin=False
+        )
         tl.store(partial_tl_ptr, acc_tl, cache_modifier=".wt")
         tl.store(partial_bl_ptr, acc_bl, cache_modifier=".wt")
         tl.store(partial_tr_ptr, acc_tr, cache_modifier=".wt")
@@ -22568,7 +25651,9 @@ def _iw_streamk_kernel(
         # each contributor so all programs remain useful during fixup.
         first_contributor = stream_pid - contributor_id
         for peer in range(contributors_per_tile):
-            _iw_wait_for_streamk_partial(locks_ptr, first_contributor + peer, ready_value)
+            _iw_wait_for_streamk_partial(
+                locks_ptr, first_contributor + peer, ready_value
+            )
         # Two contributors own the left and right halves; four contributors
         # own one quadrant each.
         bottom_left_owner: tl.constexpr = 0 if contributors_per_tile == 2 else 1
@@ -22578,7 +25663,9 @@ def _iw_streamk_kernel(
             _iw_reduce_and_store_streamk_quadrant(
                 partials_ptr,
                 bias_ptr,
-                c_ptr + tail_offs_m_top[:, None] * stride_cm + tail_offs_n_left[None, :] * stride_cn,
+                c_ptr
+                + tail_offs_m_top[:, None] * stride_cm
+                + tail_offs_n_left[None, :] * stride_cn,
                 tail_offs_m_top,
                 tail_offs_n_left,
                 stride_bias_m,
@@ -22596,7 +25683,9 @@ def _iw_streamk_kernel(
             _iw_reduce_and_store_streamk_quadrant(
                 partials_ptr,
                 bias_ptr,
-                c_ptr + tail_offs_m_bot[:, None] * stride_cm + tail_offs_n_left[None, :] * stride_cn,
+                c_ptr
+                + tail_offs_m_bot[:, None] * stride_cm
+                + tail_offs_n_left[None, :] * stride_cn,
                 tail_offs_m_bot,
                 tail_offs_n_left,
                 stride_bias_m,
@@ -22614,7 +25703,9 @@ def _iw_streamk_kernel(
             _iw_reduce_and_store_streamk_quadrant(
                 partials_ptr,
                 bias_ptr,
-                c_ptr + tail_offs_m_top[:, None] * stride_cm + tail_offs_n_right[None, :] * stride_cn,
+                c_ptr
+                + tail_offs_m_top[:, None] * stride_cm
+                + tail_offs_n_right[None, :] * stride_cn,
                 tail_offs_m_top,
                 tail_offs_n_right,
                 stride_bias_m,
@@ -22632,7 +25723,9 @@ def _iw_streamk_kernel(
             _iw_reduce_and_store_streamk_quadrant(
                 partials_ptr,
                 bias_ptr,
-                c_ptr + tail_offs_m_bot[:, None] * stride_cm + tail_offs_n_right[None, :] * stride_cn,
+                c_ptr
+                + tail_offs_m_bot[:, None] * stride_cm
+                + tail_offs_n_right[None, :] * stride_cn,
                 tail_offs_m_bot,
                 tail_offs_n_right,
                 stride_bias_m,
@@ -22651,8 +25744,16 @@ def _iw_streamk_kernel(
         # pipeline steps almost evenly across CUs.
         logical_pid = stream_pid
         streamk_base = NUM_FULL_TILES * K_PIPE_PAIRS
-        start_unit = (streamk_base + logical_pid * UNITS_PER_PROGRAM + min(logical_pid, REMAINDER_UNITS))
-        last_unit = (streamk_base + (logical_pid + 1) * UNITS_PER_PROGRAM + min(logical_pid + 1, REMAINDER_UNITS))
+        start_unit = (
+            streamk_base
+            + logical_pid * UNITS_PER_PROGRAM
+            + min(logical_pid, REMAINDER_UNITS)
+        )
+        last_unit = (
+            streamk_base
+            + (logical_pid + 1) * UNITS_PER_PROGRAM
+            + min(logical_pid + 1, REMAINDER_UNITS)
+        )
 
         while start_unit < last_unit:
             relative_tile_id = start_unit // K_PIPE_PAIRS
@@ -22660,7 +25761,9 @@ def _iw_streamk_kernel(
             tile_start = relative_tile_id * K_PIPE_PAIRS
             tile_end = tile_start + K_PIPE_PAIRS
             segment_end = min(last_unit, tile_end)
-            pid_m, pid_n = _iw_grouped_tile_coords(tile_id, NUM_PID_M, NUM_PID_N, _iw_GROUP_SIZE_M)
+            pid_m, pid_n = _iw_grouped_tile_coords(
+                tile_id, NUM_PID_M, NUM_PID_N, _iw_GROUP_SIZE_M
+            )
             tile_offs_m_top = pid_m * _iw_BLOCK_M + offs_m
             tile_offs_m_bot = tile_offs_m_top + HALF_M
             tile_offs_n_left = pid_n * _iw_BLOCK_N + offs_n
@@ -22669,10 +25772,18 @@ def _iw_streamk_kernel(
             load_m_bot = tl.where(tile_offs_m_bot < M, tile_offs_m_bot, 0)
             load_n_left = tl.where(tile_offs_n_left < N, tile_offs_n_left, 0)
             load_n_right = tl.where(tile_offs_n_right < N, tile_offs_n_right, 0)
-            tile_a_top_off = (load_m_top[:, None] * stride_am + offs_k[None, :] * stride_ak)
-            tile_a_bot_off = (load_m_bot[:, None] * stride_am + offs_k[None, :] * stride_ak)
-            tile_b_left_off = (offs_k[:, None] * stride_bk + load_n_left[None, :] * stride_bn)
-            tile_b_right_off = (offs_k[:, None] * stride_bk + load_n_right[None, :] * stride_bn)
+            tile_a_top_off = (
+                load_m_top[:, None] * stride_am + offs_k[None, :] * stride_ak
+            )
+            tile_a_bot_off = (
+                load_m_bot[:, None] * stride_am + offs_k[None, :] * stride_ak
+            )
+            tile_b_left_off = (
+                offs_k[:, None] * stride_bk + load_n_left[None, :] * stride_bn
+            )
+            tile_b_right_off = (
+                offs_k[:, None] * stride_bk + load_n_right[None, :] * stride_bn
+            )
             k_step = (start_unit - tile_start) * 2 * _iw_BLOCK_K
             acc_tl, acc_bl, acc_tr, acc_br = _iw_matmul_tile(
                 a_ptr,
@@ -22703,10 +25814,18 @@ def _iw_streamk_kernel(
                 # A contributor publishes one partial. Its range can then start
                 # the next tile, so continue instead of returning immediately.
                 base = logical_pid * tile_elems
-                partial_tl_ptr = tlx.require_layout(partials_ptr + base + partial_tl_off, acc_layout, pin=False)
-                partial_bl_ptr = tlx.require_layout(partials_ptr + base + partial_bl_off, acc_layout, pin=False)
-                partial_tr_ptr = tlx.require_layout(partials_ptr + base + partial_tr_off, acc_layout, pin=False)
-                partial_br_ptr = tlx.require_layout(partials_ptr + base + partial_br_off, acc_layout, pin=False)
+                partial_tl_ptr = tlx.require_layout(
+                    partials_ptr + base + partial_tl_off, acc_layout, pin=False
+                )
+                partial_bl_ptr = tlx.require_layout(
+                    partials_ptr + base + partial_bl_off, acc_layout, pin=False
+                )
+                partial_tr_ptr = tlx.require_layout(
+                    partials_ptr + base + partial_tr_off, acc_layout, pin=False
+                )
+                partial_br_ptr = tlx.require_layout(
+                    partials_ptr + base + partial_br_off, acc_layout, pin=False
+                )
                 tl.store(partial_tl_ptr, acc_tl, cache_modifier=".wt")
                 tl.store(partial_bl_ptr, acc_bl, cache_modifier=".wt")
                 tl.store(partial_tr_ptr, acc_tr, cache_modifier=".wt")
@@ -22755,10 +25874,18 @@ def _iw_streamk_kernel(
                     )
                     covered_end += UNITS_PER_PROGRAM + (next_pid < REMAINDER_UNITS)
                     next_pid += 1
-                mask_tl = (tile_offs_m_top[:, None] < M) & (tile_offs_n_left[None, :] < N)
-                mask_bl = (tile_offs_m_bot[:, None] < M) & (tile_offs_n_left[None, :] < N)
-                mask_tr = (tile_offs_m_top[:, None] < M) & (tile_offs_n_right[None, :] < N)
-                mask_br = (tile_offs_m_bot[:, None] < M) & (tile_offs_n_right[None, :] < N)
+                mask_tl = (tile_offs_m_top[:, None] < M) & (
+                    tile_offs_n_left[None, :] < N
+                )
+                mask_bl = (tile_offs_m_bot[:, None] < M) & (
+                    tile_offs_n_left[None, :] < N
+                )
+                mask_tr = (tile_offs_m_top[:, None] < M) & (
+                    tile_offs_n_right[None, :] < N
+                )
+                mask_br = (tile_offs_m_bot[:, None] < M) & (
+                    tile_offs_n_right[None, :] < N
+                )
                 acc_tl = _apply_fused_bias(
                     acc_tl,
                     bias_ptr,
@@ -22800,22 +25927,30 @@ def _iw_streamk_kernel(
                     ADD_BIAS,
                 )
                 tl.store(
-                    c_ptr + tile_offs_m_top[:, None] * stride_cm + tile_offs_n_left[None, :] * stride_cn,
+                    c_ptr
+                    + tile_offs_m_top[:, None] * stride_cm
+                    + tile_offs_n_left[None, :] * stride_cn,
                     tlx.require_layout(acc_tl.to(et), C),
                     mask=mask_tl,
                 )
                 tl.store(
-                    c_ptr + tile_offs_m_bot[:, None] * stride_cm + tile_offs_n_left[None, :] * stride_cn,
+                    c_ptr
+                    + tile_offs_m_bot[:, None] * stride_cm
+                    + tile_offs_n_left[None, :] * stride_cn,
                     tlx.require_layout(acc_bl.to(et), C),
                     mask=mask_bl,
                 )
                 tl.store(
-                    c_ptr + tile_offs_m_top[:, None] * stride_cm + tile_offs_n_right[None, :] * stride_cn,
+                    c_ptr
+                    + tile_offs_m_top[:, None] * stride_cm
+                    + tile_offs_n_right[None, :] * stride_cn,
                     tlx.require_layout(acc_tr.to(et), C),
                     mask=mask_tr,
                 )
                 tl.store(
-                    c_ptr + tile_offs_m_bot[:, None] * stride_cm + tile_offs_n_right[None, :] * stride_cn,
+                    c_ptr
+                    + tile_offs_m_bot[:, None] * stride_cm
+                    + tile_offs_n_right[None, :] * stride_cn,
                     tlx.require_layout(acc_br.to(et), C),
                     mask=mask_br,
                 )
@@ -22860,7 +25995,9 @@ def _iw_reduce_k_kernel(
         acc += partial.to(tl.float32)
     if ADD_BIAS:
         bias = tl.load(
-            bias_ptr + offs_m[:, None] * stride_bias_m + offs_n[None, :] * stride_bias_n,
+            bias_ptr
+            + offs_m[:, None] * stride_bias_m
+            + offs_n[None, :] * stride_bias_n,
             mask=mask,
             other=0.0,
         )
@@ -22936,7 +26073,9 @@ def _iw_needs_i64_offsets(tensor):
     """Return whether this view can address beyond signed i32 byte offsets."""
     if any(stride < 0 for stride in tensor.stride()):
         return True
-    max_element_offset = sum((size - 1) * stride for size, stride in zip(tensor.shape, tensor.stride()))
+    max_element_offset = sum(
+        (size - 1) * stride for size, stride in zip(tensor.shape, tensor.stride())
+    )
     max_byte_offset = max_element_offset * tensor.element_size()
     return max_byte_offset > (1 << 31) - 1
 
@@ -23002,11 +26141,17 @@ def _iw_launch(
             M,
             N,
         ), f"Bias must expand to ({M}, {N}), got {tuple(bias.shape)}"
-        assert bias.device == a.device, ("Bias and matrix operands must be on the same device")
-        assert bias.dtype == a.dtype, ("Bias and matrix operands must have the same dtype")
+        assert bias.device == a.device, (
+            "Bias and matrix operands must be on the same device"
+        )
+        assert bias.dtype == a.dtype, (
+            "Bias and matrix operands must have the same dtype"
+        )
         if _iw_needs_i64_offsets(bias):
-            raise ValueError("gfx950 inter-wave GEMM bias exceeds signed-i32 byte offsets; "
-                             f"shape={tuple(bias.shape)}, strides={bias.stride()}")
+            raise ValueError(
+                "gfx950 inter-wave GEMM bias exceeds signed-i32 byte offsets; "
+                f"shape={tuple(bias.shape)}, strides={bias.stride()}"
+            )
     if TILE is not None:
         supported_tiles = {
             (128, 128),
@@ -23016,22 +26161,29 @@ def _iw_launch(
             (256, 128),
             (256, 256),
         }
-        assert tuple(TILE) in supported_tiles, (f"unsupported inter-wave tile {TILE}; non-power-of-two axes "
-                                                "must have an explicit fragment decomposition")
+        assert tuple(TILE) in supported_tiles, (
+            f"unsupported inter-wave tile {TILE}; non-power-of-two axes "
+            "must have an explicit fragment decomposition"
+        )
         BM, BN = TILE
         grid_mn = triton.cdiv(M, BM) * triton.cdiv(N, BN)
         SPLIT_K = _iw_split_k_for(grid_mn, K) if SPLIT_K is None else SPLIT_K
     elif SPLIT_K is None:
         BM, BN, SPLIT_K = _iw_choose_tile(M, N, K)
     else:
-        BM, BN = _iw_BLOCK_M, _iw_BLOCK_N  # explicit SPLIT_K override keeps the default tile
+        BM, BN = (
+            _iw_BLOCK_M,
+            _iw_BLOCK_N,
+        )  # explicit SPLIT_K override keeps the default tile
     KS = K // SPLIT_K
     # Each split is big enough for the 2-tile prologue and starts on a 16-byte
     # boundary. Full BLOCK_K tiles use direct-to-LDS; the remainder is handled by
     # the masked register tail in the kernel.
     assert K % SPLIT_K == 0, f"K={K} must be divisible by SPLIT_K={SPLIT_K}"
     assert KS >= 2 * _iw_BLOCK_K, f"K/SPLIT_K={KS} must be at least {2 * BLOCK_K}"
-    assert KS * a.element_size() % 16 == 0, (f"K/SPLIT_K={KS} must preserve 16-byte split alignment")
+    assert KS * a.element_size() % 16 == 0, (
+        f"K/SPLIT_K={KS} must preserve 16-byte split alignment"
+    )
     if out is None:
         c = torch.empty((M, N), device=a.device, dtype=a.dtype)
     else:
@@ -23045,10 +26197,14 @@ def _iw_launch(
     GRID_MN = GRID_M * GRID_N
     if SPLIT_K > 1 or DEFER_EPILOGUE:
         workspace_shape = (SPLIT_K * M, N)
-        workspace_view = torch.empty(workspace_shape, device="meta", dtype=torch.float32)
+        workspace_view = torch.empty(
+            workspace_shape, device="meta", dtype=torch.float32
+        )
         if _iw_needs_i64_offsets(workspace_view):
-            raise ValueError("gfx950 inter-wave GEMM FP32 workspace exceeds signed-i32 byte offsets; "
-                             f"shape={workspace_shape}, SPLIT_K={SPLIT_K}, DEFER_EPILOGUE={DEFER_EPILOGUE}")
+            raise ValueError(
+                "gfx950 inter-wave GEMM FP32 workspace exceeds signed-i32 byte offsets; "
+                f"shape={workspace_shape}, SPLIT_K={SPLIT_K}, DEFER_EPILOGUE={DEFER_EPILOGUE}"
+            )
         # fp32 workspace: partials are stored without a rounding step, so the
         # split-K result matches a single fp32-accumulated GEMM (an fp16 workspace
         # would lose ~1e-1 near cancellation). The reduce sums in fp32 too.
@@ -23063,14 +26219,14 @@ def _iw_launch(
     assert warps_m * warps_n in (4, 8)
     launch_options = {}
     if DISABLE_AGPR:
-        launch_options["llvm_fn_attrs"] = (("amdgpu-agpr-alloc", "0,0"), )
+        launch_options["llvm_fn_attrs"] = (("amdgpu-agpr-alloc", "0,0"),)
     if REVERSE_LOCAL_ASSIGNMENT:
         launch_options["reverse_local_assignment"] = True
     if SINK_INSTS_TO_AVOID_SPILLS:
         launch_options["sink_insts_to_avoid_spills"] = True
     if DISABLE_HIGH_RP_RESCHEDULE:
         launch_options["disable_unclustered_high_rp_reschedule"] = True
-    _iw_a16w16_8wave[(GRID_MN * SPLIT_K, )](
+    _iw_a16w16_8wave[(GRID_MN * SPLIT_K,)](
         a,
         b,
         bias_ptr,
@@ -23091,16 +26247,30 @@ def _iw_launch(
         _iw_BLOCK_M=BM,
         _iw_BLOCK_N=BN,
         _iw_BLOCK_K=_iw_BLOCK_K,
-        _iw_GROUP_SIZE_M=(GROUP_M_OVERRIDE if GROUP_M_OVERRIDE is not None else
-                          (4 if M == N and K >= 8192 else (2 if M <= 1024 and N >= 16384 else _iw_GROUP_SIZE_M))),
+        _iw_GROUP_SIZE_M=(
+            GROUP_M_OVERRIDE
+            if GROUP_M_OVERRIDE is not None
+            else (
+                4
+                if M == N and K >= 8192
+                else (2 if M <= 1024 and N >= 16384 else _iw_GROUP_SIZE_M)
+            )
+        ),
         WORKGROUP_MAPPING=WORKGROUP_MAPPING,
-        _iw_NUM_XCDS=(NUM_XCDS_OVERRIDE if NUM_XCDS_OVERRIDE is not None else
-                      (1 if M == N and K >= 8192 else _iw_NUM_XCDS)),
+        _iw_NUM_XCDS=(
+            NUM_XCDS_OVERRIDE
+            if NUM_XCDS_OVERRIDE is not None
+            else (1 if M == N and K >= 8192 else _iw_NUM_XCDS)
+        ),
         GRID_MN=GRID_MN,
         GRID_M=GRID_M if FIXED_PIPELINE else 0,
         GRID_N=GRID_N if FIXED_PIPELINE else 0,
         HAS_HALF_N_TAIL=FIXED_PIPELINE and N % BN == BN // 2,
-        PIPE_TILES=16 if FIXED_PIPELINE and KS // (2 * _iw_BLOCK_K) == 8 and KS % (2 * _iw_BLOCK_K) == 0 else 0,
+        PIPE_TILES=16
+        if FIXED_PIPELINE
+        and KS // (2 * _iw_BLOCK_K) == 8
+        and KS % (2 * _iw_BLOCK_K) == 0
+        else 0,
         SPLIT_K=SPLIT_K,
         ADD_BIAS=bias is not None,
         HAS_REGISTER_TAIL=KS % (2 * _iw_BLOCK_K) != 0,
@@ -23177,7 +26347,9 @@ def _iw_matmul(a, b, SPLIT_K=None, TILE=None, bias=None, out=None):
         # Use the same 5/8-device-wave boundary as the public Stream-K cost
         # model: below it Stream-K owns the tail; above it (or for an exact
         # device-wave multiple) the wider direct ordering wins consistently.
-        direct_group_size = _iw_deep_k_direct_group_size(M, N, K, block_m, block_n, split_k)
+        direct_group_size = _iw_deep_k_direct_group_size(
+            M, N, K, block_m, block_n, split_k
+        )
         if direct_group_size is not None:
             return _iw_launch(
                 a,
@@ -23232,10 +26404,18 @@ def _iw_ragged_n_matmul(a, b, bias=None, out=None):
         return _iw_matmul(a, b, bias=bias, out=out)
     default_tail_n = 64 if tail_n <= 64 else 128
     tail_tile = tuple(
-        int(value) for value in os.environ.get("TLX_TMP_RAGGED_TAIL_TILE", f"256x{default_tail_n}").split("x"))
+        int(value)
+        for value in os.environ.get(
+            "TLX_TMP_RAGGED_TAIL_TILE", f"256x{default_tail_n}"
+        ).split("x")
+    )
     default_tail_warps = "4x1" if default_tail_n == 64 else "4x2"
     tail_warp_grid = tuple(
-        int(value) for value in os.environ.get("TLX_TMP_RAGGED_TAIL_WARP_GRID", default_tail_warps).split("x"))
+        int(value)
+        for value in os.environ.get(
+            "TLX_TMP_RAGGED_TAIL_WARP_GRID", default_tail_warps
+        ).split("x")
+    )
     main_workgroup_mapping = int(os.environ.get("TLX_TMP_RAGGED_MAIN_MAPPING", "4"))
     main_num_xcds = int(os.environ.get("TLX_TMP_RAGGED_MAIN_XCDS", "4"))
     c = torch.empty((M, N), device=a.device, dtype=a.dtype) if out is None else out
@@ -23318,29 +26498,42 @@ def _iw_streamk_matmul(
     # Keep the extracted async pipeline out of an outer multi-wave tile loop;
     # the AMD warp-pipeline pass cannot nest its waits in that region. The
     # data-centric kernel keeps the same pipeline inline for this case.
-    if (not schedule["HAS_STREAMK"] and schedule["NUM_FULL_TILES"] > schedule["NUM_PROGRAMS"]):
+    if (
+        not schedule["HAS_STREAMK"]
+        and schedule["NUM_FULL_TILES"] > schedule["NUM_PROGRAMS"]
+    ):
         return _iw_matmul(a, b, bias=bias, out=out)
     c = torch.empty((M, N), device=a.device, dtype=a.dtype) if out is None else out
     if bias is not None:
         assert bias.shape == (M, N)
         assert bias.device == a.device and bias.dtype == a.dtype
     if schedule["HAS_STREAMK"]:
-        partials = torch.empty((_iw_NUM_CU, BM, BN), device=a.device, dtype=torch.float32)
+        partials = torch.empty(
+            (_iw_NUM_CU, BM, BN), device=a.device, dtype=torch.float32
+        )
         # Owners may poll a contributor before that contributor starts.  Clear
         # locks in an earlier stream-ordered operation so recycled allocator
         # storage cannot expose a stale ready value across launches.
-        locks = torch.zeros((_iw_NUM_CU, ), device=a.device, dtype=torch.int32)
+        locks = torch.zeros((_iw_NUM_CU,), device=a.device, dtype=torch.int32)
     else:
         partials = locks = c
     default_group_size_m, default_num_xcds = _iw_streamk_mapping(M, N, K, BM, BN)
-    group_size_m = (_group_size_m if _group_size_m is not None else int(
-        os.environ.get(
-            "TLX_TMP_STREAMK_GROUP_M",
-            str(default_group_size_m),
-        )))
-    num_xcds = (_num_xcds if _num_xcds is not None else int(
-        os.environ.get("TLX_TMP_STREAMK_NUM_XCDS", str(default_num_xcds))))
-    _iw_streamk_kernel[(schedule["NUM_PROGRAMS"], )](
+    group_size_m = (
+        _group_size_m
+        if _group_size_m is not None
+        else int(
+            os.environ.get(
+                "TLX_TMP_STREAMK_GROUP_M",
+                str(default_group_size_m),
+            )
+        )
+    )
+    num_xcds = (
+        _num_xcds
+        if _num_xcds is not None
+        else int(os.environ.get("TLX_TMP_STREAMK_NUM_XCDS", str(default_num_xcds)))
+    )
+    _iw_streamk_kernel[(schedule["NUM_PROGRAMS"],)](
         a,
         b,
         bias if bias is not None else c,
@@ -23414,9 +26607,9 @@ _MT256X160_PIPELINE_SPEC = (
     _MT256X160_FINISH_MFMA_PLAN,
 )
 
-_M7_A1_READ_PLAN = _M8_A1_READ_PLAN[:6] + ((6, 1), )
-_MT224X160_B_PUBLISH_PLAN = _MT256X160_B_PUBLISH_PLAN[:4] + (((-1, 0, 0), (-1, 0, 0)), )
-_MT224X160_FINISH_MFMA_PLAN = (tuple(range(5, 10)) + (23, 24) + tuple(range(25, 30)))
+_M7_A1_READ_PLAN = _M8_A1_READ_PLAN[:6] + ((6, 1),)
+_MT224X160_B_PUBLISH_PLAN = _MT256X160_B_PUBLISH_PLAN[:4] + (((-1, 0, 0), (-1, 0, 0)),)
+_MT224X160_FINISH_MFMA_PLAN = tuple(range(5, 10)) + (23, 24) + tuple(range(25, 30))
 _MT224X160_MTAIL_PIPELINE_SPEC = (
     _M7_A1_READ_PLAN,
     4,
@@ -23485,13 +26678,13 @@ _SHAPE_DEFAULTS = {
 # region.  Each lane gets sixteen contiguous N values, allowing four narrow
 # stores to become two 128-bit stores after one layout conversion.
 _C_STORE_32X128_LAYOUT = tlx.layout(
-    shape=((16, 4, 2, 2), (16, )),
-    stride=((128, 16, 2048, 64), (1, )),
+    shape=((16, 4, 2, 2), (16,)),
+    stride=((128, 16, 2048, 64), (1,)),
 )
 
 _C_STORE_32X64_PERMLANE_LAYOUT = tlx.layout(
-    shape=((16, 2, 2, 2, 2), (8, )),
-    stride=((64, 32, 8, 16, 1024), (1, )),
+    shape=((16, 2, 2, 2, 2), (8,)),
+    stride=((64, 32, 8, 16, 1024), (1,)),
 )
 
 
@@ -23500,8 +26693,14 @@ def _global_loads(source, kb, tile_spec: tl.constexpr):
     a_ptr, b_ptr, stride_ak, stride_bk, a_offsets, b_offsets = source
     a_ptr += kb * _PERSISTENT_BLOCK_K * stride_ak
     b_ptr += kb * _PERSISTENT_BLOCK_K * stride_bk
-    a = [tlx.buffer_load(a_ptr, a_offsets[mi], contiguity=8) for mi in range(tl.constexpr(tile_spec[0] // TILE))]
-    b = [tlx.buffer_load(b_ptr, b_offsets[nj], contiguity=8) for nj in range(tl.constexpr(tile_spec[1] // TILE))]
+    a = [
+        tlx.buffer_load(a_ptr, a_offsets[mi], contiguity=8)
+        for mi in range(tl.constexpr(tile_spec[0] // TILE))
+    ]
+    b = [
+        tlx.buffer_load(b_ptr, b_offsets[nj], contiguity=8)
+        for nj in range(tl.constexpr(tile_spec[1] // TILE))
+    ]
     return tl.tuple(a + b)
 
 
@@ -23518,7 +26717,11 @@ def _local_store_one(stage, value, index: tl.constexpr, tile_spec: tl.constexpr)
         nj: tl.constexpr = index - m_fragments
         view = tlx.local_slice(
             tlx.local_view(
-                b_buffers[nj // N_GROUP_FRAGMENTS if nj < n_main_fragments else n_main_groups + nj - n_main_fragments],
+                b_buffers[
+                    nj // N_GROUP_FRAGMENTS
+                    if nj < n_main_fragments
+                    else n_main_groups + nj - n_main_fragments
+                ],
                 0,
             ),
             [
@@ -23532,7 +26735,9 @@ def _local_store_one(stage, value, index: tl.constexpr, tile_spec: tl.constexpr)
 
 @triton.jit
 def _local_store_all(stage, values, tile_spec: tl.constexpr):
-    load_groups: tl.constexpr = tl.constexpr(tile_spec[0] // TILE + tile_spec[1] // TILE)
+    load_groups: tl.constexpr = tl.constexpr(
+        tile_spec[0] // TILE + tile_spec[1] // TILE
+    )
     for index in tl.static_range(load_groups):
         _local_store_one(stage, values[index], index, tile_spec)
 
@@ -23562,7 +26767,11 @@ def _local_load_b(
     n_main_fragments: tl.constexpr = n_main_groups * N_GROUP_FRAGMENTS
     view = tlx.local_slice(
         tlx.local_view(
-            b_buffers[nj // N_GROUP_FRAGMENTS if nj < n_main_fragments else n_main_groups + nj - n_main_fragments],
+            b_buffers[
+                nj // N_GROUP_FRAGMENTS
+                if nj < n_main_fragments
+                else n_main_groups + nj - n_main_fragments
+            ],
             0,
         ),
         [
@@ -23583,7 +26792,11 @@ def _local_load_b_row(
     tile_spec: tl.constexpr,
 ):
     return tl.tuple(
-        [_local_load_b(stage, kh, nj, dot_b, tile_spec) for nj in range(tl.constexpr(tile_spec[1] // TILE))])
+        [
+            _local_load_b(stage, kh, nj, dot_b, tile_spec)
+            for nj in range(tl.constexpr(tile_spec[1] // TILE))
+        ]
+    )
 
 
 @triton.jit
@@ -23601,18 +26814,28 @@ def _mfma_part(
     tile_spec: tl.constexpr,
 ):
     n_fragments: tl.constexpr = tl.constexpr(tile_spec[1] // TILE)
-    accumulators: tl.constexpr = tl.constexpr(tile_spec[0] // TILE * tile_spec[1] // TILE)
-    return tl.tuple([
-        tlx.amd_scheduled_mfma(
-            tlx.require_layout(a_operand, dot_a, pin=False),
-            tlx.require_layout(b_operands[index % n_fragments], dot_b, pin=False),
-            tlx.require_layout(acc[index], mma, pin=False),
-            accumulator_role="persistent",
-            resident_operand=None,
-            initialize=initialize,
-        ) if (index // n_fragments == mi and index % n_fragments >= first_nj and index % n_fragments < first_nj + count)
-        else acc[index] for index in range(accumulators)
-    ])
+    accumulators: tl.constexpr = tl.constexpr(
+        tile_spec[0] // TILE * tile_spec[1] // TILE
+    )
+    return tl.tuple(
+        [
+            tlx.amd_scheduled_mfma(
+                tlx.require_layout(a_operand, dot_a, pin=False),
+                tlx.require_layout(b_operands[index % n_fragments], dot_b, pin=False),
+                tlx.require_layout(acc[index], mma, pin=False),
+                accumulator_role="persistent",
+                resident_operand=None,
+                initialize=initialize,
+            )
+            if (
+                index // n_fragments == mi
+                and index % n_fragments >= first_nj
+                and index % n_fragments < first_nj + count
+            )
+            else acc[index]
+            for index in range(accumulators)
+        ]
+    )
 
 
 @triton.jit
@@ -23972,12 +27195,16 @@ def _pipeline(
         # K(t).kh1: read the configured A operand span from current LDS.  The
         # plan covers every A fragment exactly once while controlling lifetime.
         if tl.constexpr(pipeline_spec[0][mi][1]) > 0:
-            a1 += tl.tuple([
-                _local_load_a(current_stage, 1, index, dot_a) for index in range(
-                    tl.constexpr(pipeline_spec[0][mi][0]),
-                    tl.constexpr(pipeline_spec[0][mi][0]) + tl.constexpr(pipeline_spec[0][mi][1]),
-                )
-            ])
+            a1 += tl.tuple(
+                [
+                    _local_load_a(current_stage, 1, index, dot_a)
+                    for index in range(
+                        tl.constexpr(pipeline_spec[0][mi][0]),
+                        tl.constexpr(pipeline_spec[0][mi][0])
+                        + tl.constexpr(pipeline_spec[0][mi][1]),
+                    )
+                ]
+            )
 
     # Publish B(K(t+1)) to next LDS and prefetch B(K(t+2)), while a1/b1
     # compute most of the current K(t).kh1 accumulator updates.
@@ -24101,16 +27328,29 @@ def _make_global_tile_load_addresses(
     pid_n = tile_id % num_pid_n
     block_m_offset = pid_m * block_m
     block_n_offset = pid_n * block_n
-    a_offsets = tl.tuple([(tl.where(
-        block_m_offset + mi * TILE + tl.arange(0, TILE) < M,
-        block_m_offset + mi * TILE + tl.arange(0, TILE),
-        0,
-    ) if has_m_tail else block_m_offset + mi * TILE + tl.arange(0, TILE))[:, None] * stride_am + rk[None, :] * stride_ak
-                          for mi in range(m_fragments)])
-    b_offsets = tl.tuple([
-        rk[:, None] * stride_bk + (block_n_offset + nj * TILE + tl.arange(0, TILE))[None, :] * stride_bn
-        for nj in range(n_fragments)
-    ])
+    a_offsets = tl.tuple(
+        [
+            (
+                tl.where(
+                    block_m_offset + mi * TILE + tl.arange(0, TILE) < M,
+                    block_m_offset + mi * TILE + tl.arange(0, TILE),
+                    0,
+                )
+                if has_m_tail
+                else block_m_offset + mi * TILE + tl.arange(0, TILE)
+            )[:, None]
+            * stride_am
+            + rk[None, :] * stride_ak
+            for mi in range(m_fragments)
+        ]
+    )
+    b_offsets = tl.tuple(
+        [
+            rk[:, None] * stride_bk
+            + (block_n_offset + nj * TILE + tl.arange(0, TILE))[None, :] * stride_bn
+            for nj in range(n_fragments)
+        ]
+    )
     return tl.tuple([a_ptr, b_ptr, stride_ak, stride_bk, a_offsets, b_offsets])
 
 
@@ -24169,7 +27409,9 @@ def _compute_full_tile(
     _local_store_all(stage0, preloaded_k0, tile_spec)
     tl.debug_barrier()
     current_b = _local_load_b_row(stage0, 0, dot_b, tile_spec)
-    current_a = tl.tuple([_local_load_a(stage0, 0, mi, dot_a) for mi in range(m_fragments)])
+    current_a = tl.tuple(
+        [_local_load_a(stage0, 0, mi, dot_a) for mi in range(m_fragments)]
+    )
     prefetched = _global_loads(source, 1, tile_spec)
 
     # Create one persistent FP32 accumulator for every logical C[32, 32]
@@ -24265,8 +27507,16 @@ def _global_store_output(
     rn = pid_n * block_n + tl.arange(0, TILE)
     for mi in tl.static_range(m_fragments):
         for group in tl.static_range(n_main_groups):
-            rn_wide = (pid_n * block_n + group * N_GROUP_FRAGMENTS * TILE + tl.arange(0, N_GROUP_FRAGMENTS * TILE))
-            offsets = (c_ptr + (rm + mi * TILE)[:, None] * stride_cm + rn_wide[None, :] * stride_cn)
+            rn_wide = (
+                pid_n * block_n
+                + group * N_GROUP_FRAGMENTS * TILE
+                + tl.arange(0, N_GROUP_FRAGMENTS * TILE)
+            )
+            offsets = (
+                c_ptr
+                + (rm + mi * TILE)[:, None] * stride_cm
+                + rn_wide[None, :] * stride_cn
+            )
             lo = tl.cat(
                 tlx.require_layout(
                     acc[mi * n_fragments + group * N_GROUP_FRAGMENTS],
@@ -24306,7 +27556,9 @@ def _global_store_output(
                 mask,
                 ADD_BIAS,
             )
-            value = tlx.require_layout(value.to(c_ptr.dtype.element_ty), _C_STORE_32X128_LAYOUT)
+            value = tlx.require_layout(
+                value.to(c_ptr.dtype.element_ty), _C_STORE_32X128_LAYOUT
+            )
             tlx.assert_same_layout(value, _C_STORE_32X128_LAYOUT)
             if has_m_tail:
                 tl.store(
@@ -24318,8 +27570,9 @@ def _global_store_output(
                 tl.store(offsets, value)
         for tail in tl.static_range(n_tail_fragments):
             offsets = tlx.require_layout(
-                c_ptr + (rm + mi * TILE)[:, None] * stride_cm + (rn +
-                                                                 (n_main_fragments + tail) * TILE)[None, :] * stride_cn,
+                c_ptr
+                + (rm + mi * TILE)[:, None] * stride_cm
+                + (rn + (n_main_fragments + tail) * TILE)[None, :] * stride_cn,
                 mma,
                 pin=False,
             )
@@ -24353,8 +27606,12 @@ def _global_store_output(
 
 @triton.jit
 def _commit_accumulators(acc, mma: tl.constexpr, tile_spec: tl.constexpr):
-    accumulators: tl.constexpr = tl.constexpr(tile_spec[0] // TILE * tile_spec[1] // TILE)
-    values = [tlx.require_layout(acc[index], mma, pin=False) for index in range(accumulators)]
+    accumulators: tl.constexpr = tl.constexpr(
+        tile_spec[0] // TILE * tile_spec[1] // TILE
+    )
+    values = [
+        tlx.require_layout(acc[index], mma, pin=False) for index in range(accumulators)
+    ]
     return tlx.amd_mfma_commit(tl.tuple(values))
 
 
@@ -24368,20 +27625,30 @@ def _local_alloc_stage(
     m_fragments: tl.constexpr = tl.constexpr(tile_spec[0] // TILE)
     n_fragments: tl.constexpr = tl.constexpr(tile_spec[1] // TILE)
     n_main_groups: tl.constexpr = n_fragments // N_GROUP_FRAGMENTS
-    n_tail_fragments: tl.constexpr = (n_fragments - n_main_groups * N_GROUP_FRAGMENTS)
+    n_tail_fragments: tl.constexpr = n_fragments - n_main_groups * N_GROUP_FRAGMENTS
     a_buffers = tl.tuple(
-        [tlx.local_alloc((TILE, _PERSISTENT_BLOCK_K), tl.float16, 1, layout=a_layout) for _ in range(m_fragments)])
-    b_buffers = tl.tuple([
-        tlx.local_alloc(
-            (_PERSISTENT_BLOCK_K, N_GROUP_FRAGMENTS * TILE),
-            tl.float16,
-            1,
-            layout=b_main_layout,
-        ) for _ in range(n_main_groups)
-    ] + [
-        tlx.local_alloc((_PERSISTENT_BLOCK_K, TILE), tl.float16, 1, layout=b_tail_layout)
-        for _ in range(n_tail_fragments)
-    ])
+        [
+            tlx.local_alloc((TILE, _PERSISTENT_BLOCK_K), tl.float16, 1, layout=a_layout)
+            for _ in range(m_fragments)
+        ]
+    )
+    b_buffers = tl.tuple(
+        [
+            tlx.local_alloc(
+                (_PERSISTENT_BLOCK_K, N_GROUP_FRAGMENTS * TILE),
+                tl.float16,
+                1,
+                layout=b_main_layout,
+            )
+            for _ in range(n_main_groups)
+        ]
+        + [
+            tlx.local_alloc(
+                (_PERSISTENT_BLOCK_K, TILE), tl.float16, 1, layout=b_tail_layout
+            )
+            for _ in range(n_tail_fragments)
+        ]
+    )
     return tl.tuple([a_buffers, b_buffers])
 
 
@@ -24414,17 +27681,17 @@ def _persistent_kernel(
     )
     dot_a: tl.constexpr = tlx.dot_operand_layout(0, mma, k_width=8)
     dot_b: tl.constexpr = tlx.dot_operand_layout(1, mma, k_width=8)
-    a_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_identity_for([(64, 16)],
-                                                                                  [TILE, _PERSISTENT_BLOCK_K],
-                                                                                  order=[1, 0]))
+    a_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_identity_for(
+        [(64, 16)], [TILE, _PERSISTENT_BLOCK_K], order=[1, 0]
+    )
     # Keep N contiguous in LDS. This turns each coalesced B load into one
     # ds_write_b128 per lane and lets the dot operand use ds_read_b64_tr_b16.
-    b_main_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_identity_for([(512, 16)],
-                                                                                       [_PERSISTENT_BLOCK_K, 128],
-                                                                                       order=[1, 0]))
-    b_tail_layout: tl.constexpr = (tlx.padded_shared_layout_encoding.with_identity_for([(256, 16)],
-                                                                                       [_PERSISTENT_BLOCK_K, TILE],
-                                                                                       order=[1, 0]))
+    b_main_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_identity_for(
+        [(512, 16)], [_PERSISTENT_BLOCK_K, 128], order=[1, 0]
+    )
+    b_tail_layout: tl.constexpr = tlx.padded_shared_layout_encoding.with_identity_for(
+        [(256, 16)], [_PERSISTENT_BLOCK_K, TILE], order=[1, 0]
+    )
     stage0 = _local_alloc_stage(a_layout, b_main_layout, b_tail_layout, TILE_SPEC)
     stage1 = _local_alloc_stage(a_layout, b_main_layout, b_tail_layout, TILE_SPEC)
 
@@ -24439,7 +27706,7 @@ def _persistent_kernel(
     programs_per_m = num_pid_n // tiles_per_program
     program_m = program // programs_per_m
     program_n = program % programs_per_m
-    first_tile = (program_m * num_pid_n + program_n * tiles_per_program)
+    first_tile = program_m * num_pid_n + program_n * tiles_per_program
 
     # Prime the persistent traversal with the first tile's complete K0 slice.
     tile_load_addresses = _make_global_tile_load_addresses(
@@ -24515,11 +27782,13 @@ def _validate_specialization(m, n, tile_spec, pipeline_spec):
     block_m, block_n, num_pid_n, num_programs, tiles_per_program = tile_spec
     m_fragments = block_m // int(TILE)
     n_fragments = block_n // int(TILE)
-    a1_read_plan, mfmas_before_prefetch, b_publish_plan, finish_plan = (pipeline_spec)
+    a1_read_plan, mfmas_before_prefetch, b_publish_plan, finish_plan = pipeline_spec
     assert num_pid_n == (n + block_n - 1) // block_n
     assert tiles_per_program > 0
     assert num_pid_n % tiles_per_program == 0
-    assert num_programs * tiles_per_program == ((m + block_m - 1) // block_m) * num_pid_n
+    assert (
+        num_programs * tiles_per_program == ((m + block_m - 1) // block_m) * num_pid_n
+    )
     assert len(a1_read_plan) == m_fragments
     assert 0 <= mfmas_before_prefetch <= n_fragments
     assert len(b_publish_plan) == n_fragments
@@ -24541,10 +27810,14 @@ def _validate_specialization(m, n, tile_spec, pipeline_spec):
             assert 0 <= mi < m_fragments
             assert 0 <= first_nj < n_fragments
             assert first_nj + count <= n_fragments
-            mfma_coverage.extend(mi * n_fragments + nj for nj in range(first_nj, first_nj + count))
+            mfma_coverage.extend(
+                mi * n_fragments + nj for nj in range(first_nj, first_nj + count)
+            )
     assert all(0 <= flat < m_fragments * n_fragments for flat in finish_plan)
     mfma_coverage.extend(finish_plan)
-    mfma_coverage.extend(range((m_fragments - 1) * n_fragments, m_fragments * n_fragments))
+    mfma_coverage.extend(
+        range((m_fragments - 1) * n_fragments, m_fragments * n_fragments)
+    )
     assert sorted(mfma_coverage) == list(range(m_fragments * n_fragments))
 
 
@@ -24560,11 +27833,13 @@ def _persistent_supports(a, b):
         return False
     m, k = a.shape
     _, n = b.shape
-    return a.dtype == b.dtype and _persistent_plan_for_shape(m, n, k, a.dtype) is not None
+    return (
+        a.dtype == b.dtype and _persistent_plan_for_shape(m, n, k, a.dtype) is not None
+    )
 
 
 def _launch_persistent_specialization(a, b, out, tile_spec, pipeline_spec, bias=None):
-    _persistent_kernel[(tile_spec[3], )](
+    _persistent_kernel[(tile_spec[3],)](
         a,
         b,
         bias if bias is not None else out,
@@ -24661,13 +27936,13 @@ _KNOWN_PLANS = {
     # Match the vendor's M16xN32xK512 geometry with four K128 partitions.
     # Three direct-to-LDS stages keep all four macros in flight and cut the
     # launch grid in half relative to the narrower M7 specialization.
-    (7, 8192, 2048):
-    _Plan(tile_m=16, tile_n=32, local_split_u=4, wave_k=128, k_width=8),
+    (7, 8192, 2048): _Plan(
+        tile_m=16, tile_n=32, local_split_u=4, wave_k=128, k_width=8
+    ),
     # N16 gives two output tiles per CU. Keep the latest-master K256
     # partitions: their contraction order is required to match ATen on
     # cancellation-sensitive inputs.
-    (7, 2048, 4096):
-    _Plan(
+    (7, 2048, 4096): _Plan(
         tile_m=16,
         tile_n=16,
         local_split_u=4,
@@ -24781,8 +28056,8 @@ def _local_split_u_direct_load_half(
     cols = pid_n * tile_n + tl.arange(0, tile_n).to(tl.int32)
     rk = tl.arange(0, 64).to(tl.int32)
     ks = macro * 512 + splits[:, None, None] * 128 + half * 64
-    a_offsets = (rows[None, :, None] * stride_am + (ks + rk[None, None, :]) * stride_ak)
-    b_offsets = ((ks + rk[None, :, None]) * stride_bk + cols[None, None, :] * stride_bn)
+    a_offsets = rows[None, :, None] * stride_am + (ks + rk[None, None, :]) * stride_ak
+    b_offsets = (ks + rk[None, :, None]) * stride_bk + cols[None, None, :] * stride_bn
     a_offsets = tl.max_contiguous(tl.multiple_of(a_offsets, (1, 1, 8)), (1, 1, 8))
     b_offsets = tl.max_contiguous(tl.multiple_of(b_offsets, (1, 8, 1)), (1, 8, 1))
     a_offsets = tlx.require_layout(a_offsets, a_direct_layout)
@@ -24829,8 +28104,13 @@ def _local_split_u_lds_kernel(
 ):
     """Run the measured M7 LocalSplitU direct-to-LDS pipeline."""
     NUM_MACROS: tl.constexpr = K // 512
-    tl.static_assert(M == 7
-                     and ((TILE_N == 16 and N == 2048 and K == 4096) or (TILE_N == 32 and N == 8192 and K == 2048)))
+    tl.static_assert(
+        M == 7
+        and (
+            (TILE_N == 16 and N == 2048 and K == 4096)
+            or (TILE_N == 32 and N == 8192 and K == 2048)
+        )
+    )
     pid_n = tl.program_id(0).to(tl.int32)
     mma: tl.constexpr = tlx.amd_mfma_layout(
         version=4,
@@ -24961,7 +28241,9 @@ def _local_split_u_lds_kernel(
         (16, TILE_N),
     )
     for split in tl.static_range(1, 4):
-        partial = tlx.local_load(tlx.local_slice(partial_view, [split, 0, 0], [1, 16, TILE_N]))
+        partial = tlx.local_load(
+            tlx.local_slice(partial_view, [split, 0, 0], [1, 16, TILE_N])
+        )
         result += tl.reshape(partial, (16, TILE_N))
 
     rows = tl.arange(0, 16)
@@ -25004,8 +28286,13 @@ def _load_dot_operands(
 ):
     """Load one macro-K slice directly into the two MFMA operand layouts."""
     split_k = macro_k_base + split_ids[:, None, None] * WAVE_K
-    a_offsets = (global_rows[None, :, None] * stride_am + (split_k + rk[None, None, :]) * stride_ak)
-    b_offsets = ((split_k + rk[None, :, None]) * stride_bk + global_cols[None, None, :] * stride_bn)
+    a_offsets = (
+        global_rows[None, :, None] * stride_am
+        + (split_k + rk[None, None, :]) * stride_ak
+    )
+    b_offsets = (split_k + rk[None, :, None]) * stride_bk + global_cols[
+        None, None, :
+    ] * stride_bn
     # The offsets already have their dot-operand layouts, so the loaded values
     # reach MFMA registers without an intervening conversion through LDS.
     # K_WIDTH is also the largest contiguous run owned by one lane; claiming a
@@ -25148,23 +28435,32 @@ def _local_split_u_kernel(
     tlx.local_store(partial_view, acc)
     tl.debug_barrier()
 
-    tl.static_assert(LOCAL_SPLIT_U == 2 or LOCAL_SPLIT_U == 4 or LOCAL_SPLIT_U == 8 or LOCAL_SPLIT_U == 16)
+    tl.static_assert(
+        LOCAL_SPLIT_U == 2
+        or LOCAL_SPLIT_U == 4
+        or LOCAL_SPLIT_U == 8
+        or LOCAL_SPLIT_U == 16
+    )
     result = tl.reshape(
-        tlx.local_load(tlx.local_slice(
-            partial_view,
-            [0, 0, 0],
-            [1, TILE_M, TILE_N],
-        )),
+        tlx.local_load(
+            tlx.local_slice(
+                partial_view,
+                [0, 0, 0],
+                [1, TILE_M, TILE_N],
+            )
+        ),
         (TILE_M, TILE_N),
     )
     # Load and immediately consume each subsequent partial. This preserves
     # increasing split-id association without keeping every partial live.
     for split in tl.static_range(1, LOCAL_SPLIT_U):
-        partial = tlx.local_load(tlx.local_slice(
-            partial_view,
-            [split, 0, 0],
-            [1, TILE_M, TILE_N],
-        ))
+        partial = tlx.local_load(
+            tlx.local_slice(
+                partial_view,
+                [split, 0, 0],
+                [1, TILE_M, TILE_N],
+            )
+        )
         result += tl.reshape(partial, (TILE_M, TILE_N))
 
     mask = (output_rows[:, None] < M) & (output_cols[None, :] < N)
@@ -25178,7 +28474,9 @@ def _local_split_u_kernel(
         mask,
         ADD_BIAS,
     )
-    output_ptrs = (c_ptr + output_rows[:, None] * stride_cm + output_cols[None, :] * stride_cn)
+    output_ptrs = (
+        c_ptr + output_rows[:, None] * stride_cm + output_cols[None, :] * stride_cn
+    )
     tl.store(
         output_ptrs,
         result.to(c_ptr.dtype.element_ty),
@@ -25191,8 +28489,15 @@ def _problem_for(a, b):
         return None
     m, k = a.shape
     _, n = b.shape
-    if not (a.dtype in (torch.float16, torch.bfloat16) and b.dtype == a.dtype and a.is_cuda and a.device == b.device
-            and _device_arch(a.device) == "gfx950" and a.stride(1) == 1 and b.stride(0) == 1):
+    if not (
+        a.dtype in (torch.float16, torch.bfloat16)
+        and b.dtype == a.dtype
+        and a.is_cuda
+        and a.device == b.device
+        and _device_arch(a.device) == "gfx950"
+        and a.stride(1) == 1
+        and b.stride(0) == 1
+    ):
         return None
     return m, n, k
 
@@ -25218,11 +28523,21 @@ def _launch_validated(a, b, out, plan, bias=None):
     _, n = b.shape
     tile_m, tile_n, local_split_u, wave_k, k_width = plan
     if m > tile_m:
-        raise InvalidInput(f"gfx950 LocalSplitU plan covers at most {tile_m} rows; got M={m}")
+        raise InvalidInput(
+            f"gfx950 LocalSplitU plan covers at most {tile_m} rows; got M={m}"
+        )
     if _uses_local_split_u_lds_for_shape(m, n, k):
-        b_raw_layout = (_LOCAL_SPLIT_U_B32_RAW_LAYOUT if tile_n == 32 else _LOCAL_SPLIT_U_B_RAW_LAYOUT)
-        b_direct_layout = (_LOCAL_SPLIT_U_B32_DIRECT_LAYOUT if tile_n == 32 else _LOCAL_SPLIT_U_B_DIRECT_LAYOUT)
-        _local_split_u_lds_kernel[(triton.cdiv(n, tile_n), )](
+        b_raw_layout = (
+            _LOCAL_SPLIT_U_B32_RAW_LAYOUT
+            if tile_n == 32
+            else _LOCAL_SPLIT_U_B_RAW_LAYOUT
+        )
+        b_direct_layout = (
+            _LOCAL_SPLIT_U_B32_DIRECT_LAYOUT
+            if tile_n == 32
+            else _LOCAL_SPLIT_U_B_DIRECT_LAYOUT
+        )
+        _local_split_u_lds_kernel[(triton.cdiv(n, tile_n),)](
             a,
             b,
             bias if bias is not None else out,
@@ -25250,7 +28565,7 @@ def _launch_validated(a, b, out, plan, bias=None):
             waves_per_eu=0,
         )
         return out
-    _local_split_u_kernel[(triton.cdiv(n, tile_n), )](
+    _local_split_u_kernel[(triton.cdiv(n, tile_n),)](
         a,
         b,
         bias if bias is not None else out,
@@ -25311,27 +28626,53 @@ def _valid_lds_split(k, split_k, element_size):
         split_size = (k // BLOCK_K // split_k) * BLOCK_K
     else:
         return False
-    return (split_size >= 2 * BLOCK_K and split_size * element_size % 16 == 0)
+    return split_size >= 2 * BLOCK_K and split_size * element_size % 16 == 0
 
 
 def _launch_optimized_inter_wave(a, b, out, kind, plan=None, bias=None):
     """Lazily enter the promoted inter-wave implementation family."""
     if kind == "transposed_inter_wave":
-        if (a.data_ptr() % 16 or b.data_ptr() % 16 or out.stride(1) != 1 or a.stride() != (a.shape[1], 1)
-                or b.stride() != (1, a.shape[1])):
+        if (
+            a.data_ptr() % 16
+            or b.data_ptr() % 16
+            or out.stride(1) != 1
+            or a.stride() != (a.shape[1], 1)
+            or b.stride() != (1, a.shape[1])
+        ):
             return _launch_optimized_inter_wave(
-                a, b, out, "inter_wave", _BF16_TRANSPOSED_INTER_WAVE_FALLBACKS[(a.shape[0], b.shape[1], a.shape[1])],
-                bias=bias)
+                a,
+                b,
+                out,
+                "inter_wave",
+                _BF16_TRANSPOSED_INTER_WAVE_FALLBACKS[
+                    (a.shape[0], b.shape[1], a.shape[1])
+                ],
+                bias=bias,
+            )
         _iw_launch(b.T, a.T, bias=None if bias is None else bias.T, out=out.T, **plan)
         return out
     if kind == "streamk":
-        return _iw_streamk_matmul(a, b, bias=bias, out=out, **({} if plan is None else plan))
+        return _iw_streamk_matmul(
+            a, b, bias=bias, out=out, **({} if plan is None else plan)
+        )
     if plan is not None:
-        if (kind == "inter_wave" and a.dtype == torch.bfloat16
-                and ((a.shape[0], b.shape[1], a.shape[1]) in _BF16_INTER_WAVE_PROMOTIONS or
-                     (a.shape[0], b.shape[1], a.shape[1]) in _BF16_TRANSPOSED_INTER_WAVE_FALLBACKS)
-                and (a.data_ptr() % 16 or b.data_ptr() % 16 or a.stride(1) != 1 or b.stride(0) != 1 or a.stride(0) % 8
-                     or b.stride(1) % 8)):
+        if (
+            kind == "inter_wave"
+            and a.dtype == torch.bfloat16
+            and (
+                (a.shape[0], b.shape[1], a.shape[1]) in _BF16_INTER_WAVE_PROMOTIONS
+                or (a.shape[0], b.shape[1], a.shape[1])
+                in _BF16_TRANSPOSED_INTER_WAVE_FALLBACKS
+            )
+            and (
+                a.data_ptr() % 16
+                or b.data_ptr() % 16
+                or a.stride(1) != 1
+                or b.stride(0) != 1
+                or a.stride(0) % 8
+                or b.stride(1) % 8
+            )
+        ):
             return _launch_register(a, b, bias=bias, out=out)
         return _iw_launch(a, b, bias=bias, out=out, **plan)
     if kind == "ragged_n":
@@ -25341,7 +28682,9 @@ def _launch_optimized_inter_wave(a, b, out, kind, plan=None, bias=None):
         n = b.shape[1]
         wide_shallow = k == 512 and 768 < m <= 960 and n >= 96 * m
         tall_short = k == 768 and m >= 65536 and 768 < n <= 1664
-        device_waves = (((m + 191) // 192) * ((n + 255) // 256) + _NUM_CU - 1) // _NUM_CU
+        device_waves = (
+            ((m + 191) // 192) * ((n + 255) // 256) + _NUM_CU - 1
+        ) // _NUM_CU
         return _iw_launch(
             a,
             b,
@@ -25375,8 +28718,7 @@ def _launch_hybrid_n160(a, b, out, bias=None):
 
 
 _BF16_WAVE_GRID_PROMOTIONS = {
-    (1920, 4096, 8192):
-    _wg_regular_wave_grid_plan(
+    (1920, 4096, 8192): _wg_regular_wave_grid_plan(
         8,
         4,
         1,
@@ -25396,8 +28738,7 @@ _BF16_WAVE_GRID_PROMOTIONS = {
         sink_insts_to_avoid_spills=True,
         disable_unclustered_high_rp_reschedule=True,
     ),
-    (1920, 2304, 8192):
-    _wg_regular_wave_grid_plan(
+    (1920, 2304, 8192): _wg_regular_wave_grid_plan(
         6,
         6,
         2,
@@ -25418,8 +28759,7 @@ _BF16_WAVE_GRID_PROMOTIONS = {
         sink_insts_to_avoid_spills=True,
         disable_unclustered_high_rp_reschedule=True,
     ),
-    (3840, 2304, 8192):
-    _wg_regular_wave_grid_plan(
+    (3840, 2304, 8192): _wg_regular_wave_grid_plan(
         6,
         6,
         2,
@@ -25442,48 +28782,63 @@ _BF16_WAVE_GRID_PROMOTIONS = {
     ),
 }
 
-_BF16_TRANSPOSED_INTER_WAVE_FALLBACKS = {(m, 8192, 1024): {
-                                             "TILE": (256, 256),
-                                             "SPLIT_K": 1,
-                                             "WARP_GRID": (2, 4),
-                                             "GROUP_M_OVERRIDE": 2,
-                                             "NUM_XCDS_OVERRIDE": 1,
-                                             "STORE_CACHE": ".cs",
-                                         }
-                                         for m in (1920, 3840)}
+_BF16_TRANSPOSED_INTER_WAVE_FALLBACKS = {
+    (m, 8192, 1024): {
+        "TILE": (256, 256),
+        "SPLIT_K": 1,
+        "WARP_GRID": (2, 4),
+        "GROUP_M_OVERRIDE": 2,
+        "NUM_XCDS_OVERRIDE": 1,
+        "STORE_CACHE": ".cs",
+    }
+    for m in (1920, 3840)
+}
 
-_BF16_TRANSPOSED_INTER_WAVE_PROMOTIONS = {(m, 8192, 1024): {
-                                              "TILE": (256, 256),
-                                              "SPLIT_K": 1,
-                                              "WARP_GRID": (2, 4),
-                                              "GROUP_M_OVERRIDE": 4,
-                                              "NUM_XCDS_OVERRIDE": 8,
-                                              "STORE_CACHE": ".cs",
-                                              "STORE_TRANSPOSED": True,
-                                              "CACHE_A_CG": True,
-                                              "FIXED_PIPELINE": True,
-                                          }
-                                          for m in (1920, 3840)}
+_BF16_TRANSPOSED_INTER_WAVE_PROMOTIONS = {
+    (m, 8192, 1024): {
+        "TILE": (256, 256),
+        "SPLIT_K": 1,
+        "WARP_GRID": (2, 4),
+        "GROUP_M_OVERRIDE": 4,
+        "NUM_XCDS_OVERRIDE": 8,
+        "STORE_CACHE": ".cs",
+        "STORE_TRANSPOSED": True,
+        "CACHE_A_CG": True,
+        "FIXED_PIPELINE": True,
+    }
+    for m in (1920, 3840)
+}
 
 _BF16_INTER_WAVE_PROMOTIONS = {
     (3840, 4096, 8192): {
-        "TILE": (256, 256), "SPLIT_K": 1, "WARP_GRID": (2, 4), "GROUP_M_OVERRIDE": 4, "NUM_XCDS_OVERRIDE": 8,
-        "STORE_CACHE": ""
+        "TILE": (256, 256),
+        "SPLIT_K": 1,
+        "WARP_GRID": (2, 4),
+        "GROUP_M_OVERRIDE": 4,
+        "NUM_XCDS_OVERRIDE": 8,
+        "STORE_CACHE": "",
     },
     (1920, 8192, 4096): {
-        "TILE": (256, 256), "SPLIT_K": 1, "WARP_GRID": (2, 4), "GROUP_M_OVERRIDE": 2, "NUM_XCDS_OVERRIDE": 1,
-        "STORE_CACHE": ".cs"
+        "TILE": (256, 256),
+        "SPLIT_K": 1,
+        "WARP_GRID": (2, 4),
+        "GROUP_M_OVERRIDE": 2,
+        "NUM_XCDS_OVERRIDE": 1,
+        "STORE_CACHE": ".cs",
     },
     (3840, 8192, 4096): {
-        "TILE": (256, 256), "SPLIT_K": 1, "WARP_GRID": (2, 4), "GROUP_M_OVERRIDE": 2, "NUM_XCDS_OVERRIDE": 1,
-        "STORE_CACHE": ".cs"
+        "TILE": (256, 256),
+        "SPLIT_K": 1,
+        "WARP_GRID": (2, 4),
+        "GROUP_M_OVERRIDE": 2,
+        "NUM_XCDS_OVERRIDE": 1,
+        "STORE_CACHE": ".cs",
     },
     # This balanced MT256 family uses the same numerical reduction order as
     # the LDS fallback, but the extracted direct-to-LDS pipeline overlaps its
     # loads more effectively.  Paired 181-round runs on two GPUs measured
     # 1.0096x and 1.0097x over the previous LDS route.
-    (2048, 25408, 10240):
-    None,
+    (2048, 25408, 10240): None,
     (2048, 40192, 768): {
         "TILE": (256, 256),
         "SPLIT_K": 1,
@@ -25574,26 +28929,25 @@ _FP16_REGISTER_PROMOTIONS = {
     (25600, 256, 256),
 }
 
-_N80_K80_FRAGMENTED_REGISTER_PLAN = MappingProxyType({
-    "M_HEAD": 64,
-    "M_TAIL": 16,
-    "BLOCK_N": 128,
-    "BLOCK_K": 128,
-    "matrix_instr_nonkdim": 16,
-    "num_warps": 4,
-    "num_stages": 2,
-})
+_N80_K80_FRAGMENTED_REGISTER_PLAN = MappingProxyType(
+    {
+        "M_HEAD": 64,
+        "M_TAIL": 16,
+        "BLOCK_N": 128,
+        "BLOCK_K": 128,
+        "matrix_instr_nonkdim": 16,
+        "num_warps": 4,
+        "num_stages": 2,
+    }
+)
 
 _FP16_FRAGMENTED_REGISTER_PLANS = {
     # Transposition makes N=80 the output-row dimension.  Splitting that tile
     # into exact power-of-two 64+16 fragments avoids the 37.5% N padding of
     # the generic MT128x128 register plan for both production M extents.
-    (196608, 80, 80):
-    _N80_K80_FRAGMENTED_REGISTER_PLAN,
-    (245760, 80, 80):
-    _N80_K80_FRAGMENTED_REGISTER_PLAN,
-    (4718592, 80, 80):
-    _N80_K80_FRAGMENTED_REGISTER_PLAN,
+    (196608, 80, 80): _N80_K80_FRAGMENTED_REGISTER_PLAN,
+    (245760, 80, 80): _N80_K80_FRAGMENTED_REGISTER_PLAN,
+    (4718592, 80, 80): _N80_K80_FRAGMENTED_REGISTER_PLAN,
 }
 
 _COMMON_TRANSPOSED_WAVE_GRID_SHAPES = {
@@ -25604,54 +28958,48 @@ _COMMON_TRANSPOSED_WAVE_GRID_SHAPES = {
 _COLUMN_MAJOR_B_TRANSPOSED_REGISTER_SHAPES = set()
 
 _FP16_TRANSPOSED_REGISTER_PLANS = {
-    (256, 282, 282):
-    _fixed_register_plan(32, 16, 128, 8, 1, 4, 2),
-    (256, 2_048, 359):
-    _fixed_register_plan(64, 32, 64, 8, 1, 4, 2),
-    (256, 1_024, 2_048):
-    _fixed_register_plan(32, 32, 256, 8, 8, 4, 2),
-    (61_440, 5_120, 7_744):
-    _fixed_register_plan(256, 256, 64, 16, 8, 8, 2, waves_per_eu=1),
-    (3_072, 2_048, 797):
-    _fixed_register_plan(64, 128, 64, 16, 8, 4, 2),
-    (3_072, 2_048, 3_965):
-    _fixed_register_plan(64, 128, 64, 16, 8, 4, 2),
+    (256, 282, 282): _fixed_register_plan(32, 16, 128, 8, 1, 4, 2),
+    (256, 2_048, 359): _fixed_register_plan(64, 32, 64, 8, 1, 4, 2),
+    (256, 1_024, 2_048): _fixed_register_plan(32, 32, 256, 8, 8, 4, 2),
+    (61_440, 5_120, 7_744): _fixed_register_plan(
+        256, 256, 64, 16, 8, 8, 2, waves_per_eu=1
+    ),
+    (3_072, 2_048, 797): _fixed_register_plan(64, 128, 64, 16, 8, 4, 2),
+    (3_072, 2_048, 3_965): _fixed_register_plan(64, 128, 64, 16, 8, 4, 2),
     # Although the output tile is square, swapping operands changes which
     # physical rows are grouped.  Four transposed-M tiles retain the reused
     # narrow operand without the original XCD remap.
-    (128, 1536, 2688):
-    _fixed_register_plan(32, 32, 256, 4, 1, 4, 3, waves_per_eu=2),
+    (128, 1536, 2688): _fixed_register_plan(32, 32, 256, 4, 1, 4, 3, waves_per_eu=2),
     # Compute C.T = B.T @ A.T so the narrow vendor-style tile streams the
     # physically contiguous operands in its preferred orientation.  Grouping
     # the four transposed-M tiles keeps the shared B.T rows adjacent.
-    (128, 896, 2016):
-    _fixed_register_plan(32, 16, 256, 4, 1, 2, 3, waves_per_eu=2),
+    (128, 896, 2016): _fixed_register_plan(32, 16, 256, 4, 1, 2, 3, waves_per_eu=2),
     # The vendor-style MT32x64 geometry becomes an exact MT64x32 output tile
     # after transposition.  Eight waves sustain the deep K256 pipeline while
     # a four-row group preserves reuse of the narrow A.T operand.
-    (128, 2304, 2560):
-    _fixed_register_plan(32, 64, 256, 4, 1, 8, 3, waves_per_eu=2),
+    (128, 2304, 2560): _fixed_register_plan(32, 64, 256, 4, 1, 8, 3, waves_per_eu=2),
     # Keep the vendor's MT64x32 orientation internally; exposing its
     # transpose gives the public problem an MT32x64 output tile without
     # duplicating the register kernel.
-    (128, 3456, 2560):
-    _fixed_register_plan(64, 32, 256, 4, 1, 8, 3, waves_per_eu=2),
+    (128, 3456, 2560): _fixed_register_plan(64, 32, 256, 4, 1, 8, 3, waves_per_eu=2),
     # With one K64 tile, a four-wave MT64x128 workgroup raises parallelism.
     # Transposition streams contiguous B rows while reusing the narrow A.T
     # operand across the broad output.
-    (128, 56768, 64):
-    _fixed_register_plan(64, 128, 64, 1, 1, 4, 2, matrix_instr_nonkdim=32),
+    (128, 56768, 64): _fixed_register_plan(
+        64, 128, 64, 1, 1, 4, 2, matrix_instr_nonkdim=32
+    ),
     # K32 exposes three exact reduction tiles.  The square MI32 output tile
     # keeps eight waves busy while transposition lets each workgroup stream
     # contiguous rows from the wide physical output.
-    (128, 65462, 96):
-    _fixed_register_plan(128, 128, 32, 1, 8, 8, 3, matrix_instr_nonkdim=32),
-    (25600, 256, 256):
-    _fixed_register_plan(128, 128, 64, 16, 4, 4, 2, matrix_instr_nonkdim=32),
+    (128, 65462, 96): _fixed_register_plan(
+        128, 128, 32, 1, 8, 8, 3, matrix_instr_nonkdim=32
+    ),
+    (25600, 256, 256): _fixed_register_plan(
+        128, 128, 64, 16, 4, 4, 2, matrix_instr_nonkdim=32
+    ),
     # The transposed operand order makes the K128 three-stage pipeline faster
     # than the old K256 plan while retaining the same square output tile.
-    (128, 8064, 1728):
-    _fixed_register_plan(
+    (128, 8064, 1728): _fixed_register_plan(
         64,
         64,
         128,
@@ -25667,7 +29015,7 @@ _FP16_TRANSPOSED_REGISTER_PLANS = {
 
 def _supports_short_k_register(m, n, k, dtype):
     """Select the one-K64 register kernel for sufficiently parallel BF16 GEMMs."""
-    return (dtype == torch.bfloat16 and 0 < k <= 64 and m >= 256 and n >= 256)
+    return dtype == torch.bfloat16 and 0 < k <= 64 and m >= 256 and n >= 256
 
 
 def _wave_grid_is_sequential(plan, fixed):
@@ -25721,7 +29069,9 @@ def _dispatch_plan(m, n, k, dtype, element_size, *, invariance=None):
             if fixed is not None:
                 if promotion is not None and promotion.get("SPLIT_K", 1) == fixed:
                     return "inter_wave", promotion
-                forced = _sequential_inter_wave_dispatch(m, n, k, dtype, element_size, fixed)
+                forced = _sequential_inter_wave_dispatch(
+                    m, n, k, dtype, element_size, fixed
+                )
                 if forced is not None:
                     return forced
                 # Fall through to the validated paths below: short_k_register
@@ -25731,8 +29081,11 @@ def _dispatch_plan(m, n, k, dtype, element_size, *, invariance=None):
                 return "inter_wave", promotion
         if _supports_short_k_register(m, n, k, dtype):
             return "short_k_register", None
-    if dtype == torch.bfloat16 and wave_grid_plan is not None and (fixed is None
-                                                                   or _wave_grid_is_sequential(wave_grid_plan, fixed)):
+    if (
+        dtype == torch.bfloat16
+        and wave_grid_plan is not None
+        and (fixed is None or _wave_grid_is_sequential(wave_grid_plan, fixed))
+    ):
         return "wave_grid", wave_grid_plan
     if dtype == torch.float16 and fixed is not None:
         # The persistent kernel reduces K sequentially within one program per
@@ -25742,16 +29095,22 @@ def _dispatch_plan(m, n, k, dtype, element_size, *, invariance=None):
         if persistent_plan is not None:
             return "persistent", persistent_plan
     if fixed is None:
-        production_transposed_plan = _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS.get((m, n, k))
-        if (production_transposed_plan is not None
-                and ((m, n, k) in _COMMON_TRANSPOSED_WAVE_GRID_SHAPES or dtype == torch.float16)):
+        production_transposed_plan = _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS.get(
+            (m, n, k)
+        )
+        if production_transposed_plan is not None and (
+            (m, n, k) in _COMMON_TRANSPOSED_WAVE_GRID_SHAPES or dtype == torch.float16
+        ):
             return "transposed_wave_grid", production_transposed_plan
     if dtype == torch.float16 and fixed is None:
         promotion = _FP16_INTER_WAVE_PROMOTIONS.get((m, n, k))
         if promotion is not None:
             return "inter_wave", promotion
         transposed_register_plan = _FP16_TRANSPOSED_REGISTER_PLANS.get((m, n, k))
-        if transposed_register_plan is not None and (m, n, k) not in _COLUMN_MAJOR_B_TRANSPOSED_REGISTER_SHAPES:
+        if (
+            transposed_register_plan is not None
+            and (m, n, k) not in _COLUMN_MAJOR_B_TRANSPOSED_REGISTER_SHAPES
+        ):
             return "transposed_register", transposed_register_plan
         fragmented_plan = _FP16_FRAGMENTED_REGISTER_PLANS.get((m, n, k))
         if fragmented_plan is not None:
@@ -25769,7 +29128,9 @@ def _dispatch_plan(m, n, k, dtype, element_size, *, invariance=None):
             return "transposed_wave_grid", transposed_plan
         if (m, n, k) in _FP16_REGISTER_PROMOTIONS:
             return "register", _FP16_TUNED_SHAPE_CONFIGS[(m, n, k)]
-        if (prefer_tuned_wave_grid(m, n, k, wave_grid_plan) and not prefer_lds_over_wave_grid(m, n, k, wave_grid_plan)):
+        if prefer_tuned_wave_grid(
+            m, n, k, wave_grid_plan
+        ) and not prefer_lds_over_wave_grid(m, n, k, wave_grid_plan):
             return "wave_grid", wave_grid_plan
     strong_lds_plan = _strong_lds_plan(m, n, k)
     if strong_lds_plan is not None and (fixed is None or strong_lds_plan[2] == fixed):
@@ -25790,7 +29151,9 @@ def _dispatch_plan(m, n, k, dtype, element_size, *, invariance=None):
         if wave_grid_plan is not None:
             if prefer_lds_over_wave_grid(m, n, k, wave_grid_plan):
                 if fixed is not None:
-                    forced = _sequential_inter_wave_dispatch(m, n, k, dtype, element_size, fixed)
+                    forced = _sequential_inter_wave_dispatch(
+                        m, n, k, dtype, element_size, fixed
+                    )
                     if forced is not None:
                         return forced
                     # No fixed inter-wave launch exists; fall back to a
@@ -25815,7 +29178,9 @@ def _dispatch_plan(m, n, k, dtype, element_size, *, invariance=None):
     return "lds", (block_m, block_n, split_k)
 
 
-def _incumbent_heuristic_config(m, n, k, dtype, element_size, a_strides, b_strides, *, invariance=None):
+def _incumbent_heuristic_config(
+    m, n, k, dtype, element_size, a_strides, b_strides, *, invariance=None
+):
     """Return one production plan selected from measured gfx950 families.
 
     A fixed schedule prunes the K-splitting plans (LocalSplitU, split-K
@@ -25825,7 +29190,16 @@ def _incumbent_heuristic_config(m, n, k, dtype, element_size, a_strides, b_strid
     eligible.
     """
 
-    def register(block_m, block_n, block_k, group_m, num_xcds, waves_per_eu, num_warps, num_stages):
+    def register(
+        block_m,
+        block_n,
+        block_k,
+        group_m,
+        num_xcds,
+        waves_per_eu,
+        num_warps,
+        num_stages,
+    ):
         return "register", {
             "BLOCK_M": block_m,
             "BLOCK_N": block_n,
@@ -25844,7 +29218,9 @@ def _incumbent_heuristic_config(m, n, k, dtype, element_size, a_strides, b_strid
 
     # Only genuinely strided operands retain the generic register fallback; either dense B orientation is eligible below.
     if a_strides[1] != 1 or (b_strides[0] != 1 and b_strides[1] != 1):
-        return "register", _register_plan_for_shape(m, n, k) or _intermediate_register_config(m, n, k)
+        return "register", _register_plan_for_shape(
+            m, n, k
+        ) or _intermediate_register_config(m, n, k)
 
     # Measured fixed plans are layout-independent register kernels.  Consult
     # them before the dense-B orientation rules so a row-major problem can
@@ -25858,7 +29234,9 @@ def _incumbent_heuristic_config(m, n, k, dtype, element_size, a_strides, b_strid
     # the generic register fallback. The inter-wave selector below is tuned
     # for K-contiguous B and is not a safe implicit route for this orientation.
     if b_strides[0] != 1 and m < 1024:
-        return "register", _register_plan_for_shape(m, n, k) or _intermediate_register_config(m, n, k)
+        return "register", _register_plan_for_shape(
+            m, n, k
+        ) or _intermediate_register_config(m, n, k)
 
     # Dense row-major B favors a larger output tile than the TN families.
     # The wider tile reduces loop and launch overhead while its eight waves
@@ -25950,7 +29328,12 @@ def _cached_b_geometry_plan(m, n, k, dtype, a_strides):
     grid_n = n // 256
     if warps_m == 2 and grid_n != 1:
         return None
-    if (m < 8 * NUM_CU * block_m or m % (block_m * group_m) or not 1 <= grid_n <= 8 or NUM_CU % (group_m * grid_n)):
+    if (
+        m < 8 * NUM_CU * block_m
+        or m % (block_m * group_m)
+        or not 1 <= grid_n <= 8
+        or NUM_CU % (group_m * grid_n)
+    ):
         return None
     return {
         "MI_WAVE_TILE_M": 4,
@@ -25962,38 +29345,85 @@ def _cached_b_geometry_plan(m, n, k, dtype, a_strides):
 
 
 def _optimized_row_major_config(m, n, k):
-    if m >= 32768 and m % 16 == 0 and n >= 4096 and n % 256 == 0 and 1536 <= k < 3072 and k % 128 == 0:
+    if (
+        m >= 32768
+        and m % 16 == 0
+        and n >= 4096
+        and n % 256 == 0
+        and 1536 <= k < 3072
+        and k % 128 == 0
+    ):
         mi_wave_tile_n = 10 if m % 192 == 0 and n % 320 == 0 else 8
-        return "wave_grid", _wg_regular_wave_grid_plan(6, mi_wave_tile_n, 2, 2, 64, local_stages=2, pgr2_operands=True,
-                                                       pgr2_late_read_count=14 if mi_wave_tile_n == 10 else 2,
-                                                       row_major_b_lds=True, row_wise_epilogue=True, wide_epilogue=True,
-                                                       num_xcds=8, xcd_group_size=4, reverse_local_assignment=True,
-                                                       disable_unclustered_high_rp_reschedule=True,
-                                                       llvm_sched_strategy="iterative-ilp")
+        return "wave_grid", _wg_regular_wave_grid_plan(
+            6,
+            mi_wave_tile_n,
+            2,
+            2,
+            64,
+            local_stages=2,
+            pgr2_operands=True,
+            pgr2_late_read_count=14 if mi_wave_tile_n == 10 else 2,
+            row_major_b_lds=True,
+            row_wise_epilogue=True,
+            wide_epilogue=True,
+            num_xcds=8,
+            xcd_group_size=4,
+            reverse_local_assignment=True,
+            disable_unclustered_high_rp_reschedule=True,
+            llvm_sched_strategy="iterative-ilp",
+        )
     if m >= 32768 and n >= 3072 and n % 256 == 0 and 3072 <= k <= 5120 and k % 32 == 0:
         plan = dict(_fixed_register_plan(128, 256, 32, 64, 8, 4, 2))
-        plan["llvm_fn_attrs"] = (("amdgpu-sched-strategy", "iterative-ilp"), )
+        plan["llvm_fn_attrs"] = (("amdgpu-sched-strategy", "iterative-ilp"),)
         return "register", plan
-    wide_n = m >= 2048 and n >= 8 * k and n % 256 == 0 and k >= 512 and 2 * n * k >= 1 << 29
-    long_k = m >= 32768 and m % 16 == 0 and 4096 <= n <= 8192 and k >= 6144 and k % 64 == 0
+    wide_n = (
+        m >= 2048 and n >= 8 * k and n % 256 == 0 and k >= 512 and 2 * n * k >= 1 << 29
+    )
+    long_k = (
+        m >= 32768 and m % 16 == 0 and 4096 <= n <= 8192 and k >= 6144 and k % 64 == 0
+    )
     if wide_n or long_k:
-        return "wave_grid", _wg_regular_wave_grid_plan(6, 8, 2, 2, 64, local_stages=2, pgr2_operands=True,
-                                                       row_major_b_lds=True, row_wise_epilogue=True, wide_epilogue=True,
-                                                       num_xcds=8 if wide_n else 1,
-                                                       workgroup_mapping=4 if wide_n else 1,
-                                                       reverse_local_assignment=True, sink_insts_to_avoid_spills=True,
-                                                       disable_unclustered_high_rp_reschedule=True)
-    reverse = ((m >= 4096 and n <= 256 and k >= 512) or (m >= 4096 and n >= 1024 and 512 <= k <= 3072)
-               or (2048 <= m < 4096 and k >= 2 * n and n >= 4096))
+        return "wave_grid", _wg_regular_wave_grid_plan(
+            6,
+            8,
+            2,
+            2,
+            64,
+            local_stages=2,
+            pgr2_operands=True,
+            row_major_b_lds=True,
+            row_wise_epilogue=True,
+            wide_epilogue=True,
+            num_xcds=8 if wide_n else 1,
+            workgroup_mapping=4 if wide_n else 1,
+            reverse_local_assignment=True,
+            sink_insts_to_avoid_spills=True,
+            disable_unclustered_high_rp_reschedule=True,
+        )
+    reverse = (
+        (m >= 4096 and n <= 256 and k >= 512)
+        or (m >= 4096 and n >= 1024 and 512 <= k <= 3072)
+        or (2048 <= m < 4096 and k >= 2 * n and n >= 4096)
+    )
     plan = _ROW_MAJOR_WAVE_GRID_PLANS.get((m, n, k)) if reverse else None
     if plan is not None and plan.get("kind") == "regular_mi16_wave_grid":
         plan = dict(plan, reverse_local_assignment=True)
         tile_m = 16 * plan["mi_wave_tile_m"] * plan["warps_m"]
         tile_n = 16 * plan["mi_wave_tile_n"] * plan["warps_n"]
-        if (m >= 262144 and tile_m >= 256 and m % tile_m == 0 and n == tile_n and 128 <= n <= 256 and 512 <= k <= 1536
-                and k % 64 == 0 and plan["block_k"] == 64 and plan["pgr2_operands"] and plan["local_stages"] == 2):
+        if (
+            m >= 262144
+            and tile_m >= 256
+            and m % tile_m == 0
+            and n == tile_n
+            and 128 <= n <= 256
+            and 512 <= k <= 1536
+            and k % 64 == 0
+            and plan["block_k"] == 64
+            and plan["pgr2_operands"]
+            and plan["local_stages"] == 2
+        ):
             plan["pgr2_late_read_count"] = 4
-            plan["llvm_fn_attrs"] = (("amdgpu-sched-strategy", "iterative-ilp"), )
+            plan["llvm_fn_attrs"] = (("amdgpu-sched-strategy", "iterative-ilp"),)
         return "wave_grid", plan
     return None
 
@@ -26027,7 +29457,9 @@ def _optimized_tn_config(m, n, k):
     if (m, n, k) == (1_024, 20_480, 6_144):
         return "inter_wave", {"TILE": (256, 256), "SPLIT_K": 1}
     if (m, n, k) == (64_000, 256, 256):
-        return "transposed_wave_grid", _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS[(m, n, k)]
+        return "transposed_wave_grid", _wg_PRODUCTION_TRANSPOSED_WAVE_GRID_PROMOTIONS[
+            (m, n, k)
+        ]
     if (m, n, k) == (3_072, 2_304, 4_608):
         return "wave_grid", _wg_regular_wave_grid_plan(
             5,
@@ -26163,7 +29595,7 @@ def _optimized_tn_config(m, n, k):
             dot_mode="logical",
             wide_epilogue=True,
             reverse_local_assignment=False,
-            llvm_fn_attrs=(("amdgpu-sched-strategy", "iterative-ilp"), ),
+            llvm_fn_attrs=(("amdgpu-sched-strategy", "iterative-ilp"),),
             waves_per_eu=1,
         )
     if (m, n, k) == (3_072, 242_176, 1_892):
@@ -26173,7 +29605,7 @@ def _optimized_tn_config(m, n, k):
             dot_mode="logical",
             wide_epilogue=True,
             num_xcds=8,
-            llvm_fn_attrs=(("amdgpu-sched-strategy", "iterative-ilp"), ),
+            llvm_fn_attrs=(("amdgpu-sched-strategy", "iterative-ilp"),),
         )
     if (m, n, k) == (4_096, 242_432, 1_894):
         return "transposed_wave_grid", _wg_regular_wave_grid_plan(
@@ -26220,39 +29652,70 @@ def _optimized_tn_config(m, n, k):
         return "wave_grid", _wg_regular_wave_grid_plan(2, 3, 2, 2, 64)
     if 512 <= m <= 1024 and n >= 32768 and 2048 <= k <= 4096:
         dispatch = _dispatch_plan(m, n, k, torch.float16, 2)
-        if dispatch is not None and dispatch[0] in ("wave_grid", "transposed_wave_grid"):
+        if dispatch is not None and dispatch[0] in (
+            "wave_grid",
+            "transposed_wave_grid",
+        ):
             plan = dispatch[1]
-            if (plan.get("kind") == "regular_mi16_wave_grid" and plan.get("mi_wave_tile_m") == 7
-                    and plan.get("mi_wave_tile_n") == 7 and not plan.get("pgr2_operands")
-                    and not plan.get("direct_to_lds")):
+            if (
+                plan.get("kind") == "regular_mi16_wave_grid"
+                and plan.get("mi_wave_tile_m") == 7
+                and plan.get("mi_wave_tile_n") == 7
+                and not plan.get("pgr2_operands")
+                and not plan.get("direct_to_lds")
+            ):
                 if dispatch[0] == "transposed_wave_grid" and k == 4096:
-                    return dispatch[0], dict(plan, reverse_local_assignment=True, pgr2_operands=True, local_stages=2)
+                    return dispatch[0], dict(
+                        plan,
+                        reverse_local_assignment=True,
+                        pgr2_operands=True,
+                        local_stages=2,
+                    )
                 if dispatch[0] == "wave_grid":
                     return "wave_grid", dict(plan, reverse_local_assignment=True)
     if 128 <= m <= 160 and n >= 65536 and k == 768:
         dispatch = _dispatch_plan(m, n, k, torch.float16, 2)
         if dispatch is not None and dispatch[0] == "transposed_wave_grid":
             plan = dispatch[1]
-            if (plan.get("kind") == "regular_mi16_wave_grid" and plan.get("mi_wave_tile_m") == 5
-                    and plan.get("mi_wave_tile_n") == 5 and plan.get("pgr2_operands") and not plan.get("direct_to_lds")
-                    and plan.get("local_stages") == 1):
+            if (
+                plan.get("kind") == "regular_mi16_wave_grid"
+                and plan.get("mi_wave_tile_m") == 5
+                and plan.get("mi_wave_tile_n") == 5
+                and plan.get("pgr2_operands")
+                and not plan.get("direct_to_lds")
+                and plan.get("local_stages") == 1
+            ):
                 return dispatch[0], dict(plan, dot_mode="logical")
     if k == 256 and m >= 8192 and 192 <= n <= 256:
         dispatch = _dispatch_plan(m, n, k, torch.float16, 2)
         if dispatch is not None and dispatch[0] == "wave_grid":
             plan = dispatch[1]
-            if (plan.get("kind") == "regular_mi16_wave_grid" and plan.get("mi_wave_tile_m") == 4
-                    and plan.get("mi_wave_tile_n") == 5 and plan.get("warps_m") == 2 and plan.get("warps_n") == 2
-                    and not plan.get("pgr2_operands") and not plan.get("direct_to_lds")):
+            if (
+                plan.get("kind") == "regular_mi16_wave_grid"
+                and plan.get("mi_wave_tile_m") == 4
+                and plan.get("mi_wave_tile_n") == 5
+                and plan.get("warps_m") == 2
+                and plan.get("warps_n") == 2
+                and not plan.get("pgr2_operands")
+                and not plan.get("direct_to_lds")
+            ):
                 return "wave_grid", dict(plan, reverse_local_assignment=False)
     if 1024 <= m <= 2048 and n >= 16384 and k == 512:
         dispatch = _dispatch_plan(m, n, k, torch.float16, 2)
         if dispatch is not None and dispatch[0] == "wave_grid":
             plan = dispatch[1]
-            if (plan.get("kind") == "regular_mi16_wave_grid" and plan.get("mi_wave_tile_m") == 8
-                    and plan.get("mi_wave_tile_n") == 8 and plan.get("warps_m") == 2 and plan.get("warps_n") == 2
-                    and plan.get("direct_to_lds") and not plan.get("pgr2_operands")):
-                return "wave_grid", dict(plan, reverse_local_assignment=True, num_xcds=8, workgroup_mapping=8)
+            if (
+                plan.get("kind") == "regular_mi16_wave_grid"
+                and plan.get("mi_wave_tile_m") == 8
+                and plan.get("mi_wave_tile_n") == 8
+                and plan.get("warps_m") == 2
+                and plan.get("warps_n") == 2
+                and plan.get("direct_to_lds")
+                and not plan.get("pgr2_operands")
+            ):
+                return "wave_grid", dict(
+                    plan, reverse_local_assignment=True, num_xcds=8, workgroup_mapping=8
+                )
     if k == 256 and m >= NUM_CU * 32 and n >= NUM_CU * 32:
         plan = _fixed_register_plan(256, 256, 64, 2, 8, 8, 2, matrix_instr_nonkdim=32)
         return "register", dict(plan, XCD_CHUNK_SIZE=16)
@@ -26262,22 +29725,42 @@ def _optimized_tn_config(m, n, k):
         dispatch = _dispatch_plan(m, n, k, torch.float16, 2)
         if dispatch is not None and dispatch[0] == "register":
             config = dispatch[1]
-            if config["BLOCK_M"] == config["BLOCK_N"] == 128 and config["num_stages"] == 2:
+            if (
+                config["BLOCK_M"] == config["BLOCK_N"] == 128
+                and config["num_stages"] == 2
+            ):
                 if stream_a and config["BLOCK_K"] == 64 and config["num_warps"] == 4:
                     return "register", dict(config, CACHE_A_CG=True)
                 if stream_b and config["BLOCK_K"] == 128 and config["num_warps"] == 8:
                     return "register", dict(config, CACHE_B_CG=True)
     register_rows = triton.cdiv(m, 128)
     register_grid = register_rows * triton.cdiv(n, 64)
-    if (3 <= register_rows <= 4 and 9 * NUM_CU <= 16 * register_grid <= 16 * NUM_CU and 2048 <= k <= 4608 and k < 2 * n
-            and k % 64 == 0 and n % 64 == 0):
-        return "register", _fixed_register_plan(128, 64, 64, 4, 1, 4, 3, matrix_instr_nonkdim=32)
+    if (
+        3 <= register_rows <= 4
+        and 9 * NUM_CU <= 16 * register_grid <= 16 * NUM_CU
+        and 2048 <= k <= 4608
+        and k < 2 * n
+        and k % 64 == 0
+        and n % 64 == 0
+    ):
+        return "register", _fixed_register_plan(
+            128, 64, 64, 4, 1, 4, 3, matrix_instr_nonkdim=32
+        )
     if 64 <= m <= 128 and n >= 32768 and 192 <= k <= 256 and k % 64 == 0:
-        return "transposed_wave_grid", _wg_regular_wave_grid_plan(5, 4, 2, 2, 64, pgr2_operands=True, exact_lds=True,
-                                                                  num_xcds=8, reverse_local_assignment=True,
-                                                                  sink_insts_to_avoid_spills=True,
-                                                                  disable_unclustered_high_rp_reschedule=True,
-                                                                  llvm_sched_strategy="iterative-maxocc")
+        return "transposed_wave_grid", _wg_regular_wave_grid_plan(
+            5,
+            4,
+            2,
+            2,
+            64,
+            pgr2_operands=True,
+            exact_lds=True,
+            num_xcds=8,
+            reverse_local_assignment=True,
+            sink_insts_to_avoid_spills=True,
+            disable_unclustered_high_rp_reschedule=True,
+            llvm_sched_strategy="iterative-maxocc",
+        )
     if (m, n, k) == (3_072, 4_096, 2_048):
         return "inter_wave", {
             "TILE": (256, 256),
@@ -26289,8 +29772,14 @@ def _optimized_tn_config(m, n, k):
             "STORE_CACHE": ".cs",
         }
     store_grid = triton.cdiv(m, 256) * triton.cdiv(n, 256)
-    if (m * n >= 8 * (1 << 20) and 3 * NUM_CU // 4 <= store_grid <= NUM_CU and m % 256 == 0 and n % 256 == 0
-            and 1024 <= k <= 4096 and k % 64 == 0):
+    if (
+        m * n >= 8 * (1 << 20)
+        and 3 * NUM_CU // 4 <= store_grid <= NUM_CU
+        and m % 256 == 0
+        and n % 256 == 0
+        and 1024 <= k <= 4096
+        and k % 64 == 0
+    ):
         return "inter_wave", {
             "TILE": (256, 256),
             "SPLIT_K": 1,
@@ -26301,130 +29790,345 @@ def _optimized_tn_config(m, n, k):
             "STORE_CACHE": ".cs",
         }
     direct_grid = triton.cdiv(m, 64) * triton.cdiv(n, 96)
-    if (512 <= m < 1024 and 1024 <= n <= 2048 and k >= 2 * n and k % 256 == 0
-            and 7 * NUM_CU <= 8 * direct_grid <= 8 * NUM_CU):
+    if (
+        512 <= m < 1024
+        and 1024 <= n <= 2048
+        and k >= 2 * n
+        and k % 256 == 0
+        and 7 * NUM_CU <= 8 * direct_grid <= 8 * NUM_CU
+    ):
         dispatch = _dispatch_plan(m, n, k, torch.float16, 2)
-        if (dispatch is not None and dispatch[0] == "wave_grid" and dispatch[1].get("kind") == "regular_mi16_wave_grid"
-                and dispatch[1].get("block_k") == 128 and dispatch[1].get("pgr2_operands")
-                and dispatch[1].get("direct_to_lds")):
-            return "wave_grid", _wg_regular_wave_grid_plan(2, 3, 2, 2, 128, local_stages=2, pgr2_operands=True,
-                                                           direct_to_lds=True, row_wise_epilogue=True,
-                                                           reverse_local_assignment=True,
-                                                           sink_insts_to_avoid_spills=True,
-                                                           disable_unclustered_high_rp_reschedule=True)
+        if (
+            dispatch is not None
+            and dispatch[0] == "wave_grid"
+            and dispatch[1].get("kind") == "regular_mi16_wave_grid"
+            and dispatch[1].get("block_k") == 128
+            and dispatch[1].get("pgr2_operands")
+            and dispatch[1].get("direct_to_lds")
+        ):
+            return "wave_grid", _wg_regular_wave_grid_plan(
+                2,
+                3,
+                2,
+                2,
+                128,
+                local_stages=2,
+                pgr2_operands=True,
+                direct_to_lds=True,
+                row_wise_epilogue=True,
+                reverse_local_assignment=True,
+                sink_insts_to_avoid_spills=True,
+                disable_unclustered_high_rp_reschedule=True,
+            )
     if 512 <= m <= 2048 and 1024 <= n <= 2048 and k >= 16384:
         dispatch = _dispatch_plan(m, n, k, torch.float16, 2)
         if dispatch is not None and dispatch[0] == "wave_grid":
             plan = dispatch[1]
-            if (plan.get("kind") == "regular_mi16_wave_grid" and plan.get("mi_wave_tile_m") == 5
-                    and plan.get("mi_wave_tile_n") == 7 and plan.get("warps_m") == plan.get("warps_n") == 2
-                    and plan.get("block_k") == 64 and plan.get("local_stages") == 2 and plan.get("pgr2_operands")
-                    and not plan.get("direct_to_lds")):
-                return dispatch[0], dict(plan, reverse_local_assignment=True, dot_mode="logical")
-    reverse = (1024 <= m < 4096 and ((n <= 2048 and k >= 2 * n) or (k <= 512 and n >= 8 * k)))
+            if (
+                plan.get("kind") == "regular_mi16_wave_grid"
+                and plan.get("mi_wave_tile_m") == 5
+                and plan.get("mi_wave_tile_n") == 7
+                and plan.get("warps_m") == plan.get("warps_n") == 2
+                and plan.get("block_k") == 64
+                and plan.get("local_stages") == 2
+                and plan.get("pgr2_operands")
+                and not plan.get("direct_to_lds")
+            ):
+                return dispatch[0], dict(
+                    plan, reverse_local_assignment=True, dot_mode="logical"
+                )
+    reverse = 1024 <= m < 4096 and (
+        (n <= 2048 and k >= 2 * n) or (k <= 512 and n >= 8 * k)
+    )
     dispatch = _dispatch_plan(m, n, k, torch.float16, 2) if reverse else None
-    if (dispatch is not None and dispatch[0] in ("wave_grid", "transposed_wave_grid")
-            and dispatch[1].get("kind") == "regular_mi16_wave_grid"):
+    if (
+        dispatch is not None
+        and dispatch[0] in ("wave_grid", "transposed_wave_grid")
+        and dispatch[1].get("kind") == "regular_mi16_wave_grid"
+    ):
         plan = dict(dispatch[1], reverse_local_assignment=True)
         block_m = 16 * plan["mi_wave_tile_m"] * plan["warps_m"]
         block_n = 16 * plan["mi_wave_tile_n"] * plan["warps_n"]
         tile_grid = triton.cdiv(m, block_m) * triton.cdiv(n, block_n)
-        if (block_m == block_n == 128 and plan["block_k"] == 64 and plan.get("pgr2_operands")
-                and plan.get("local_stages") == 2 and plan.get("pgr2_late_read_count") == 2 and k >= 3 * n
-                and 3 * NUM_CU <= 4 * tile_grid <= 4 * NUM_CU):
+        if (
+            block_m == block_n == 128
+            and plan["block_k"] == 64
+            and plan.get("pgr2_operands")
+            and plan.get("local_stages") == 2
+            and plan.get("pgr2_late_read_count") == 2
+            and k >= 3 * n
+            and 3 * NUM_CU <= 4 * tile_grid <= 4 * NUM_CU
+        ):
             plan["direct_to_lds"] = True
             plan["pgr2_late_read_count"] = 0
         return dispatch[0], plan
     dispatch = _dispatch_plan(m, n, k, torch.float16, 2)
-    if (dispatch is not None and dispatch[0] == "wave_grid" and m >= NUM_CU * 128 and n <= 144 and n % 32 == 16
-            and 1536 <= k <= 4096 and k % 128 == 0):
+    if (
+        dispatch is not None
+        and dispatch[0] == "wave_grid"
+        and m >= NUM_CU * 128
+        and n <= 144
+        and n % 32 == 16
+        and 1536 <= k <= 4096
+        and k % 128 == 0
+    ):
         plan = dispatch[1]
-        if (plan.get("kind") == "regular_mi32_wave_grid" and plan.get("warps_m") == 4 and plan.get("warps_n") == 1
-                and plan.get("local_stages") == 1 and not plan.get("pgr2_operands")
-                and 2 * plan["mi_wave_tile_m"] * (n // 16) <= 54):
-            return "wave_grid", dict(plan, kind="regular_mi16_wave_grid", matrix_instr_nonkdim=16,
-                                     mi_wave_tile_m=2 * plan["mi_wave_tile_m"], mi_wave_tile_n=n // 16,
-                                     reverse_local_assignment=True, sink_insts_to_avoid_spills=True,
-                                     disable_unclustered_high_rp_reschedule=True)
-    if (dispatch is not None and dispatch[0] == "wave_grid" and m >= NUM_CU * 128 and 192 < n <= 224 and k == 1024):
+        if (
+            plan.get("kind") == "regular_mi32_wave_grid"
+            and plan.get("warps_m") == 4
+            and plan.get("warps_n") == 1
+            and plan.get("local_stages") == 1
+            and not plan.get("pgr2_operands")
+            and 2 * plan["mi_wave_tile_m"] * (n // 16) <= 54
+        ):
+            return "wave_grid", dict(
+                plan,
+                kind="regular_mi16_wave_grid",
+                matrix_instr_nonkdim=16,
+                mi_wave_tile_m=2 * plan["mi_wave_tile_m"],
+                mi_wave_tile_n=n // 16,
+                reverse_local_assignment=True,
+                sink_insts_to_avoid_spills=True,
+                disable_unclustered_high_rp_reschedule=True,
+            )
+    if (
+        dispatch is not None
+        and dispatch[0] == "wave_grid"
+        and m >= NUM_CU * 128
+        and 192 < n <= 224
+        and k == 1024
+    ):
         plan = dispatch[1]
-        if (plan.get("kind") == "regular_mi16_wave_grid" and plan.get("block_k") == 64
-                and plan.get("mi_wave_tile_m") == 4 and plan.get("mi_wave_tile_n") == 13 and plan.get("warps_m") == 4
-                and plan.get("warps_n") == 1 and not plan.get("pgr2_operands")):
-            return "wave_grid", _wg_regular_wave_grid_plan(8, 7, 2, 2, 64, local_stages=2, linear_tiles=True,
-                                                           pgr2_operands=True, pgr2_late_read_count=8,
-                                                           dot_mode="logical")
-    if (dispatch is not None and dispatch[0] == "wave_grid" and dispatch[1].get("kind") == "regular_mi16_wave_grid"
-            and dispatch[1].get("num_warps") == 4 and dispatch[1].get("block_k") == 64
-            and dispatch[1].get("pgr2_operands") and dispatch[1].get("local_stages") == 2
-            and dispatch[1].get("direct_to_lds") and dispatch[1].get("warps_m") == 2
-            and dispatch[1].get("warps_n") == 2):
+        if (
+            plan.get("kind") == "regular_mi16_wave_grid"
+            and plan.get("block_k") == 64
+            and plan.get("mi_wave_tile_m") == 4
+            and plan.get("mi_wave_tile_n") == 13
+            and plan.get("warps_m") == 4
+            and plan.get("warps_n") == 1
+            and not plan.get("pgr2_operands")
+        ):
+            return "wave_grid", _wg_regular_wave_grid_plan(
+                8,
+                7,
+                2,
+                2,
+                64,
+                local_stages=2,
+                linear_tiles=True,
+                pgr2_operands=True,
+                pgr2_late_read_count=8,
+                dot_mode="logical",
+            )
+    if (
+        dispatch is not None
+        and dispatch[0] == "wave_grid"
+        and dispatch[1].get("kind") == "regular_mi16_wave_grid"
+        and dispatch[1].get("num_warps") == 4
+        and dispatch[1].get("block_k") == 64
+        and dispatch[1].get("pgr2_operands")
+        and dispatch[1].get("local_stages") == 2
+        and dispatch[1].get("direct_to_lds")
+        and dispatch[1].get("warps_m") == 2
+        and dispatch[1].get("warps_n") == 2
+    ):
         plan = dispatch[1]
-        if (m >= NUM_CU * 128 and 512 <= n <= 1024 and 512 <= k <= 1024 and k % 128 == 0 and plan["mi_wave_tile_m"] == 8
-                and plan["mi_wave_tile_n"] == 5):
-            return "wave_grid", dict(plan, reverse_local_assignment=True, loop_unroll_factor=4)
-        if (1024 <= m <= 8192 and 2048 <= n <= 8192 and k == 512 and plan["mi_wave_tile_m"] == 7
-                and plan["mi_wave_tile_n"] == 4 and plan.get("direct_chunk") == 32):
-            return "wave_grid", dict(plan, reverse_local_assignment=True, loop_unroll_factor=2)
-    if (dispatch is not None and dispatch[0] in ("wave_grid", "transposed_wave_grid")
-            and dispatch[1].get("kind") == "regular_mi16_wave_grid" and dispatch[1].get("block_k") == 64
-            and dispatch[1].get("pgr2_operands") and dispatch[1].get("num_warps") == 4):
+        if (
+            m >= NUM_CU * 128
+            and 512 <= n <= 1024
+            and 512 <= k <= 1024
+            and k % 128 == 0
+            and plan["mi_wave_tile_m"] == 8
+            and plan["mi_wave_tile_n"] == 5
+        ):
+            return "wave_grid", dict(
+                plan, reverse_local_assignment=True, loop_unroll_factor=4
+            )
+        if (
+            1024 <= m <= 8192
+            and 2048 <= n <= 8192
+            and k == 512
+            and plan["mi_wave_tile_m"] == 7
+            and plan["mi_wave_tile_n"] == 4
+            and plan.get("direct_chunk") == 32
+        ):
+            return "wave_grid", dict(
+                plan, reverse_local_assignment=True, loop_unroll_factor=2
+            )
+    if (
+        dispatch is not None
+        and dispatch[0] in ("wave_grid", "transposed_wave_grid")
+        and dispatch[1].get("kind") == "regular_mi16_wave_grid"
+        and dispatch[1].get("block_k") == 64
+        and dispatch[1].get("pgr2_operands")
+        and dispatch[1].get("num_warps") == 4
+    ):
         plan = dispatch[1]
         tile_m = plan["mi_wave_tile_m"]
         tile_n = plan["mi_wave_tile_n"]
-        if k == 1024 and n >= 65536 and plan.get("local_stages") == 2 and plan.get("warps_m") == 2:
+        if (
+            k == 1024
+            and n >= 65536
+            and plan.get("local_stages") == 2
+            and plan.get("warps_m") == 2
+        ):
             if dispatch[0] == "transposed_wave_grid" and 1024 <= m <= 2048:
                 if tile_m == 8 and tile_n == 5 and plan.get("direct_to_lds"):
-                    return dispatch[0], dict(plan, reverse_local_assignment=True, dot_mode="logical")
+                    return dispatch[0], dict(
+                        plan, reverse_local_assignment=True, dot_mode="logical"
+                    )
                 if tile_m == 8 and tile_n == 6 and not plan.get("direct_to_lds"):
-                    return dispatch[0], dict(plan, direct_to_lds=True, direct_chunk=128, pack_direct_chunks=False,
-                                             reverse_local_assignment=True, dot_mode="logical")
-            if (dispatch[0] == "wave_grid" and 704 <= m <= 768 and tile_m == tile_n == 8 and plan.get("direct_to_lds")):
-                return dispatch[0], dict(plan, mi_wave_tile_n=6, reverse_local_assignment=True, dot_mode="logical")
-            if (dispatch[0] == "wave_grid" and 640 <= m <= 672 and tile_m == tile_n == 8 and plan.get("direct_to_lds")):
-                return dispatch[0], dict(plan, mi_wave_tile_m=7, reverse_local_assignment=True, dot_mode="logical")
-        if (dispatch[0] == "transposed_wave_grid" and k == 4096 and n >= 65536 and 1024 <= m <= 2048
-                and plan.get("local_stages") == 2 and plan.get("warps_m") == plan.get("warps_n") == 2
-                and plan.get("direct_to_lds")):
+                    return dispatch[0], dict(
+                        plan,
+                        direct_to_lds=True,
+                        direct_chunk=128,
+                        pack_direct_chunks=False,
+                        reverse_local_assignment=True,
+                        dot_mode="logical",
+                    )
+            if (
+                dispatch[0] == "wave_grid"
+                and 704 <= m <= 768
+                and tile_m == tile_n == 8
+                and plan.get("direct_to_lds")
+            ):
+                return dispatch[0], dict(
+                    plan,
+                    mi_wave_tile_n=6,
+                    reverse_local_assignment=True,
+                    dot_mode="logical",
+                )
+            if (
+                dispatch[0] == "wave_grid"
+                and 640 <= m <= 672
+                and tile_m == tile_n == 8
+                and plan.get("direct_to_lds")
+            ):
+                return dispatch[0], dict(
+                    plan,
+                    mi_wave_tile_m=7,
+                    reverse_local_assignment=True,
+                    dot_mode="logical",
+                )
+        if (
+            dispatch[0] == "transposed_wave_grid"
+            and k == 4096
+            and n >= 65536
+            and 1024 <= m <= 2048
+            and plan.get("local_stages") == 2
+            and plan.get("warps_m") == plan.get("warps_n") == 2
+            and plan.get("direct_to_lds")
+        ):
             if tile_m == 8 and tile_n == 6:
-                return dispatch[0], dict(plan, reverse_local_assignment=True, dot_mode="logical")
+                return dispatch[0], dict(
+                    plan, reverse_local_assignment=True, dot_mode="logical"
+                )
             if tile_m == tile_n == 8 and plan.get("direct_chunk") == 32:
-                return dispatch[0], dict(plan, reverse_local_assignment=True, loop_unroll_factor=4,
-                                         regclass_priority_trumps_globalness=False)
+                return dispatch[0], dict(
+                    plan,
+                    reverse_local_assignment=True,
+                    loop_unroll_factor=4,
+                    regclass_priority_trumps_globalness=False,
+                )
         if not plan.get("direct_to_lds"):
-            if (dispatch[0] == "wave_grid" and tile_m == tile_n == 7 and plan.get("local_stages") == 2
-                    and 192 <= m <= 224 and n >= 65536 and n % 224 == 0 and k >= 4096 and k % 128 == 0):
-                return dispatch[0], dict(plan, dot_mode="logical", pgr2_late_read_count=8)
-            if (dispatch[0] == "transposed_wave_grid" and k == 8192 and 8192 <= m <= 16384 and 1024 <= n <= 2048
-                    and tile_m == tile_n == 6 and plan.get("local_stages") == 2
-                    and plan.get("warps_m") == plan.get("warps_n") == 2):
-                return dispatch[0], dict(plan, reverse_local_assignment=True, workgroup_mapping=2)
-            if (dispatch[0] == "wave_grid" and k == 4096 and m <= 512 and n >= 65536 and tile_m == 7 and tile_n == 6
-                    and plan.get("local_stages") == 2 and plan.get("warps_m") == plan.get("warps_n") == 2):
-                return dispatch[0], dict(plan, reverse_local_assignment=True, workgroup_mapping=2)
-            if (dispatch[0] == "wave_grid" and k == 4096 and m <= 512 and n >= 65536 and tile_m == 7 and tile_n == 5
-                    and plan.get("local_stages") == 2 and plan.get("warps_m") == plan.get("warps_n") == 2):
-                return dispatch[0], dict(plan, reverse_local_assignment=False, pgr2_late_read_count=8,
-                                         dot_mode="transient")
-            if (tile_m == 10 and tile_n == 5 and plan.get("local_stages") == 2 and m >= NUM_CU * 128 and n <= 512
-                    and 4096 <= k <= 8192):
+            if (
+                dispatch[0] == "wave_grid"
+                and tile_m == tile_n == 7
+                and plan.get("local_stages") == 2
+                and 192 <= m <= 224
+                and n >= 65536
+                and n % 224 == 0
+                and k >= 4096
+                and k % 128 == 0
+            ):
+                return dispatch[0], dict(
+                    plan, dot_mode="logical", pgr2_late_read_count=8
+                )
+            if (
+                dispatch[0] == "transposed_wave_grid"
+                and k == 8192
+                and 8192 <= m <= 16384
+                and 1024 <= n <= 2048
+                and tile_m == tile_n == 6
+                and plan.get("local_stages") == 2
+                and plan.get("warps_m") == plan.get("warps_n") == 2
+            ):
+                return dispatch[0], dict(
+                    plan, reverse_local_assignment=True, workgroup_mapping=2
+                )
+            if (
+                dispatch[0] == "wave_grid"
+                and k == 4096
+                and m <= 512
+                and n >= 65536
+                and tile_m == 7
+                and tile_n == 6
+                and plan.get("local_stages") == 2
+                and plan.get("warps_m") == plan.get("warps_n") == 2
+            ):
+                return dispatch[0], dict(
+                    plan, reverse_local_assignment=True, workgroup_mapping=2
+                )
+            if (
+                dispatch[0] == "wave_grid"
+                and k == 4096
+                and m <= 512
+                and n >= 65536
+                and tile_m == 7
+                and tile_n == 5
+                and plan.get("local_stages") == 2
+                and plan.get("warps_m") == plan.get("warps_n") == 2
+            ):
+                return dispatch[0], dict(
+                    plan,
+                    reverse_local_assignment=False,
+                    pgr2_late_read_count=8,
+                    dot_mode="transient",
+                )
+            if (
+                tile_m == 10
+                and tile_n == 5
+                and plan.get("local_stages") == 2
+                and m >= NUM_CU * 128
+                and n <= 512
+                and 4096 <= k <= 8192
+            ):
                 return dispatch[0], dict(plan, llvm_fn_attrs="")
-            if (tile_m == 5 and tile_n == 3 and plan.get("warps_m") == 1 and plan.get("warps_n") == 4
-                    and 4096 <= k <= 8192):
-                return dispatch[0], dict(plan, reverse_local_assignment=True, dot_mode="transient")
-    if (dispatch is not None and dispatch[0] in ("wave_grid", "transposed_wave_grid")
-            and dispatch[1].get("kind") == "regular_mi16_wave_grid" and dispatch[1].get("num_warps") == 4
-            and dispatch[1].get("block_k") == 64 and dispatch[1].get("pgr2_operands")
-            and dispatch[1].get("local_stages") == 2 and not dispatch[1].get("reverse_local_assignment")):
+            if (
+                tile_m == 5
+                and tile_n == 3
+                and plan.get("warps_m") == 1
+                and plan.get("warps_n") == 4
+                and 4096 <= k <= 8192
+            ):
+                return dispatch[0], dict(
+                    plan, reverse_local_assignment=True, dot_mode="transient"
+                )
+    if (
+        dispatch is not None
+        and dispatch[0] in ("wave_grid", "transposed_wave_grid")
+        and dispatch[1].get("kind") == "regular_mi16_wave_grid"
+        and dispatch[1].get("num_warps") == 4
+        and dispatch[1].get("block_k") == 64
+        and dispatch[1].get("pgr2_operands")
+        and dispatch[1].get("local_stages") == 2
+        and not dispatch[1].get("reverse_local_assignment")
+    ):
         return dispatch[0], dict(dispatch[1], reverse_local_assignment=True)
     return None
 
 
 @lru_cache(maxsize=None)
-def _cached_optimized_geometry_config(m, n, k, dtype, element_size, a_strides, b_strides):
-    if (dtype not in (torch.float16, torch.bfloat16) or min(m, n, k) <= 0 or a_strides[1] != 1
-            or (b_strides[0] != 1 and b_strides[1] != 1)
-            or not _offsets_fit_signed_i32(m, n, k, element_size, a_strides, b_strides)):
+def _cached_optimized_geometry_config(
+    m, n, k, dtype, element_size, a_strides, b_strides
+):
+    if (
+        dtype not in (torch.float16, torch.bfloat16)
+        or min(m, n, k) <= 0
+        or a_strides[1] != 1
+        or (b_strides[0] != 1 and b_strides[1] != 1)
+        or not _offsets_fit_signed_i32(m, n, k, element_size, a_strides, b_strides)
+    ):
         return None
     shape = (m, n, k)
     if dtype == torch.bfloat16 and shape == (2_048, 9_216, 2_304):
@@ -26458,7 +30162,9 @@ def _cached_optimized_geometry_config(m, n, k, dtype, element_size, a_strides, b
         # A shorter direct-PGR2 read cover plus logical accumulators reduces
         # the odd-K production path. A 63-round cold-cache run measured 1.093x
         # over the previous plan.
-        return path, dict(plan, read_cover_sixteenths=4, dot_mode="logical", workgroup_mapping=4)
+        return path, dict(
+            plan, read_cover_sixteenths=4, dot_mode="logical", workgroup_mapping=4
+        )
     if dtype == torch.float16 and m == 2_496:
         if (n, k) == (22_528, 160):
             plan = _wg_regular_wave_grid_plan(
@@ -26480,7 +30186,7 @@ def _cached_optimized_geometry_config(m, n, k, dtype, element_size, a_strides, b
                 disable_unclustered_high_rp_reschedule=True,
                 dot_mode="persistent",
             )
-            plan["llvm_fn_attrs"] = (("amdgpu-post-sched-strategy", "nop"), )
+            plan["llvm_fn_attrs"] = (("amdgpu-post-sched-strategy", "nop"),)
             return "wave_grid", plan
         if (n, k) in ((2_048, 2_048), (2_048, 4_096), (2_048, 4_352)):
             return "wave_grid", _wg_regular_wave_grid_plan(
@@ -26556,7 +30262,9 @@ def _cached_optimized_geometry_config(m, n, k, dtype, element_size, a_strides, b
     if dtype in (torch.float16, torch.bfloat16) and shape == (4_096, 192, 2_048):
         return "register", _fixed_register_plan(64, 64, 128, 4, 1, 4, 3)
     if dtype == torch.float16 and shape == (3_072, 3, 1_024):
-        return "register", dict(_register_plan_for_shape(m, n, k, dtype), CACHE_A_CG=True)
+        return "register", dict(
+            _register_plan_for_shape(m, n, k, dtype), CACHE_A_CG=True
+        )
     if dtype == torch.float16 and shape == (256, 2_048, 359):
         return "register", _fixed_register_plan(64, 32, 64, 8, 1, 4, 2)
     if dtype == torch.float16 and shape == (1_024, 1_024, 864):
@@ -26586,14 +30294,24 @@ def _cached_optimized_geometry_config(m, n, k, dtype, element_size, a_strides, b
             enable_sched_group_barrier_scheduler=True,
             dot_mode="logical",
         )
-    if dtype == torch.float16 and m == 3_072 and k == 768 and n in (19_584, 39_936, 65_536):
+    if (
+        dtype == torch.float16
+        and m == 3_072
+        and k == 768
+        and n in (19_584, 39_936, 65_536)
+    ):
         return "inter_wave", {
             "TILE": (256, 256),
             "SPLIT_K": 1,
             "STORE_CACHE": ".cs",
             "GROUP_M_OVERRIDE": 1 if n == 65_536 else None,
         }
-    if dtype == torch.float16 and m == 3_072 and k == 512 and n in (19_584, 19_968, 22_240):
+    if (
+        dtype == torch.float16
+        and m == 3_072
+        and k == 512
+        and n in (19_584, 19_968, 22_240)
+    ):
         return "inter_wave", {
             "TILE": (256, 256),
             "SPLIT_K": 1,
@@ -26660,18 +30378,38 @@ def _cached_optimized_geometry_config(m, n, k, dtype, element_size, a_strides, b
     if b_strides[0] == 1:
         if dtype == torch.float16 and shape == (4_096, 242_432, 1_894):
             return _optimized_tn_config(m, n, k)
-        if (dtype == torch.float16 and m == 3_072
-                and ((n == 2_048 and k in (797, 3_965)) or (n == 4_096 and k == 797) or (n, k) in ((38_848, 607),
-                                                                                                   (242_176, 1_892)))):
+        if (
+            dtype == torch.float16
+            and m == 3_072
+            and (
+                (n == 2_048 and k in (797, 3_965))
+                or (n == 4_096 and k == 797)
+                or (n, k) in ((38_848, 607), (242_176, 1_892))
+            )
+        ):
             return _optimized_tn_config(m, n, k)
-        if dtype == torch.float16 and shape in _COLUMN_MAJOR_B_TRANSPOSED_REGISTER_SHAPES:
+        if (
+            dtype == torch.float16
+            and shape in _COLUMN_MAJOR_B_TRANSPOSED_REGISTER_SHAPES
+        ):
             return "transposed_register", _FP16_TRANSPOSED_REGISTER_PLANS[shape]
     cached = _cached_b_geometry_plan(m, n, k, dtype, a_strides)
     if cached is not None:
         return "cached_b_lds", cached
-    if (dtype == torch.bfloat16 and k % 512 == 256 and k >= 48 * m and n >= 1024 and m >= 2 * n and m % 256 == 0
-            and n % 256 != 0 and b_strides[0] == 1 and a_strides[0] % 32 == 0 and b_strides[1] % 32 == 0
-            and (m - 1) * a_strides[0] + k - 1 < 1 << 30 and (n - 1) * b_strides[1] + k - 1 < 1 << 30):
+    if (
+        dtype == torch.bfloat16
+        and k % 512 == 256
+        and k >= 48 * m
+        and n >= 1024
+        and m >= 2 * n
+        and m % 256 == 0
+        and n % 256 != 0
+        and b_strides[0] == 1
+        and a_strides[0] % 32 == 0
+        and b_strides[1] % 32 == 0
+        and (m - 1) * a_strides[0] + k - 1 < 1 << 30
+        and (n - 1) * b_strides[1] + k - 1 < 1 << 30
+    ):
         tile_grid = triton.cdiv(m, 256) * triton.cdiv(n, 256)
         if 2 * tile_grid == NUM_CU:
             return "lds", (256, 256, 4)
@@ -26685,7 +30423,9 @@ def _cached_optimized_geometry_config(m, n, k, dtype, element_size, a_strides, b
 
 
 def _optimized_geometry_config(m, n, k, dtype, element_size, a_strides, b_strides):
-    dispatch = _cached_optimized_geometry_config(m, n, k, dtype, element_size, tuple(a_strides), tuple(b_strides))
+    dispatch = _cached_optimized_geometry_config(
+        m, n, k, dtype, element_size, tuple(a_strides), tuple(b_strides)
+    )
     if dispatch is None:
         return None
     path, plan = dispatch
@@ -26693,38 +30433,73 @@ def _optimized_geometry_config(m, n, k, dtype, element_size, a_strides, b_stride
 
 
 def _optimized_dispatch_for(a, b):
-    if (a.ndim != 2 or b.ndim != 2 or a.dtype != b.dtype or not a.is_cuda or a.device != b.device
-            or a.shape[1] != b.shape[0] or a.data_ptr() % 16 or b.data_ptr() % 16
-            or _wg_device_arch(a.device) != "gfx950"):
+    if (
+        a.ndim != 2
+        or b.ndim != 2
+        or a.dtype != b.dtype
+        or not a.is_cuda
+        or a.device != b.device
+        or a.shape[1] != b.shape[0]
+        or a.data_ptr() % 16
+        or b.data_ptr() % 16
+        or _wg_device_arch(a.device) != "gfx950"
+    ):
         return None
-    return _optimized_geometry_config(a.shape[0], b.shape[1], a.shape[1], a.dtype, a.element_size(), a.stride(),
-                                      b.stride())
+    return _optimized_geometry_config(
+        a.shape[0],
+        b.shape[1],
+        a.shape[1],
+        a.dtype,
+        a.element_size(),
+        a.stride(),
+        b.stride(),
+    )
 
 
-def heuristic_config(m, n, k, dtype, element_size, a_strides, b_strides, *, invariance=None):
+def heuristic_config(
+    m, n, k, dtype, element_size, a_strides, b_strides, *, invariance=None
+):
     """Return one gfx950 plan from the geometry default or incumbent policy."""
     fixed = gemm_fixed_split_k(invariance)
     if fixed is None:
-        candidates = _range_dispatch_candidates(m, n, k, dtype, element_size, a_strides, b_strides,
-                                                include_incumbent=False)
+        candidates = _range_dispatch_candidates(
+            m, n, k, dtype, element_size, a_strides, b_strides, include_incumbent=False
+        )
         if candidates:
             return candidates[0]
-        return _incumbent_heuristic_config(m, n, k, dtype, element_size, a_strides, b_strides)
-    incumbent = _incumbent_heuristic_config(m, n, k, dtype, element_size, a_strides, b_strides, invariance=invariance)
+        return _incumbent_heuristic_config(
+            m, n, k, dtype, element_size, a_strides, b_strides
+        )
+    incumbent = _incumbent_heuristic_config(
+        m, n, k, dtype, element_size, a_strides, b_strides, invariance=invariance
+    )
     if incumbent is not None:
         return incumbent
     # The pruned incumbent has no plan (unaligned K rejects every LDS route);
     # retain a sequential range-family candidate instead of failing.
-    for path, plan in _range_family_candidates(m, n, k, dtype, element_size, a_strides, b_strides):
+    for path, plan in _range_family_candidates(
+        m, n, k, dtype, element_size, a_strides, b_strides
+    ):
         if _range_candidate_is_sequential(path, plan, fixed):
             return path, plan
     # Small-M production shapes normally rely on exact or split-U plans.  A
     # fixed schedule prunes split-U, and the bounded range families exclude
     # very short K and K above 4096.  Keep one unsplit register plan across
     # M=1..16 so a caller does not switch implementations as its batch grows.
-    max_offset = max((m - 1) * a_strides[0] + k - 1, (k - 1) * b_strides[0] + (n - 1) * b_strides[1], m * n)
-    if (m <= 16 and dtype in (torch.float16, torch.bfloat16) and min(m, n, k) > 0 and a_strides[1] == 1
-            and b_strides[0] == 1 and min(*a_strides, *b_strides) > 0 and max_offset * element_size < 2**31):
+    max_offset = max(
+        (m - 1) * a_strides[0] + k - 1,
+        (k - 1) * b_strides[0] + (n - 1) * b_strides[1],
+        m * n,
+    )
+    if (
+        m <= 16
+        and dtype in (torch.float16, torch.bfloat16)
+        and min(m, n, k) > 0
+        and a_strides[1] == 1
+        and b_strides[0] == 1
+        and min(*a_strides, *b_strides) > 0
+        and max_offset * element_size < 2**31
+    ):
         return "register", _small_m_invariance_register_config(m, n, k)
     return None
 
@@ -26737,13 +30512,24 @@ def _dispatch_for(a, b):
         ranged = _range_dispatch_for(a, b)
         if ranged is not None:
             return ranged
-    if (a.ndim == 2 and b.ndim == 2 and a.dtype == torch.float16 and b.dtype == a.dtype and a.is_cuda
-            and a.device == b.device and a.shape[1] == b.shape[0] and a.stride(1) == 1 and b.stride(1) == 1
-            and _wg_device_arch(a.device) == "gfx950"):
+    if (
+        a.ndim == 2
+        and b.ndim == 2
+        and a.dtype == torch.float16
+        and b.dtype == a.dtype
+        and a.is_cuda
+        and a.device == b.device
+        and a.shape[1] == b.shape[0]
+        and a.stride(1) == 1
+        and b.stride(1) == 1
+        and _wg_device_arch(a.device) == "gfx950"
+    ):
         # The persistent MT256x160 specialization is also legal for dense
         # row-major B.  Its two-output-tile traversal and tile-boundary
         # prefetch remain materially faster than the generic row-major path.
-        persistent_plan = _persistent_plan_for_shape(a.shape[0], b.shape[1], a.shape[1], a.dtype)
+        persistent_plan = _persistent_plan_for_shape(
+            a.shape[0], b.shape[1], a.shape[1], a.dtype
+        )
         if persistent_plan is not None:
             return "persistent", persistent_plan
         plan = _ROW_MAJOR_WAVE_GRID_PLANS.get((a.shape[0], b.shape[1], a.shape[1]))
@@ -26782,8 +30568,13 @@ def _launch_fragmented_register(a, b, out, plan, bias=None):
 
 def _launch_production_wave_grid(a, b, out, plan, bias=None):
     shape = (a.shape[0], b.shape[1], a.shape[1])
-    if (bias is None and shape == (2_496, 22_528, 160) and a.stride() == (160, 1) and b.stride() == (1, 160)
-            and out.stride() == (22_528, 1)):
+    if (
+        bias is None
+        and shape == (2_496, 22_528, 160)
+        and a.stride() == (160, 1)
+        and b.stride() == (1, 160)
+        and out.stride() == (22_528, 1)
+    ):
         plan = _wg_regular_wave_grid_plan(
             5,
             8,
@@ -26806,12 +30597,21 @@ def _launch_production_wave_grid(a, b, out, plan, bias=None):
             dot_mode="persistent",
         )
         plan["k160_winner"] = True
-    can_use_compiled = (bias is None and shape in _PRODUCTION_COMPILED_WAVE_GRID_SHAPES
-                        and _can_use_wave_grid_compiled_cache()
-                        and (plan.get("split_k", 1) == 1 or _can_use_wave_grid_compiled_cache(_reduce_k_kernel))
-                        and plan.get("kind") == "regular_mi16_wave_grid" and not plan.get("streamk_tail_split", 0)
-                        and not plan.get("persistent_program_count", 0) and a.data_ptr() % 16 == 0
-                        and b.data_ptr() % 16 == 0 and out.data_ptr() % 16 == 0)
+    can_use_compiled = (
+        bias is None
+        and shape in _PRODUCTION_COMPILED_WAVE_GRID_SHAPES
+        and _can_use_wave_grid_compiled_cache()
+        and (
+            plan.get("split_k", 1) == 1
+            or _can_use_wave_grid_compiled_cache(_reduce_k_kernel)
+        )
+        and plan.get("kind") == "regular_mi16_wave_grid"
+        and not plan.get("streamk_tail_split", 0)
+        and not plan.get("persistent_program_count", 0)
+        and a.data_ptr() % 16 == 0
+        and b.data_ptr() % 16 == 0
+        and out.data_ptr() % 16 == 0
+    )
     if not can_use_compiled:
         return _launch_wave_grid(a, b, bias=bias, out=out, _candidate_plan=plan)
     return _production_wave_grid_launcher(
@@ -26826,9 +30626,17 @@ def _launch_production_wave_grid(a, b, out, plan, bias=None):
 
 
 def _supports_dense_tn_full_search(m, n, k, dtype, element_size, a_strides, b_strides):
-    return (dtype == torch.bfloat16 and 0 < m <= 4096 and 128 <= k <= 8192 and n >= 128 and n % 128 == 0
-            and k % 128 == 0 and a_strides == (k, 1) and b_strides == (1, k)
-            and _offsets_fit_signed_i32(m, n, k, element_size, a_strides, b_strides))
+    return (
+        dtype == torch.bfloat16
+        and 0 < m <= 4096
+        and 128 <= k <= 8192
+        and n >= 128
+        and n % 128 == 0
+        and k % 128 == 0
+        and a_strides == (k, 1)
+        and b_strides == (1, k)
+        and _offsets_fit_signed_i32(m, n, k, element_size, a_strides, b_strides)
+    )
 
 
 @lru_cache(maxsize=64)
@@ -26838,13 +30646,19 @@ def _full_dispatch_candidates(m, n, k, dtype, element_size, a_strides, b_strides
     The first uncached full-space launch compiles and benchmarks this catalog.
     Warm GEMM timing excludes that shape-dependent latency and workspace peak.
     """
-    candidates = list(_range_dispatch_candidates(m, n, k, dtype, element_size, a_strides, b_strides))
-    if not _supports_dense_tn_full_search(m, n, k, dtype, element_size, a_strides, b_strides):
+    candidates = list(
+        _range_dispatch_candidates(m, n, k, dtype, element_size, a_strides, b_strides)
+    )
+    if not _supports_dense_tn_full_search(
+        m, n, k, dtype, element_size, a_strides, b_strides
+    ):
         return tuple(candidates)
 
     if m in (1, 27) and (n, k) == (8192, 1024):
         # Retain the measured hot plan alongside the cache-policy-tuned family.
-        plan = MappingProxyType(dict(_BF16_M27_REGISTER_CONFIGS[(n, k)], CACHE_B_CG=False, waves_per_eu=2))
+        plan = MappingProxyType(
+            dict(_BF16_M27_REGISTER_CONFIGS[(n, k)], CACHE_B_CG=False, waves_per_eu=2)
+        )
         dispatch = ("range_register", plan)
         if dispatch not in candidates:
             candidates.append(dispatch)
@@ -26854,22 +30668,33 @@ def _full_dispatch_candidates(m, n, k, dtype, element_size, a_strides, b_strides
         bm, bk = config.kwargs["BLOCK_M"], config.kwargs["BLOCK_K"]
         if bk < 32 or (m <= 32 and bm > 64) or (m > 128 and bm < 128):
             continue
-        plan = MappingProxyType(dict(config.kwargs, num_warps=config.num_warps, num_stages=config.num_stages))
+        plan = MappingProxyType(
+            dict(
+                config.kwargs, num_warps=config.num_warps, num_stages=config.num_stages
+            )
+        )
         dispatch = ("range_register", plan)
         if dispatch not in candidates:
             candidates.append(dispatch)
     for bm, bn in TILE_CANDIDATES:
         grid_mn = triton.cdiv(m, bm) * triton.cdiv(n, bn)
         for split_k in (1, 2, 4, 8):
-            if (not _valid_lds_split(k, split_k, element_size)
-                    or split_k > 1 and (grid_mn >= _NUM_CU or split_k * m * n * 4 >= 1 << 31)):
+            if (
+                not _valid_lds_split(k, split_k, element_size)
+                or split_k > 1
+                and (grid_mn >= _NUM_CU or split_k * m * n * 4 >= 1 << 31)
+            ):
                 continue
             dispatch = ("lds", (bm, bn, split_k))
             if dispatch not in candidates:
                 candidates.append(dispatch)
     if m <= 32:
         seen_keys = {
-            _split_register_recipe_key(_normalize_split_register_plan(dict(plan, SPLIT_K=plan.get("SPLIT_K", 1))))
+            _split_register_recipe_key(
+                _normalize_split_register_plan(
+                    dict(plan, SPLIT_K=plan.get("SPLIT_K", 1))
+                )
+            )
             for path, plan in candidates
             if path == "split_register" and isinstance(plan, MappingProxyType | dict)
         }
@@ -26878,16 +30703,29 @@ def _full_dispatch_candidates(m, n, k, dtype, element_size, a_strides, b_strides
                 grid_mn = triton.cdiv(m, bm) * triton.cdiv(n, bn)
                 for bk in (128, 256):
                     for split_k in (2, 4, 8):
-                        if (k % split_k or k // split_k < 4 * bk
-                                or not _NUM_CU // 2 <= grid_mn * split_k <= 2 * _NUM_CU):
+                        if (
+                            k % split_k
+                            or k // split_k < 4 * bk
+                            or not _NUM_CU // 2 <= grid_mn * split_k <= 2 * _NUM_CU
+                        ):
                             continue
                         for stages in (2, 3):
                             if (bm + bn) * bk * element_size * (stages - 1) > 64 * 1024:
                                 continue
                             warps = 2 if bm == 16 and bn <= 64 else 4
                             plan = _normalize_split_register_plan(
-                                dict(_fixed_register_plan(bm, bn, bk, 4, 1, warps, stages), SPLIT_K=split_k, GROUP_M=4,
-                                     NUM_XCDS=1, CACHE_B=False, ACCUMULATE_IN_DOT=False, SERIAL_REDUCE=True))
+                                dict(
+                                    _fixed_register_plan(
+                                        bm, bn, bk, 4, 1, warps, stages
+                                    ),
+                                    SPLIT_K=split_k,
+                                    GROUP_M=4,
+                                    NUM_XCDS=1,
+                                    CACHE_B=False,
+                                    ACCUMULATE_IN_DOT=False,
+                                    SERIAL_REDUCE=True,
+                                )
+                            )
                             if _split_register_recipe_key(plan) in seen_keys:
                                 continue
                             seen_keys.add(_split_register_recipe_key(plan))
@@ -26911,7 +30749,13 @@ def _launch_dispatch(a, b, out, dispatch, bias=None):
         return _launch_row_major_direct(a, b, out, plan, bias=bias)
     if path == "hybrid_n160":
         return _launch_hybrid_n160(a, b, out, bias=bias)
-    if path in ("inter_wave", "transposed_inter_wave", "streamk", "ragged_n", "m192n256"):
+    if path in (
+        "inter_wave",
+        "transposed_inter_wave",
+        "streamk",
+        "ragged_n",
+        "m192n256",
+    ):
         return _launch_optimized_inter_wave(a, b, out, path, plan, bias=bias)
     if path == "transposed_wave_grid":
         _launch_production_wave_grid(
@@ -26970,13 +30814,22 @@ _WAVE_GRID_MISSING_GLOBAL = object()
 def _can_use_wave_grid_compiled_cache(kernel=None):
     if kernel is None:
         kernel = _wg_kernel_regular_mi16_wave_grid
-    if (type(kernel) is not triton.runtime.jit.JITFunction or triton.knobs.compilation.always_compile
-            or kernel.pre_run_hooks or kernel.debug or triton.knobs.runtime.debug
-            or triton.knobs.runtime.sanitize_overflow or triton.knobs.compilation.instrumentation_mode
-            or triton.knobs.compilation.fpsan_homomorphic_casts
-            or triton.knobs.runtime.add_stages_inspection_hook is not None or triton.knobs.runtime.launch_enter_hook
-            or triton.knobs.runtime.launch_exit_hook or kernel.launch_metadata
-            or os.environ.get("TRITON_DUMP_TLX_BENCHMARK") or os.environ.get("TRITON_COMPILE_IQ_COLLECT")):
+    if (
+        type(kernel) is not triton.runtime.jit.JITFunction
+        or triton.knobs.compilation.always_compile
+        or kernel.pre_run_hooks
+        or kernel.debug
+        or triton.knobs.runtime.debug
+        or triton.knobs.runtime.sanitize_overflow
+        or triton.knobs.compilation.instrumentation_mode
+        or triton.knobs.compilation.fpsan_homomorphic_casts
+        or triton.knobs.runtime.add_stages_inspection_hook is not None
+        or triton.knobs.runtime.launch_enter_hook
+        or triton.knobs.runtime.launch_exit_hook
+        or kernel.launch_metadata
+        or os.environ.get("TRITON_DUMP_TLX_BENCHMARK")
+        or os.environ.get("TRITON_COMPILE_IQ_COLLECT")
+    ):
         return False
     for (name, _), (value, namespace) in kernel.used_global_vals.items():
         if namespace.get(name, _WAVE_GRID_MISSING_GLOBAL) != value:
@@ -26988,24 +30841,28 @@ def matmul(a, b, out=None):
     """Run the selected gfx950 GEMM specialization."""
     dispatch = _dispatch_for(a, b)
     if dispatch is None:
-        raise InvalidInput("gfx950 mm does not support "
-                           f"a.shape={tuple(a.shape)}, b.shape={tuple(b.shape)}")
+        raise InvalidInput(
+            "gfx950 mm does not support "
+            f"a.shape={tuple(a.shape)}, b.shape={tuple(b.shape)}"
+        )
     m, _ = a.shape
     _, n = b.shape
     if out is None:
         out = torch.empty((m, n), device=a.device, dtype=a.dtype)
     elif not isinstance(out, torch.Tensor):
-        raise InvalidInput("gfx950 mm output must be a torch.Tensor; "
-                           f"got {type(out).__name__}")
+        raise InvalidInput(
+            f"gfx950 mm output must be a torch.Tensor; got {type(out).__name__}"
+        )
     elif out.shape != (m, n):
-        raise InvalidInput(f"gfx950 mm output shape must be {(m, n)}; "
-                           f"got {tuple(out.shape)}")
+        raise InvalidInput(
+            f"gfx950 mm output shape must be {(m, n)}; got {tuple(out.shape)}"
+        )
     elif out.dtype != a.dtype:
-        raise InvalidInput(f"gfx950 mm output dtype must be {a.dtype}; "
-                           f"got {out.dtype}")
+        raise InvalidInput(f"gfx950 mm output dtype must be {a.dtype}; got {out.dtype}")
     elif out.device != a.device:
-        raise InvalidInput(f"gfx950 mm output device must be {a.device}; "
-                           f"got {out.device}")
+        raise InvalidInput(
+            f"gfx950 mm output device must be {a.device}; got {out.device}"
+        )
 
     return _launch_dispatch(a, b, out, dispatch)
 
@@ -27018,22 +30875,35 @@ _COLD_RECHECK_TOLERANCE = 1.03
 
 def _range_winner_is_stable(a, b, out, candidates, timings, winner, use_cache):
     m, k = a.shape
-    column_candidates = (_column_major_range_candidates(m, b.shape[1], k, a.dtype, a.element_size(), a.stride(),
-                                                        b.stride()) if use_cache and m > 128 else ())
-    dense_tn_full_search = use_cache and _supports_dense_tn_full_search(m, b.shape[1], k, a.dtype, a.element_size(),
-                                                                        a.stride(), b.stride())
+    column_candidates = (
+        _column_major_range_candidates(
+            m, b.shape[1], k, a.dtype, a.element_size(), a.stride(), b.stride()
+        )
+        if use_cache and m > 128
+        else ()
+    )
+    dense_tn_full_search = use_cache and _supports_dense_tn_full_search(
+        m, b.shape[1], k, a.dtype, a.element_size(), a.stride(), b.stride()
+    )
     use_paired_graphs = use_cache and (bool(column_candidates) or dense_tn_full_search)
     if max(timings[winner]) >= min(timings[0]):
         if not use_paired_graphs:
             return False
-        if (sorted(timings[winner])[len(timings[winner]) // 2] >= sorted(timings[0])[len(timings[0]) // 2]):
+        if (
+            sorted(timings[winner])[len(timings[winner]) // 2]
+            >= sorted(timings[0])[len(timings[0]) // 2]
+        ):
             return False
     if not use_cache:
         return True
     import torch
 
-    estimated_ms = max(sorted(timings[index])[len(timings[index]) // 2] for index in (0, winner))
-    repeats = 64 if use_paired_graphs else max(1, min(64, int(10 / max(estimated_ms, 1e-6))))
+    estimated_ms = max(
+        sorted(timings[index])[len(timings[index]) // 2] for index in (0, winner)
+    )
+    repeats = (
+        64 if use_paired_graphs else max(1, min(64, int(10 / max(estimated_ms, 1e-6))))
+    )
     graphs = []
     with torch.cuda.device(a.device):
         for index in (0, winner):
@@ -27057,13 +30927,18 @@ def _range_winner_is_stable(a, b, out, candidates, timings, winner, use_cache):
                 end.record()
                 end.synchronize()
                 samples[index].append(start.elapsed_time(end) / repeats)
-    medians = [[sorted(values[offset:offset + 3])[1] for offset in range(0, 9, 3)] for values in samples]
+    medians = [
+        [sorted(values[offset : offset + 3])[1] for offset in range(0, 9, 3)]
+        for values in samples
+    ]
     if max(medians[1]) >= min(medians[0]):
         return False
     # Hot graphs keep the operands cache-resident, so a winner that streams B
     # without .cg can win hot yet lose badly once B has to come from DRAM.
     try:
-        flush = torch.empty(_COLD_RECHECK_FLUSH_BYTES, device=a.device, dtype=torch.uint8)
+        flush = torch.empty(
+            _COLD_RECHECK_FLUSH_BYTES, device=a.device, dtype=torch.uint8
+        )
     except torch.cuda.OutOfMemoryError:
         return False
     with torch.cuda.device(a.device):
@@ -27100,24 +30975,28 @@ def mm(a, b, *, out=None, space="heuristic", invariance=None):
     if space not in ("full", "heuristic"):
         raise InvalidInput(f"unknown gfx950 mm search space: {space}")
     if not a.is_cuda or any(stride <= 0 for stride in (*a.stride(), *b.stride())):
-        raise InvalidInput("gfx950 mm does not support "
-                           f"a.shape={tuple(a.shape)}, b.shape={tuple(b.shape)}")
+        raise InvalidInput(
+            "gfx950 mm does not support "
+            f"a.shape={tuple(a.shape)}, b.shape={tuple(b.shape)}"
+        )
     m, k = a.shape
     _, n = b.shape
     if out is None:
         out = torch.empty((m, n), device=a.device, dtype=a.dtype)
     elif not isinstance(out, torch.Tensor):
-        raise InvalidInput("gfx950 mm output must be a torch.Tensor; "
-                           f"got {type(out).__name__}")
+        raise InvalidInput(
+            f"gfx950 mm output must be a torch.Tensor; got {type(out).__name__}"
+        )
     elif out.shape != (m, n):
-        raise InvalidInput(f"gfx950 mm output shape must be {(m, n)}; "
-                           f"got {tuple(out.shape)}")
+        raise InvalidInput(
+            f"gfx950 mm output shape must be {(m, n)}; got {tuple(out.shape)}"
+        )
     elif out.dtype != a.dtype:
-        raise InvalidInput(f"gfx950 mm output dtype must be {a.dtype}; "
-                           f"got {out.dtype}")
+        raise InvalidInput(f"gfx950 mm output dtype must be {a.dtype}; got {out.dtype}")
     elif out.device != a.device:
-        raise InvalidInput(f"gfx950 mm output device must be {a.device}; "
-                           f"got {out.device}")
+        raise InvalidInput(
+            f"gfx950 mm output device must be {a.device}; got {out.device}"
+        )
     dispatch = None
     use_compiled_cache = None
     if space == "full":
@@ -27126,7 +31005,9 @@ def mm(a, b, *, out=None, space="heuristic", invariance=None):
         if k >= 128:
             use_compiled_cache = _can_use_range_register_compiled_cache()
             if use_compiled_cache:
-                dispatch = _RANGE_TUNED_PLAN_CACHE.get(_range_tuned_plan_cache_key(a, b, out))
+                dispatch = _RANGE_TUNED_PLAN_CACHE.get(
+                    _range_tuned_plan_cache_key(a, b, out)
+                )
     if dispatch is None:
         # Preserve the measured family selector for dense TN inputs.  The broader
         # master heuristic remains the fallback for layouts such as row-major B
@@ -27135,7 +31016,9 @@ def mm(a, b, *, out=None, space="heuristic", invariance=None):
             if fixed is None:
                 dispatch = _optimized_dispatch_for(a, b)
             if dispatch is None:
-                dispatch = _dispatch_plan(m, n, k, a.dtype, a.element_size(), invariance=invariance)
+                dispatch = _dispatch_plan(
+                    m, n, k, a.dtype, a.element_size(), invariance=invariance
+                )
         elif fixed is not None:
             # Range and row-major plans may split K; use the pruned incumbent
             # heuristic below instead (persistent reduces K sequentially and
@@ -27157,11 +31040,14 @@ def mm(a, b, *, out=None, space="heuristic", invariance=None):
         if space == "full":
             # Keep the heuristic in full search and retain the measured hot
             # incumbent when an overlapping winner fails the paired recheck.
-            candidates = _full_dispatch_candidates(m, n, k, a.dtype, a.element_size(), a.stride(), b.stride())
+            candidates = _full_dispatch_candidates(
+                m, n, k, a.dtype, a.element_size(), a.stride(), b.stride()
+            )
             if dispatch is not None:
                 candidates = [dispatch] + [c for c in candidates if c != dispatch]
-            if out.is_contiguous() and _supports_dense_tn_full_search(m, n, k, a.dtype, a.element_size(), a.stride(),
-                                                                      b.stride()):
+            if out.is_contiguous() and _supports_dense_tn_full_search(
+                m, n, k, a.dtype, a.element_size(), a.stride(), b.stride()
+            ):
                 incumbent = None
                 if (m, n, k) == (1920, 4096, 8192):
                     incumbent = ("lds", (256, 256, 2))
@@ -27176,8 +31062,10 @@ def mm(a, b, *, out=None, space="heuristic", invariance=None):
             else:
                 return _launch_register(a, b, out=out)
     if dispatch is None:
-        raise InvalidInput("gfx950 mm does not support "
-                           f"a.shape={tuple(a.shape)}, b.shape={tuple(b.shape)}")
+        raise InvalidInput(
+            "gfx950 mm does not support "
+            f"a.shape={tuple(a.shape)}, b.shape={tuple(b.shape)}"
+        )
     # Keep this catalog hot path inline: ``tlx.ops.mm`` already validated the
     # inputs, and another Python call is material for the small-M kernels.
     path, plan = dispatch
@@ -27193,7 +31081,13 @@ def mm(a, b, *, out=None, space="heuristic", invariance=None):
         return _launch_row_major_direct(a, b, out, plan)
     if path == "hybrid_n160":
         return _launch_hybrid_n160(a, b, out)
-    if path in ("inter_wave", "transposed_inter_wave", "streamk", "ragged_n", "m192n256"):
+    if path in (
+        "inter_wave",
+        "transposed_inter_wave",
+        "streamk",
+        "ragged_n",
+        "m192n256",
+    ):
         return _launch_optimized_inter_wave(a, b, out, path, plan)
     if path == "transposed_wave_grid":
         _launch_production_wave_grid(
@@ -27219,7 +31113,9 @@ def mm(a, b, *, out=None, space="heuristic", invariance=None):
     if path == "persistent":
         return _launch_persistent(a, b, out=out)
     if path == "range_register":
-        return _launch_range_register_plan(a, b, config=plan, out=out, _use_compiled_cache=use_compiled_cache)
+        return _launch_range_register_plan(
+            a, b, config=plan, out=out, _use_compiled_cache=use_compiled_cache
+        )
     if path == "register":
         return _launch_register_plan(
             a,

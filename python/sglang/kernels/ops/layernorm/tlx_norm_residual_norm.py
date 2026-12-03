@@ -77,17 +77,25 @@ def _tlx_kernel(
     )
     offs = tlx.require_layout(tl.arange(0, H), layout, pin=True)
     post_input = tlx.buffer_load(BRANCH + row * H, offs, contiguity=8).to(tl.float32)
-    stream = tlx.require_layout(tlx.buffer_load(STREAM + row * H, offs, contiguity=4), layout, pin=True)
+    stream = tlx.require_layout(
+        tlx.buffer_load(STREAM + row * H, offs, contiguity=4), layout, pin=True
+    )
     if GATE_PER_CHANNEL:
-        alpha = tlx.require_layout(tlx.buffer_load(ALPHA, offs, contiguity=4), layout, pin=True)
-        beta = tlx.require_layout(tlx.buffer_load(BETA, offs, contiguity=4), layout, pin=True)
+        alpha = tlx.require_layout(
+            tlx.buffer_load(ALPHA, offs, contiguity=4), layout, pin=True
+        )
+        beta = tlx.require_layout(
+            tlx.buffer_load(BETA, offs, contiguity=4), layout, pin=True
+        )
     if HAS_PRE_WEIGHT:
         pre_weight = tlx.buffer_load(PRE_WEIGHT, offs, contiguity=8)
     if HAS_POST_WEIGHT:
         post_weight = tlx.buffer_load(POST_WEIGHT, offs, contiguity=8).to(tl.float32)
         if POST_INPUT_SCALE:
             post_input = (post_input * post_weight).to(tl.bfloat16).to(tl.float32)
-    normed_branch = post_input * tl.rsqrt(tl.sum(post_input * post_input) / H + post_eps)
+    normed_branch = post_input * tl.rsqrt(
+        tl.sum(post_input * post_input) / H + post_eps
+    )
     if HAS_POST_WEIGHT and not POST_INPUT_SCALE:
         normed_branch = normed_branch * post_weight
     normed_branch = normed_branch.to(tl.bfloat16).to(tl.float32)
@@ -108,7 +116,12 @@ def _tlx_kernel(
     normed = pre_input * tl.rsqrt(tl.sum(pre_input * pre_input) / H + pre_eps)
     if HAS_PRE_WEIGHT:
         normed = normed * pre_weight.to(tl.float32)
-    tlx.buffer_store(tlx.require_layout(normed.to(tl.bfloat16), layout, pin=True), OUTPUT + row * H, offs, contiguity=8)
+    tlx.buffer_store(
+        tlx.require_layout(normed.to(tl.bfloat16), layout, pin=True),
+        OUTPUT + row * H,
+        offs,
+        contiguity=8,
+    )
 
 
 @triton.jit
@@ -152,8 +165,28 @@ def _plain_kernel(
         post_weight = tl.load(POST_WEIGHT + offs, mask=mask, other=0.0).to(tl.float32)
     else:
         post_weight = 0.0
-    _plain_row(branch, stream, alpha, beta, post_weight, pre_weight, row * H, OUTPUT, NEW_STREAM, ALPHA, BETA, post_eps,
-               pre_eps, H, POST_INPUT_SCALE, HAS_POST_WEIGHT, HAS_PRE_WEIGHT, GATE, GATE_PER_CHANNEL, PRE_NORM_BF16)
+    _plain_row(
+        branch,
+        stream,
+        alpha,
+        beta,
+        post_weight,
+        pre_weight,
+        row * H,
+        OUTPUT,
+        NEW_STREAM,
+        ALPHA,
+        BETA,
+        post_eps,
+        pre_eps,
+        H,
+        POST_INPUT_SCALE,
+        HAS_POST_WEIGHT,
+        HAS_PRE_WEIGHT,
+        GATE,
+        GATE_PER_CHANNEL,
+        PRE_NORM_BF16,
+    )
 
 
 @triton.jit
@@ -199,18 +232,64 @@ def _persistent_kernel(
         post_weight = 0.0
     for row in range(pid, rows, programs):
         base = row.to(tl.int64) * H if ROW64 else row * H
-        branch = tl.load(BRANCH + base + offs, mask=mask, other=0.0, cache_modifier=".cg" if STREAMING else "")
-        stream = tl.load(STREAM + base + offs, cache_modifier=".cg" if STREAMING else "")
-        _plain_row(branch, stream, alpha, beta, post_weight, pre_weight, base, OUTPUT, NEW_STREAM, ALPHA, BETA,
-                   post_eps, pre_eps, H, POST_INPUT_SCALE, HAS_POST_WEIGHT, HAS_PRE_WEIGHT, GATE, GATE_PER_CHANNEL,
-                   PRE_NORM_BF16, ".cs" if STREAMING else "")
+        branch = tl.load(
+            BRANCH + base + offs,
+            mask=mask,
+            other=0.0,
+            cache_modifier=".cg" if STREAMING else "",
+        )
+        stream = tl.load(
+            STREAM + base + offs, cache_modifier=".cg" if STREAMING else ""
+        )
+        _plain_row(
+            branch,
+            stream,
+            alpha,
+            beta,
+            post_weight,
+            pre_weight,
+            base,
+            OUTPUT,
+            NEW_STREAM,
+            ALPHA,
+            BETA,
+            post_eps,
+            pre_eps,
+            H,
+            POST_INPUT_SCALE,
+            HAS_POST_WEIGHT,
+            HAS_PRE_WEIGHT,
+            GATE,
+            GATE_PER_CHANNEL,
+            PRE_NORM_BF16,
+            ".cs" if STREAMING else "",
+        )
 
 
 @triton.jit
-def _plain_row(branch, stream, alpha, beta, post_weight, pre_weight, base, OUTPUT, NEW_STREAM, ALPHA, BETA, post_eps,
-               pre_eps, H: tl.constexpr, POST_INPUT_SCALE: tl.constexpr, HAS_POST_WEIGHT: tl.constexpr,
-               HAS_PRE_WEIGHT: tl.constexpr, GATE: tl.constexpr, GATE_PER_CHANNEL: tl.constexpr,
-               PRE_NORM_BF16: tl.constexpr, STORE_CACHE: tl.constexpr = ""):
+def _plain_row(
+    branch,
+    stream,
+    alpha,
+    beta,
+    post_weight,
+    pre_weight,
+    base,
+    OUTPUT,
+    NEW_STREAM,
+    ALPHA,
+    BETA,
+    post_eps,
+    pre_eps,
+    H: tl.constexpr,
+    POST_INPUT_SCALE: tl.constexpr,
+    HAS_POST_WEIGHT: tl.constexpr,
+    HAS_PRE_WEIGHT: tl.constexpr,
+    GATE: tl.constexpr,
+    GATE_PER_CHANNEL: tl.constexpr,
+    PRE_NORM_BF16: tl.constexpr,
+    STORE_CACHE: tl.constexpr = "",
+):
     offs = tl.arange(0, H)
     mask = offs < H
     post_input = branch.to(tl.float32)
@@ -228,7 +307,9 @@ def _plain_row(branch, stream, alpha, beta, post_weight, pre_weight, base, OUTPU
         new_stream = alpha * stream + beta * normed_branch
     else:
         new_stream = stream + normed_branch
-    tl.store(NEW_STREAM + base + offs, new_stream, mask=mask, cache_modifier=STORE_CACHE)
+    tl.store(
+        NEW_STREAM + base + offs, new_stream, mask=mask, cache_modifier=STORE_CACHE
+    )
 
     pre_input = new_stream
     if PRE_NORM_BF16:
@@ -237,11 +318,28 @@ def _plain_row(branch, stream, alpha, beta, post_weight, pre_weight, base, OUTPU
     normed = pre_input * tl.rsqrt(pre_sum / H + pre_eps)
     if HAS_PRE_WEIGHT:
         normed = normed * pre_weight
-    tl.store(OUTPUT + base + offs, normed.to(tl.bfloat16), mask=mask, cache_modifier=STORE_CACHE)
+    tl.store(
+        OUTPUT + base + offs,
+        normed.to(tl.bfloat16),
+        mask=mask,
+        cache_modifier=STORE_CACHE,
+    )
 
 
-def norm_residual_norm(stream, branch, post_weight, post_norm_input_scale, pre_weight, alpha, beta, post_eps, pre_eps,
-                       pre_norm_bf16, out, new_stream):
+def norm_residual_norm(
+    stream,
+    branch,
+    post_weight,
+    post_norm_input_scale,
+    pre_weight,
+    alpha,
+    beta,
+    post_eps,
+    pre_eps,
+    pre_norm_bf16,
+    out,
+    new_stream,
+):
     M, H = branch.shape
     if out is None:
         out = torch.empty(M, H, device=branch.device, dtype=torch.bfloat16)
@@ -273,11 +371,21 @@ def norm_residual_norm(stream, branch, post_weight, post_norm_input_scale, pre_w
     num_cus = torch.cuda.get_device_properties(branch.device).multi_processor_count
     kind = pick_kernel(M, H, num_cus)
     if kind == "tlx":
-        _tlx_kernel[(M, )](*args, **flags, num_warps=8, num_stages=1)
+        _tlx_kernel[(M,)](*args, **flags, num_warps=8, num_stages=1)
     elif kind == "early":
-        _plain_kernel[(M, )](*args, **flags, ROW64=M * H >= INT32_OFFSETS, num_warps=8, num_stages=1)
+        _plain_kernel[(M,)](
+            *args, **flags, ROW64=M * H >= INT32_OFFSETS, num_warps=8, num_stages=1
+        )
     else:
         programs = min(M, persistent_programs_per_cu(H) * num_cus)
-        _persistent_kernel[(programs, )](*args[:8], M, *args[8:], **flags, ROW64=M * H >= INT32_OFFSETS,
-                                         STREAMING=use_streaming_accesses(M, H), num_warps=8, num_stages=1)
+        _persistent_kernel[(programs,)](
+            *args[:8],
+            M,
+            *args[8:],
+            **flags,
+            ROW64=M * H >= INT32_OFFSETS,
+            STREAMING=use_streaming_accesses(M, H),
+            num_warps=8,
+            num_stages=1,
+        )
     return out, new_stream

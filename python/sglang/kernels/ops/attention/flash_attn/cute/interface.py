@@ -245,8 +245,7 @@ def _complete_descales(descales, *, shape, device):
     if all(t is None for t in descales):
         return descales
     return tuple(
-        torch.ones(shape, dtype=torch.float32, device=device) if t is None else t
-        for t in descales
+        torch.ones(shape, dtype=torch.float32, device=device) if t is None else t for t in descales
     )
 
 
@@ -673,9 +672,7 @@ def _flash_attn_fwd(
     is_fp8 = v.dtype in (torch.float8_e4m3fn, torch.float8_e5m2) and not fp8_kv_dequant
     requires_grad = any(t is not None and t.requires_grad for t in [q, k, v, qv])
     if (is_fp8 or fp8_kv_dequant) and requires_grad:
-        raise NotImplementedError(
-            "FA4 CuTe FP8 backward is not supported yet (forward-only)."
-        )
+        raise NotImplementedError("FA4 CuTe FP8 backward is not supported yet (forward-only).")
     # qk_blockscaled (fp8 Q/K, bf16 V): output follows V's dtype. v_blockscaled
     # (fp8 V dequanted in-kernel): output is bf16.
     if qk_blockscaled:
@@ -1127,9 +1124,7 @@ def _flash_attn_fwd(
                 and window_size_left + window_size_right + 1 == rel_extent
             )
         ), "for relative bias, require causal or window length == rel_extent"
-        tile_bias = (
-            (seqlen_q_packgqa + 7) // 8 * 8 if seqlen_q_packgqa < tile_m else tile_m
-        )
+        tile_bias = (seqlen_q_packgqa + 7) // 8 * 8 if seqlen_q_packgqa < tile_m else tile_m
     if rel_bias is not None and rel_bias_presheared:
         # The caller already wrote the sheared layout this call's shear step
         # would produce: (round_up(total_q, tile_m), num_head, rel_extent + 256).

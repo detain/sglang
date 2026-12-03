@@ -31,15 +31,21 @@ class BitwiseInvarianceSpec:
     """Which logical dims may vary while outputs stay bitwise comparable."""
 
     invariant_dims: frozenset[str] = frozenset()
-    all_dims: bool = False  # `all()`: every dim of the consuming op; the wrapper resolves it
+    all_dims: bool = (
+        False  # `all()`: every dim of the consuming op; the wrapper resolves it
+    )
 
     def __post_init__(self) -> None:
-        canonical = frozenset(dim.upper() if isinstance(dim, str) else dim for dim in self.invariant_dims)
+        canonical = frozenset(
+            dim.upper() if isinstance(dim, str) else dim for dim in self.invariant_dims
+        )
         object.__setattr__(self, "invariant_dims", canonical)
         if self.all_dims and self.invariant_dims:
             raise InvalidInput("BitwiseInvarianceSpec.all() takes no explicit dims")
         if any(not isinstance(dim, str) for dim in self.invariant_dims):
-            raise InvalidInput(f"invariant dims must be strings; got {set(self.invariant_dims)!r}")
+            raise InvalidInput(
+                f"invariant dims must be strings; got {set(self.invariant_dims)!r}"
+            )
 
     @classmethod
     def dims(cls, *dims: str) -> BitwiseInvarianceSpec:
@@ -58,19 +64,25 @@ class BitwiseInvarianceSpec:
     def invariant_in_dim(self, dim: str) -> bool:
         """Whether `dim` may vary under this spec (kernels see resolved specs)."""
         if self.all_dims:
-            raise InvalidInput("BitwiseInvarianceSpec.all() must be resolved against the op vocabulary first")
+            raise InvalidInput(
+                "BitwiseInvarianceSpec.all() must be resolved against the op vocabulary first"
+            )
         return dim.upper() in self.invariant_dims
 
     def resolve(self, vocab: frozenset[str]) -> BitwiseInvarianceSpec:
         """Expand `all()` against the op vocabulary and reject unknown names."""
         if self.all_dims:
             if not vocab:
-                raise InvalidInput("BitwiseInvarianceSpec.all() requires a non-empty op vocabulary; "
-                                   "got an empty or unknown vocabulary")
+                raise InvalidInput(
+                    "BitwiseInvarianceSpec.all() requires a non-empty op vocabulary; "
+                    "got an empty or unknown vocabulary"
+                )
             return BitwiseInvarianceSpec(invariant_dims=frozenset(vocab))
         unknown = set(self.invariant_dims) - set(vocab)
         if unknown:
-            raise InvalidInput(f"unknown invariant dims {sorted(unknown)}; vocabulary is {sorted(vocab)}")
+            raise InvalidInput(
+                f"unknown invariant dims {sorted(unknown)}; vocabulary is {sorted(vocab)}"
+            )
         return self
 
 
@@ -83,13 +95,20 @@ class Space:
 
     def __post_init__(self) -> None:
         if not isinstance(self.name, str) or not self.name:
-            raise InvalidInput(f"space name must be a non-empty string; got {self.name!r}")
-        if self.invariance is not None and not isinstance(self.invariance, BitwiseInvarianceSpec):
-            raise InvalidInput(f"space invariance must be a BitwiseInvarianceSpec or None; got {self.invariance!r}")
+            raise InvalidInput(
+                f"space name must be a non-empty string; got {self.name!r}"
+            )
+        if self.invariance is not None and not isinstance(
+            self.invariance, BitwiseInvarianceSpec
+        ):
+            raise InvalidInput(
+                f"space invariance must be a BitwiseInvarianceSpec or None; got {self.invariance!r}"
+            )
 
 
-def normalize_space(space: str | Space | None,
-                    default_space: str | None = None) -> tuple[str | None, BitwiseInvarianceSpec]:
+def normalize_space(
+    space: str | Space | None, default_space: str | None = None
+) -> tuple[str | None, BitwiseInvarianceSpec]:
     """Split `space=` into (search-space name, invariance request).
 
     A `None` name means "the implementation default" and is resolved by the
@@ -100,7 +119,12 @@ def normalize_space(space: str | Space | None,
     if isinstance(space, str):
         return space, BitwiseInvarianceSpec()
     if isinstance(space, Space):
-        return space.name, space.invariance if space.invariance is not None else BitwiseInvarianceSpec()
+        return (
+            space.name,
+            space.invariance
+            if space.invariance is not None
+            else BitwiseInvarianceSpec(),
+        )
     raise InvalidInput(f"space must be a string, Space, or None; got {space!r}")
 
 

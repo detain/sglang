@@ -3730,7 +3730,9 @@ class DestroyWeightsUpdateGroupRequest(msgspec.Struct, kw_only=True, frozen=True
         return encode_DestroyWeightsUpdateGroupRequest(self)
 
 
-class InitWeightsSendGroupForRemoteInstanceRequest(msgspec.Struct, kw_only=True, frozen=True):
+class InitWeightsSendGroupForRemoteInstanceRequest(
+    msgspec.Struct, kw_only=True, frozen=True
+):
     """sglang.api.v1.InitWeightsSendGroupForRemoteInstanceRequest: JSON object (unknown keys ignored)."""
 
     master_address: str = ""
@@ -3741,7 +3743,9 @@ class InitWeightsSendGroupForRemoteInstanceRequest(msgspec.Struct, kw_only=True,
     backend: Optional[str] = "nccl"
 
     @classmethod
-    def from_json_value(cls, value: Any) -> "InitWeightsSendGroupForRemoteInstanceRequest":
+    def from_json_value(
+        cls, value: Any
+    ) -> "InitWeightsSendGroupForRemoteInstanceRequest":
         """Decode a parsed JSON value; raises JsonContractError on a contract violation."""
         return decode_InitWeightsSendGroupForRemoteInstanceRequest(value)
 
@@ -3783,7 +3787,9 @@ class WeightGroupResponse(msgspec.Struct, kw_only=True, frozen=True):
         return encode_WeightGroupResponse(self)
 
 
-class RemoteInstanceTransferEngineInfoRequest(msgspec.Struct, kw_only=True, frozen=True):
+class RemoteInstanceTransferEngineInfoRequest(
+    msgspec.Struct, kw_only=True, frozen=True
+):
     """sglang.api.v1.RemoteInstanceTransferEngineInfoRequest: JSON object (unknown keys ignored)."""
 
     rank: int = 0
@@ -3798,7 +3804,9 @@ class RemoteInstanceTransferEngineInfoRequest(msgspec.Struct, kw_only=True, froz
         return encode_RemoteInstanceTransferEngineInfoRequest(self)
 
 
-class RemoteInstanceTransferEngineInfoResponse(msgspec.Struct, kw_only=True, frozen=True):
+class RemoteInstanceTransferEngineInfoResponse(
+    msgspec.Struct, kw_only=True, frozen=True
+):
     """sglang.api.v1.RemoteInstanceTransferEngineInfoResponse: JSON object (unknown keys ignored)."""
 
     info: Optional[Any] = None
@@ -4398,7 +4406,16 @@ OptionalInt64 = Optional[int]
 OptionalInt64List = List[OptionalInt64]
 
 # sglang.api.v1.AnthropicContentBlock: JSON object tagged by its type key.
-AnthropicContentBlock = Union[AnthropicTextBlock, AnthropicImageBlock, AnthropicToolUseBlock, AnthropicToolResultBlock, AnthropicToolReferenceBlock, AnthropicSearchResultBlock, AnthropicThinkingBlock, AnthropicRedactedThinkingBlock]
+AnthropicContentBlock = Union[
+    AnthropicTextBlock,
+    AnthropicImageBlock,
+    AnthropicToolUseBlock,
+    AnthropicToolResultBlock,
+    AnthropicToolReferenceBlock,
+    AnthropicSearchResultBlock,
+    AnthropicThinkingBlock,
+    AnthropicRedactedThinkingBlock,
+]
 
 # sglang.api.v1.AnthropicContentBlockList: JSON bare array.
 AnthropicContentBlockList = List[AnthropicContentBlock]
@@ -4413,10 +4430,24 @@ AnthropicImageSource = Union[str, AnthropicImageSourceObject]
 AnthropicSearchSource = Union[str, AnthropicSearchSourceObject]
 
 # sglang.api.v1.AnthropicStreamEvent: JSON object tagged by its type key.
-AnthropicStreamEvent = Union[AnthropicMessageStartEvent, AnthropicMessageDeltaEvent, AnthropicMessageStopEvent, AnthropicContentBlockStartEvent, AnthropicContentBlockDeltaEvent, AnthropicContentBlockStopEvent, AnthropicPingEvent, AnthropicErrorEvent]
+AnthropicStreamEvent = Union[
+    AnthropicMessageStartEvent,
+    AnthropicMessageDeltaEvent,
+    AnthropicMessageStopEvent,
+    AnthropicContentBlockStartEvent,
+    AnthropicContentBlockDeltaEvent,
+    AnthropicContentBlockStopEvent,
+    AnthropicPingEvent,
+    AnthropicErrorEvent,
+]
 
 # sglang.api.v1.AnthropicContentDelta: JSON object tagged by its type key.
-AnthropicContentDelta = Union[AnthropicTextDelta, AnthropicInputJsonDelta, AnthropicThinkingDelta, AnthropicSignatureDelta]
+AnthropicContentDelta = Union[
+    AnthropicTextDelta,
+    AnthropicInputJsonDelta,
+    AnthropicThinkingDelta,
+    AnthropicSignatureDelta,
+]
 
 # sglang.api.v1.SetInternalStateResponse: JSON bare array.
 SetInternalStateResponse = List[bool]
@@ -4470,7 +4501,9 @@ MediaInput = Union[MediaItem, MediaItems, MediaItemsList]
 OpenAiSpecTokensDetailsList = List[OpenAiSpecTokensDetails]
 
 # sglang.api.v1.OpenAiSpecTokensDetailsOrList: JSON: one value or an array of values.
-OpenAiSpecTokensDetailsOrList = Union[OpenAiSpecTokensDetails, OpenAiSpecTokensDetailsList]
+OpenAiSpecTokensDetailsOrList = Union[
+    OpenAiSpecTokensDetails, OpenAiSpecTokensDetailsList
+]
 
 # sglang.api.v1.OpenAiReturnHiddenStates: JSON: the value's shape picks the arm.
 OpenAiReturnHiddenStates = Union[bool, str]
@@ -4479,7 +4512,16 @@ OpenAiReturnHiddenStates = Union[bool, str]
 OpenAiCompletionPrompt = Union[str, StringList, TokenIds, TokenIdsList]
 
 # sglang.api.v1.OpenAiChatContentPart: JSON object tagged by its type key.
-OpenAiChatContentPart = Union[OpenAiTextPart, OpenAiThinkingPart, OpenAiThinkingPart, OpenAiImagePart, OpenAiVideoPart, OpenAiAudioUrlPart, OpenAiInputAudioPart, OpenAiToolReferencePart]
+OpenAiChatContentPart = Union[
+    OpenAiTextPart,
+    OpenAiThinkingPart,
+    OpenAiThinkingPart,
+    OpenAiImagePart,
+    OpenAiVideoPart,
+    OpenAiAudioUrlPart,
+    OpenAiInputAudioPart,
+    OpenAiToolReferencePart,
+]
 
 # sglang.api.v1.OpenAiChatContentPartList: JSON bare array.
 OpenAiChatContentPartList = List[OpenAiChatContentPart]
@@ -4497,7 +4539,9 @@ OpenAiReasoningEffort = Union[str, float]
 OpenAiMultimodalEmbeddingInputList = List[OpenAiMultimodalEmbeddingInput]
 
 # sglang.api.v1.OpenAiEmbeddingInput: JSON: the value's shape picks the arm.
-OpenAiEmbeddingInput = Union[str, StringList, TokenIds, TokenIdsList, OpenAiMultimodalEmbeddingInputList]
+OpenAiEmbeddingInput = Union[
+    str, StringList, TokenIds, TokenIdsList, OpenAiMultimodalEmbeddingInputList
+]
 
 # sglang.api.v1.OpenAiEmbeddingVector: JSON: the value's shape picks the arm.
 OpenAiEmbeddingVector = Union[DoubleList, str]
@@ -4735,7 +4779,10 @@ def encode_OptionalDouble(v: OptionalDouble) -> Any:
 
 
 def decode_DoubleList(value: Any) -> DoubleList:
-    return [_expect_float(e, expected="f64") for e in _expect_seq(value, expected="a sequence")]
+    return [
+        _expect_float(e, expected="f64")
+        for e in _expect_seq(value, expected="a sequence")
+    ]
 
 
 def encode_DoubleList(v: DoubleList) -> List[Any]:
@@ -4783,7 +4830,9 @@ def decode_ErrorBody(value: Any) -> ErrorBody:
         elif key == "type":
             kw["type"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "retryable":
-            kw["retryable"] = None if x is None else _expect_bool(x, expected="a boolean")
+            kw["retryable"] = (
+                None if x is None else _expect_bool(x, expected="a boolean")
+            )
     return ErrorBody(**kw)
 
 
@@ -4844,9 +4893,13 @@ def decode_AnthropicUsage(value: Any) -> AnthropicUsage:
         elif key == "output_tokens":
             kw["output_tokens"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "cache_creation_input_tokens":
-            kw["cache_creation_input_tokens"] = None if x is None else _expect_int(x, expected="i64")
+            kw["cache_creation_input_tokens"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "cache_read_input_tokens":
-            kw["cache_read_input_tokens"] = None if x is None else _expect_int(x, expected="i64")
+            kw["cache_read_input_tokens"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
     return AnthropicUsage(**kw)
 
 
@@ -4869,22 +4922,30 @@ def decode_AnthropicContentBlock(value: Any) -> AnthropicContentBlock:
     if tag == "text":
         try:
             return AnthropicTextBlock(
-                text="" if "text" not in raw else _expect_str(raw["text"], expected="a string"),
+                text=""
+                if "text" not in raw
+                else _expect_str(raw["text"], expected="a string"),
             )
         except JsonContractError:
             raise
     elif tag == "image":
         try:
             return AnthropicImageBlock(
-                source=None if raw.get("source") is None else decode_AnthropicImageSource(raw.get("source")),
+                source=None
+                if raw.get("source") is None
+                else decode_AnthropicImageSource(raw.get("source")),
             )
         except JsonContractError:
             raise
     elif tag == "tool_use":
         try:
             return AnthropicToolUseBlock(
-                id="" if "id" not in raw else _expect_str(raw["id"], expected="a string"),
-                name="" if "name" not in raw else _expect_str(raw["name"], expected="a string"),
+                id=""
+                if "id" not in raw
+                else _expect_str(raw["id"], expected="a string"),
+                name=""
+                if "name" not in raw
+                else _expect_str(raw["name"], expected="a string"),
                 input=raw.get("input"),
             )
         except JsonContractError:
@@ -4892,43 +4953,72 @@ def decode_AnthropicContentBlock(value: Any) -> AnthropicContentBlock:
     elif tag == "tool_result":
         try:
             return AnthropicToolResultBlock(
-                tool_use_id=None if raw.get("tool_use_id") is None else _expect_str(raw.get("tool_use_id"), expected="a string"),
-                id=None if raw.get("id") is None else _expect_str(raw.get("id"), expected="a string"),
-                content=None if raw.get("content") is None else decode_AnthropicContent(raw.get("content")),
-                is_error=None if raw.get("is_error") is None else _expect_bool(raw.get("is_error"), expected="a boolean"),
+                tool_use_id=None
+                if raw.get("tool_use_id") is None
+                else _expect_str(raw.get("tool_use_id"), expected="a string"),
+                id=None
+                if raw.get("id") is None
+                else _expect_str(raw.get("id"), expected="a string"),
+                content=None
+                if raw.get("content") is None
+                else decode_AnthropicContent(raw.get("content")),
+                is_error=None
+                if raw.get("is_error") is None
+                else _expect_bool(raw.get("is_error"), expected="a boolean"),
             )
         except JsonContractError:
             raise
     elif tag == "tool_reference":
         try:
             return AnthropicToolReferenceBlock(
-                name=None if raw.get("name") is None else _expect_str(raw.get("name"), expected="a string"),
-                tool_name=None if raw.get("tool_name") is None else _expect_str(raw.get("tool_name"), expected="a string"),
-                id=None if raw.get("id") is None else _expect_str(raw.get("id"), expected="a string"),
+                name=None
+                if raw.get("name") is None
+                else _expect_str(raw.get("name"), expected="a string"),
+                tool_name=None
+                if raw.get("tool_name") is None
+                else _expect_str(raw.get("tool_name"), expected="a string"),
+                id=None
+                if raw.get("id") is None
+                else _expect_str(raw.get("id"), expected="a string"),
             )
         except JsonContractError:
             raise
     elif tag == "search_result":
         try:
             return AnthropicSearchResultBlock(
-                source=None if raw.get("source") is None else decode_AnthropicSearchSource(raw.get("source")),
-                title=None if raw.get("title") is None else _expect_str(raw.get("title"), expected="a string"),
-                content=[] if raw.get("content") is None else [decode_AnthropicSearchResultItem(e) for e in _expect_seq(raw.get("content"), expected="a sequence")],
+                source=None
+                if raw.get("source") is None
+                else decode_AnthropicSearchSource(raw.get("source")),
+                title=None
+                if raw.get("title") is None
+                else _expect_str(raw.get("title"), expected="a string"),
+                content=[]
+                if raw.get("content") is None
+                else [
+                    decode_AnthropicSearchResultItem(e)
+                    for e in _expect_seq(raw.get("content"), expected="a sequence")
+                ],
             )
         except JsonContractError:
             raise
     elif tag == "thinking":
         try:
             return AnthropicThinkingBlock(
-                thinking="" if "thinking" not in raw else _expect_str(raw["thinking"], expected="a string"),
-                signature=None if raw.get("signature") is None else _expect_str(raw.get("signature"), expected="a string"),
+                thinking=""
+                if "thinking" not in raw
+                else _expect_str(raw["thinking"], expected="a string"),
+                signature=None
+                if raw.get("signature") is None
+                else _expect_str(raw.get("signature"), expected="a string"),
             )
         except JsonContractError:
             raise
     elif tag == "redacted_thinking":
         try:
             return AnthropicRedactedThinkingBlock(
-                data=None if raw.get("data") is None else _expect_str(raw.get("data"), expected="a string"),
+                data=None
+                if raw.get("data") is None
+                else _expect_str(raw.get("data"), expected="a string"),
             )
         except JsonContractError:
             raise
@@ -4996,7 +5086,10 @@ def encode_AnthropicContentBlock(v: AnthropicContentBlock) -> Any:
 
 
 def decode_AnthropicContentBlockList(value: Any) -> AnthropicContentBlockList:
-    return [decode_AnthropicContentBlock(e) for e in _expect_seq(value, expected="a sequence")]
+    return [
+        decode_AnthropicContentBlock(e)
+        for e in _expect_seq(value, expected="a sequence")
+    ]
 
 
 def encode_AnthropicContentBlockList(v: AnthropicContentBlockList) -> List[Any]:
@@ -5073,7 +5166,9 @@ def decode_AnthropicImageSourceObject(value: Any) -> AnthropicImageSourceObject:
         if key == "type":
             kw["type"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "media_type":
-            kw["media_type"] = None if x is None else _expect_str(x, expected="a string")
+            kw["media_type"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "data":
             kw["data"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "url":
@@ -5121,13 +5216,17 @@ def decode_AnthropicToolResultBlock(value: Any) -> AnthropicToolResultBlock:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "tool_use_id":
-            kw["tool_use_id"] = None if x is None else _expect_str(x, expected="a string")
+            kw["tool_use_id"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "id":
             kw["id"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "content":
             kw["content"] = None if x is None else decode_AnthropicContent(x)
         elif key == "is_error":
-            kw["is_error"] = None if x is None else _expect_bool(x, expected="a boolean")
+            kw["is_error"] = (
+                None if x is None else _expect_bool(x, expected="a boolean")
+            )
     return AnthropicToolResultBlock(**kw)
 
 
@@ -5157,7 +5256,9 @@ def decode_AnthropicToolReferenceBlock(value: Any) -> AnthropicToolReferenceBloc
     return AnthropicToolReferenceBlock(**kw)
 
 
-def encode_AnthropicToolReferenceBlock(v: AnthropicToolReferenceBlock) -> Dict[str, Any]:
+def encode_AnthropicToolReferenceBlock(
+    v: AnthropicToolReferenceBlock,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     if v.name is not None:
         d["name"] = v.name
@@ -5177,7 +5278,14 @@ def decode_AnthropicSearchResultBlock(value: Any) -> AnthropicSearchResultBlock:
         elif key == "title":
             kw["title"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "content":
-            kw["content"] = [] if x is None else [decode_AnthropicSearchResultItem(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["content"] = (
+                []
+                if x is None
+                else [
+                    decode_AnthropicSearchResultItem(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
     return AnthropicSearchResultBlock(**kw)
 
 
@@ -5219,7 +5327,9 @@ def decode_AnthropicSearchSourceObject(value: Any) -> AnthropicSearchSourceObjec
     return AnthropicSearchSourceObject(**kw)
 
 
-def encode_AnthropicSearchSourceObject(v: AnthropicSearchSourceObject) -> Dict[str, Any]:
+def encode_AnthropicSearchSourceObject(
+    v: AnthropicSearchSourceObject,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     if v.url is not None:
         d["url"] = v.url
@@ -5276,7 +5386,9 @@ def decode_AnthropicRedactedThinkingBlock(value: Any) -> AnthropicRedactedThinki
     return AnthropicRedactedThinkingBlock(**kw)
 
 
-def encode_AnthropicRedactedThinkingBlock(v: AnthropicRedactedThinkingBlock) -> Dict[str, Any]:
+def encode_AnthropicRedactedThinkingBlock(
+    v: AnthropicRedactedThinkingBlock,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     if v.data is not None:
         d["data"] = v.data
@@ -5311,21 +5423,43 @@ def decode_AnthropicTool(value: Any) -> AnthropicTool:
         elif key == "name":
             kw["name"] = _expect_str(x, expected="a string")
         elif key == "description":
-            kw["description"] = None if x is None else _expect_str(x, expected="a string")
+            kw["description"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "input_schema":
             kw["input_schema"] = x
         elif key == "defer_loading":
-            kw["defer_loading"] = None if x is None else _expect_bool(x, expected="a boolean")
+            kw["defer_loading"] = (
+                None if x is None else _expect_bool(x, expected="a boolean")
+            )
         elif key == "max_uses":
             kw["max_uses"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "allowed_domains":
-            kw["allowed_domains"] = [] if x is None else [_expect_str(e, expected="a string") for e in _expect_seq(x, expected="a sequence")]
+            kw["allowed_domains"] = (
+                []
+                if x is None
+                else [
+                    _expect_str(e, expected="a string")
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "blocked_domains":
-            kw["blocked_domains"] = [] if x is None else [_expect_str(e, expected="a string") for e in _expect_seq(x, expected="a sequence")]
+            kw["blocked_domains"] = (
+                []
+                if x is None
+                else [
+                    _expect_str(e, expected="a string")
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "display_width_px":
-            kw["display_width_px"] = None if x is None else _expect_int(x, expected="i64")
+            kw["display_width_px"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "display_height_px":
-            kw["display_height_px"] = None if x is None else _expect_int(x, expected="i64")
+            kw["display_height_px"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "display_number":
             kw["display_number"] = None if x is None else _expect_int(x, expected="i64")
     return AnthropicTool(**kw)
@@ -5448,13 +5582,27 @@ def decode_AnthropicMessagesRequest(value: Any) -> AnthropicMessagesRequest:
         if key == "model":
             kw["model"] = _expect_str(x, expected="a string")
         elif key == "messages":
-            kw["messages"] = [] if x is None else [decode_AnthropicMessage(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["messages"] = (
+                []
+                if x is None
+                else [
+                    decode_AnthropicMessage(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "max_tokens":
             kw["max_tokens"] = _expect_int(x, expected="i64")
         elif key == "metadata":
             kw["metadata"] = x
         elif key == "stop_sequences":
-            kw["stop_sequences"] = [] if x is None else [_expect_str(e, expected="a string") for e in _expect_seq(x, expected="a sequence")]
+            kw["stop_sequences"] = (
+                []
+                if x is None
+                else [
+                    _expect_str(e, expected="a string")
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "stream":
             kw["stream"] = False if x is None else _expect_bool(x, expected="a boolean")
         elif key == "system":
@@ -5466,7 +5614,14 @@ def decode_AnthropicMessagesRequest(value: Any) -> AnthropicMessagesRequest:
         elif key == "tool_choice":
             kw["tool_choice"] = None if x is None else decode_AnthropicToolChoice(x)
         elif key == "tools":
-            kw["tools"] = [] if x is None else [decode_AnthropicTool(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["tools"] = (
+                []
+                if x is None
+                else [
+                    decode_AnthropicTool(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "top_k":
             kw["top_k"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "top_p":
@@ -5474,7 +5629,14 @@ def decode_AnthropicMessagesRequest(value: Any) -> AnthropicMessagesRequest:
         elif key == "output_config":
             kw["output_config"] = None if x is None else decode_AnthropicOutputConfig(x)
         elif key == "betas":
-            kw["betas"] = [] if x is None else [_expect_str(e, expected="a string") for e in _expect_seq(x, expected="a sequence")]
+            kw["betas"] = (
+                []
+                if x is None
+                else [
+                    _expect_str(e, expected="a string")
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "bootstrap_host":
             kw["bootstrap_host"] = None if x is None else decode_StringOrList(x)
         elif key == "bootstrap_port":
@@ -5484,7 +5646,9 @@ def decode_AnthropicMessagesRequest(value: Any) -> AnthropicMessagesRequest:
         elif key == "routed_dp_rank":
             kw["routed_dp_rank"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "disagg_prefill_dp_rank":
-            kw["disagg_prefill_dp_rank"] = None if x is None else _expect_int(x, expected="i64")
+            kw["disagg_prefill_dp_rank"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
     return AnthropicMessagesRequest(**kw)
 
 
@@ -5546,9 +5710,13 @@ def decode_AnthropicMessagesResponse(value: Any) -> AnthropicMessagesResponse:
         elif key == "model":
             kw["model"] = _expect_str(x, expected="a string")
         elif key == "stop_reason":
-            kw["stop_reason"] = None if x is None else _expect_str(x, expected="a string")
+            kw["stop_reason"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "stop_sequence":
-            kw["stop_sequence"] = None if x is None else _expect_str(x, expected="a string")
+            kw["stop_sequence"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "usage":
             kw["usage"] = None if x is None else decode_AnthropicUsage(x)
     return AnthropicMessagesResponse(**kw)
@@ -5578,7 +5746,14 @@ def decode_AnthropicCountTokensRequest(value: Any) -> AnthropicCountTokensReques
         if key == "model":
             kw["model"] = _expect_str(x, expected="a string")
         elif key == "messages":
-            kw["messages"] = [] if x is None else [decode_AnthropicMessage(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["messages"] = (
+                []
+                if x is None
+                else [
+                    decode_AnthropicMessage(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "system":
             kw["system"] = None if x is None else decode_AnthropicContent(x)
         elif key == "thinking":
@@ -5586,15 +5761,31 @@ def decode_AnthropicCountTokensRequest(value: Any) -> AnthropicCountTokensReques
         elif key == "tool_choice":
             kw["tool_choice"] = None if x is None else decode_AnthropicToolChoice(x)
         elif key == "tools":
-            kw["tools"] = [] if x is None else [decode_AnthropicTool(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["tools"] = (
+                []
+                if x is None
+                else [
+                    decode_AnthropicTool(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "output_config":
             kw["output_config"] = None if x is None else decode_AnthropicOutputConfig(x)
         elif key == "betas":
-            kw["betas"] = [] if x is None else [_expect_str(e, expected="a string") for e in _expect_seq(x, expected="a sequence")]
+            kw["betas"] = (
+                []
+                if x is None
+                else [
+                    _expect_str(e, expected="a string")
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
     return AnthropicCountTokensRequest(**kw)
 
 
-def encode_AnthropicCountTokensRequest(v: AnthropicCountTokensRequest) -> Dict[str, Any]:
+def encode_AnthropicCountTokensRequest(
+    v: AnthropicCountTokensRequest,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["model"] = v.model
     if v.messages:
@@ -5623,7 +5814,9 @@ def decode_AnthropicCountTokensResponse(value: Any) -> AnthropicCountTokensRespo
     return AnthropicCountTokensResponse(**kw)
 
 
-def encode_AnthropicCountTokensResponse(v: AnthropicCountTokensResponse) -> Dict[str, Any]:
+def encode_AnthropicCountTokensResponse(
+    v: AnthropicCountTokensResponse,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["input_tokens"] = v.input_tokens
     return d
@@ -5635,57 +5828,73 @@ def decode_AnthropicStreamEvent(value: Any) -> AnthropicStreamEvent:
     if tag == "message_start":
         try:
             return AnthropicMessageStartEvent(
-                message=None if raw.get("message") is None else decode_AnthropicMessagesResponse(raw.get("message")),
+                message=None
+                if raw.get("message") is None
+                else decode_AnthropicMessagesResponse(raw.get("message")),
             )
         except JsonContractError:
             raise
     elif tag == "message_delta":
         try:
             return AnthropicMessageDeltaEvent(
-                delta=None if raw.get("delta") is None else decode_AnthropicMessageEndDelta(raw.get("delta")),
-                usage=None if raw.get("usage") is None else decode_AnthropicUsage(raw.get("usage")),
+                delta=None
+                if raw.get("delta") is None
+                else decode_AnthropicMessageEndDelta(raw.get("delta")),
+                usage=None
+                if raw.get("usage") is None
+                else decode_AnthropicUsage(raw.get("usage")),
             )
         except JsonContractError:
             raise
     elif tag == "message_stop":
         try:
-            return AnthropicMessageStopEvent(
-            )
+            return AnthropicMessageStopEvent()
         except JsonContractError:
             raise
     elif tag == "content_block_start":
         try:
             return AnthropicContentBlockStartEvent(
-                index=0 if "index" not in raw else _expect_int(raw["index"], expected="i64"),
-                content_block=None if raw.get("content_block") is None else decode_AnthropicContentBlock(raw.get("content_block")),
+                index=0
+                if "index" not in raw
+                else _expect_int(raw["index"], expected="i64"),
+                content_block=None
+                if raw.get("content_block") is None
+                else decode_AnthropicContentBlock(raw.get("content_block")),
             )
         except JsonContractError:
             raise
     elif tag == "content_block_delta":
         try:
             return AnthropicContentBlockDeltaEvent(
-                index=0 if "index" not in raw else _expect_int(raw["index"], expected="i64"),
-                delta=None if raw.get("delta") is None else decode_AnthropicContentDelta(raw.get("delta")),
+                index=0
+                if "index" not in raw
+                else _expect_int(raw["index"], expected="i64"),
+                delta=None
+                if raw.get("delta") is None
+                else decode_AnthropicContentDelta(raw.get("delta")),
             )
         except JsonContractError:
             raise
     elif tag == "content_block_stop":
         try:
             return AnthropicContentBlockStopEvent(
-                index=0 if "index" not in raw else _expect_int(raw["index"], expected="i64"),
+                index=0
+                if "index" not in raw
+                else _expect_int(raw["index"], expected="i64"),
             )
         except JsonContractError:
             raise
     elif tag == "ping":
         try:
-            return AnthropicPingEvent(
-            )
+            return AnthropicPingEvent()
         except JsonContractError:
             raise
     elif tag == "error":
         try:
             return AnthropicErrorEvent(
-                error=None if raw.get("error") is None else decode_AnthropicError(raw.get("error")),
+                error=None
+                if raw.get("error") is None
+                else decode_AnthropicError(raw.get("error")),
             )
         except JsonContractError:
             raise
@@ -5776,9 +5985,13 @@ def decode_AnthropicMessageEndDelta(value: Any) -> AnthropicMessageEndDelta:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "stop_reason":
-            kw["stop_reason"] = None if x is None else _expect_str(x, expected="a string")
+            kw["stop_reason"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "stop_sequence":
-            kw["stop_sequence"] = None if x is None else _expect_str(x, expected="a string")
+            kw["stop_sequence"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
     return AnthropicMessageEndDelta(**kw)
 
 
@@ -5801,7 +6014,9 @@ def encode_AnthropicMessageStopEvent(v: AnthropicMessageStopEvent) -> Dict[str, 
     return d
 
 
-def decode_AnthropicContentBlockStartEvent(value: Any) -> AnthropicContentBlockStartEvent:
+def decode_AnthropicContentBlockStartEvent(
+    value: Any,
+) -> AnthropicContentBlockStartEvent:
     m = _expect_map(value, expected="struct AnthropicContentBlockStartEvent")
     kw: Dict[str, Any] = {}
     for key, x in m.items():
@@ -5812,7 +6027,9 @@ def decode_AnthropicContentBlockStartEvent(value: Any) -> AnthropicContentBlockS
     return AnthropicContentBlockStartEvent(**kw)
 
 
-def encode_AnthropicContentBlockStartEvent(v: AnthropicContentBlockStartEvent) -> Dict[str, Any]:
+def encode_AnthropicContentBlockStartEvent(
+    v: AnthropicContentBlockStartEvent,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["index"] = v.index
     if v.content_block is not None:
@@ -5820,7 +6037,9 @@ def encode_AnthropicContentBlockStartEvent(v: AnthropicContentBlockStartEvent) -
     return d
 
 
-def decode_AnthropicContentBlockDeltaEvent(value: Any) -> AnthropicContentBlockDeltaEvent:
+def decode_AnthropicContentBlockDeltaEvent(
+    value: Any,
+) -> AnthropicContentBlockDeltaEvent:
     m = _expect_map(value, expected="struct AnthropicContentBlockDeltaEvent")
     kw: Dict[str, Any] = {}
     for key, x in m.items():
@@ -5831,7 +6050,9 @@ def decode_AnthropicContentBlockDeltaEvent(value: Any) -> AnthropicContentBlockD
     return AnthropicContentBlockDeltaEvent(**kw)
 
 
-def encode_AnthropicContentBlockDeltaEvent(v: AnthropicContentBlockDeltaEvent) -> Dict[str, Any]:
+def encode_AnthropicContentBlockDeltaEvent(
+    v: AnthropicContentBlockDeltaEvent,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["index"] = v.index
     if v.delta is not None:
@@ -5848,7 +6069,9 @@ def decode_AnthropicContentBlockStopEvent(value: Any) -> AnthropicContentBlockSt
     return AnthropicContentBlockStopEvent(**kw)
 
 
-def encode_AnthropicContentBlockStopEvent(v: AnthropicContentBlockStopEvent) -> Dict[str, Any]:
+def encode_AnthropicContentBlockStopEvent(
+    v: AnthropicContentBlockStopEvent,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["index"] = v.index
     return d
@@ -5886,28 +6109,36 @@ def decode_AnthropicContentDelta(value: Any) -> AnthropicContentDelta:
     if tag == "text_delta":
         try:
             return AnthropicTextDelta(
-                text="" if "text" not in raw else _expect_str(raw["text"], expected="a string"),
+                text=""
+                if "text" not in raw
+                else _expect_str(raw["text"], expected="a string"),
             )
         except JsonContractError:
             raise
     elif tag == "input_json_delta":
         try:
             return AnthropicInputJsonDelta(
-                partial_json="" if "partial_json" not in raw else _expect_str(raw["partial_json"], expected="a string"),
+                partial_json=""
+                if "partial_json" not in raw
+                else _expect_str(raw["partial_json"], expected="a string"),
             )
         except JsonContractError:
             raise
     elif tag == "thinking_delta":
         try:
             return AnthropicThinkingDelta(
-                thinking="" if "thinking" not in raw else _expect_str(raw["thinking"], expected="a string"),
+                thinking=""
+                if "thinking" not in raw
+                else _expect_str(raw["thinking"], expected="a string"),
             )
         except JsonContractError:
             raise
     elif tag == "signature_delta":
         try:
             return AnthropicSignatureDelta(
-                signature="" if "signature" not in raw else _expect_str(raw["signature"], expected="a string"),
+                signature=""
+                if "signature" not in raw
+                else _expect_str(raw["signature"], expected="a string"),
             )
         except JsonContractError:
             raise
@@ -6011,7 +6242,10 @@ def encode_SetInternalStateRequest(v: SetInternalStateRequest) -> Dict[str, Any]
 
 
 def decode_SetInternalStateResponse(value: Any) -> SetInternalStateResponse:
-    return [_expect_bool(e, expected="a boolean") for e in _expect_seq(value, expected="a sequence")]
+    return [
+        _expect_bool(e, expected="a boolean")
+        for e in _expect_seq(value, expected="a sequence")
+    ]
 
 
 def encode_SetInternalStateResponse(v: SetInternalStateResponse) -> List[Any]:
@@ -6023,7 +6257,9 @@ def decode_StartProfileRequest(value: Any) -> StartProfileRequest:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "output_dir":
-            kw["output_dir"] = None if x is None else _expect_str(x, expected="a string")
+            kw["output_dir"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "start_step":
             kw["start_step"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "num_steps":
@@ -6033,15 +6269,23 @@ def decode_StartProfileRequest(value: Any) -> StartProfileRequest:
         elif key == "profile_by_stage":
             kw["profile_by_stage"] = _expect_bool(x, expected="a boolean")
         elif key == "with_stack":
-            kw["with_stack"] = None if x is None else _expect_bool(x, expected="a boolean")
+            kw["with_stack"] = (
+                None if x is None else _expect_bool(x, expected="a boolean")
+            )
         elif key == "record_shapes":
-            kw["record_shapes"] = None if x is None else _expect_bool(x, expected="a boolean")
+            kw["record_shapes"] = (
+                None if x is None else _expect_bool(x, expected="a boolean")
+            )
         elif key == "profile_id":
-            kw["profile_id"] = None if x is None else _expect_str(x, expected="a string")
+            kw["profile_id"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "merge_profiles":
             kw["merge_profiles"] = _expect_bool(x, expected="a boolean")
         elif key == "profile_prefix":
-            kw["profile_prefix"] = None if x is None else _expect_str(x, expected="a string")
+            kw["profile_prefix"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "profile_stages":
             kw["profile_stages"] = None if x is None else decode_StringList(x)
         elif key == "detailed_annotations":
@@ -6103,22 +6347,30 @@ def encode_ProfileResponse(v: ProfileResponse) -> Dict[str, Any]:
     return d
 
 
-def decode_ExpertDistributionRecordRequest(value: Any) -> ExpertDistributionRecordRequest:
+def decode_ExpertDistributionRecordRequest(
+    value: Any,
+) -> ExpertDistributionRecordRequest:
     m = _expect_map(value, expected="struct ExpertDistributionRecordRequest")
     return ExpertDistributionRecordRequest()
 
 
-def encode_ExpertDistributionRecordRequest(v: ExpertDistributionRecordRequest) -> Dict[str, Any]:
+def encode_ExpertDistributionRecordRequest(
+    v: ExpertDistributionRecordRequest,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     return d
 
 
-def decode_ExpertDistributionRecordResponse(value: Any) -> ExpertDistributionRecordResponse:
+def decode_ExpertDistributionRecordResponse(
+    value: Any,
+) -> ExpertDistributionRecordResponse:
     m = _expect_map(value, expected="struct ExpertDistributionRecordResponse")
     return ExpertDistributionRecordResponse()
 
 
-def encode_ExpertDistributionRecordResponse(v: ExpertDistributionRecordResponse) -> Dict[str, Any]:
+def encode_ExpertDistributionRecordResponse(
+    v: ExpertDistributionRecordResponse,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     return d
 
@@ -6128,7 +6380,9 @@ def decode_SlowDownRequest(value: Any) -> SlowDownRequest:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "forward_sleep_time":
-            kw["forward_sleep_time"] = None if x is None else _expect_float(x, expected="f64")
+            kw["forward_sleep_time"] = (
+                None if x is None else _expect_float(x, expected="f64")
+            )
     return SlowDownRequest(**kw)
 
 
@@ -6158,7 +6412,9 @@ def decode_ReleaseMemoryOccupationRequest(value: Any) -> ReleaseMemoryOccupation
     return ReleaseMemoryOccupationRequest(**kw)
 
 
-def encode_ReleaseMemoryOccupationRequest(v: ReleaseMemoryOccupationRequest) -> Dict[str, Any]:
+def encode_ReleaseMemoryOccupationRequest(
+    v: ReleaseMemoryOccupationRequest,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     if v.tags is not None:
         d["tags"] = encode_StringList(v.tags)
@@ -6174,7 +6430,9 @@ def decode_ResumeMemoryOccupationRequest(value: Any) -> ResumeMemoryOccupationRe
     return ResumeMemoryOccupationRequest(**kw)
 
 
-def encode_ResumeMemoryOccupationRequest(v: ResumeMemoryOccupationRequest) -> Dict[str, Any]:
+def encode_ResumeMemoryOccupationRequest(
+    v: ResumeMemoryOccupationRequest,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     if v.tags is not None:
         d["tags"] = encode_StringList(v.tags)
@@ -6232,7 +6490,9 @@ def decode_ContinueGenerationRequest(value: Any) -> ContinueGenerationRequest:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "torch_empty_cache":
-            kw["torch_empty_cache"] = True if x is None else _expect_bool(x, expected="a boolean")
+            kw["torch_empty_cache"] = (
+                True if x is None else _expect_bool(x, expected="a boolean")
+            )
     return ContinueGenerationRequest(**kw)
 
 
@@ -6270,7 +6530,9 @@ def decode_PdRoleSwitchRequest(value: Any) -> PdRoleSwitchRequest:
         elif key == "decode_cuda_graph_bs":
             kw["decode_cuda_graph_bs"] = None if x is None else decode_Int64List(x)
         elif key == "decode_cuda_graph_memory_gb":
-            kw["decode_cuda_graph_memory_gb"] = None if x is None else _expect_float(x, expected="f64")
+            kw["decode_cuda_graph_memory_gb"] = (
+                None if x is None else _expect_float(x, expected="f64")
+            )
         elif key == "prepare_only":
             kw["prepare_only"] = _expect_bool(x, expected="a boolean")
     return PdRoleSwitchRequest(**kw)
@@ -6322,7 +6584,9 @@ def decode_UpdateWeightVersionRequest(value: Any) -> UpdateWeightVersionRequest:
         if key == "new_version":
             kw["new_version"] = _expect_str(x, expected="a string")
         elif key == "abort_all_requests":
-            kw["abort_all_requests"] = True if x is None else _expect_bool(x, expected="a boolean")
+            kw["abort_all_requests"] = (
+                True if x is None else _expect_bool(x, expected="a boolean")
+            )
     return UpdateWeightVersionRequest(**kw)
 
 
@@ -6343,11 +6607,15 @@ def decode_UpdateWeightVersionResponse(value: Any) -> UpdateWeightVersionRespons
         elif key == "message":
             kw["message"] = _expect_str(x, expected="a string")
         elif key == "new_version":
-            kw["new_version"] = None if x is None else _expect_str(x, expected="a string")
+            kw["new_version"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
     return UpdateWeightVersionResponse(**kw)
 
 
-def encode_UpdateWeightVersionResponse(v: UpdateWeightVersionResponse) -> Dict[str, Any]:
+def encode_UpdateWeightVersionResponse(
+    v: UpdateWeightVersionResponse,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["success"] = v.success
     d["message"] = v.message
@@ -6361,12 +6629,16 @@ def decode_GetHiCacheL3CacheLayoutRequest(value: Any) -> GetHiCacheL3CacheLayout
     return GetHiCacheL3CacheLayoutRequest()
 
 
-def encode_GetHiCacheL3CacheLayoutRequest(v: GetHiCacheL3CacheLayoutRequest) -> Dict[str, Any]:
+def encode_GetHiCacheL3CacheLayoutRequest(
+    v: GetHiCacheL3CacheLayoutRequest,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     return d
 
 
-def decode_GetHiCacheL3CacheLayoutResponse(value: Any) -> GetHiCacheL3CacheLayoutResponse:
+def decode_GetHiCacheL3CacheLayoutResponse(
+    value: Any,
+) -> GetHiCacheL3CacheLayoutResponse:
     m = _expect_map(value, expected="struct GetHiCacheL3CacheLayoutResponse")
     kw: Dict[str, Any] = {}
     for key, x in m.items():
@@ -6375,7 +6647,9 @@ def decode_GetHiCacheL3CacheLayoutResponse(value: Any) -> GetHiCacheL3CacheLayou
     return GetHiCacheL3CacheLayoutResponse(**kw)
 
 
-def encode_GetHiCacheL3CacheLayoutResponse(v: GetHiCacheL3CacheLayoutResponse) -> Dict[str, Any]:
+def encode_GetHiCacheL3CacheLayoutResponse(
+    v: GetHiCacheL3CacheLayoutResponse,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     if v.layout is not None:
         d["layout"] = v.layout
@@ -6387,21 +6661,35 @@ def decode_ConfigureLoggingRequest(value: Any) -> ConfigureLoggingRequest:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "log_requests":
-            kw["log_requests"] = None if x is None else _expect_bool(x, expected="a boolean")
+            kw["log_requests"] = (
+                None if x is None else _expect_bool(x, expected="a boolean")
+            )
         elif key == "log_requests_level":
-            kw["log_requests_level"] = None if x is None else _expect_int(x, expected="i64")
+            kw["log_requests_level"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "log_requests_format":
-            kw["log_requests_format"] = None if x is None else _expect_str(x, expected="a string")
+            kw["log_requests_format"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "log_level":
             kw["log_level"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "dump_requests_folder":
-            kw["dump_requests_folder"] = None if x is None else _expect_str(x, expected="a string")
+            kw["dump_requests_folder"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "dump_requests_threshold":
-            kw["dump_requests_threshold"] = None if x is None else _expect_int(x, expected="i64")
+            kw["dump_requests_threshold"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "crash_dump_folder":
-            kw["crash_dump_folder"] = None if x is None else _expect_str(x, expected="a string")
+            kw["crash_dump_folder"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "dump_requests_exclude_meta_keys":
-            kw["dump_requests_exclude_meta_keys"] = None if x is None else decode_StringList(x)
+            kw["dump_requests_exclude_meta_keys"] = (
+                None if x is None else decode_StringList(x)
+            )
     return ConfigureLoggingRequest(**kw)
 
 
@@ -6422,7 +6710,9 @@ def encode_ConfigureLoggingRequest(v: ConfigureLoggingRequest) -> Dict[str, Any]
     if v.crash_dump_folder is not None:
         d["crash_dump_folder"] = v.crash_dump_folder
     if v.dump_requests_exclude_meta_keys is not None:
-        d["dump_requests_exclude_meta_keys"] = encode_StringList(v.dump_requests_exclude_meta_keys)
+        d["dump_requests_exclude_meta_keys"] = encode_StringList(
+            v.dump_requests_exclude_meta_keys
+        )
     return d
 
 
@@ -6526,11 +6816,15 @@ def decode_ElasticEpStateResponse(value: Any) -> ElasticEpStateResponse:
         elif key == "effective_ep_size":
             kw["effective_ep_size"] = _expect_int(x, expected="i64")
         elif key == "pending_ep_size":
-            kw["pending_ep_size"] = None if x is None else _expect_int(x, expected="i64")
+            kw["pending_ep_size"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "scale_phase":
             kw["scale_phase"] = _expect_str(x, expected="a string")
         elif key == "last_error":
-            kw["last_error"] = None if x is None else _expect_str(x, expected="a string")
+            kw["last_error"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
     return ElasticEpStateResponse(**kw)
 
 
@@ -6551,9 +6845,13 @@ def decode_OpenSessionRequest(value: Any) -> OpenSessionRequest:
         if key == "capacity_of_str_len":
             kw["capacity_of_str_len"] = _expect_int(x, expected="i64")
         elif key == "session_id":
-            kw["session_id"] = None if x is None else _expect_str(x, expected="a string")
+            kw["session_id"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "streaming":
-            kw["streaming"] = None if x is None else _expect_bool(x, expected="a boolean")
+            kw["streaming"] = (
+                None if x is None else _expect_bool(x, expected="a boolean")
+            )
         elif key == "timeout":
             kw["timeout"] = None if x is None else _expect_float(x, expected="f64")
     return OpenSessionRequest(**kw)
@@ -6672,7 +6970,9 @@ def decode_RemoveExternalCorpusRequest(value: Any) -> RemoveExternalCorpusReques
     return RemoveExternalCorpusRequest(**kw)
 
 
-def encode_RemoveExternalCorpusRequest(v: RemoveExternalCorpusRequest) -> Dict[str, Any]:
+def encode_RemoveExternalCorpusRequest(
+    v: RemoveExternalCorpusRequest,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     if v.corpus_id is not None:
         d["corpus_id"] = v.corpus_id
@@ -6690,7 +6990,9 @@ def decode_RemoveExternalCorpusResponse(value: Any) -> RemoveExternalCorpusRespo
     return RemoveExternalCorpusResponse(**kw)
 
 
-def encode_RemoveExternalCorpusResponse(v: RemoveExternalCorpusResponse) -> Dict[str, Any]:
+def encode_RemoveExternalCorpusResponse(
+    v: RemoveExternalCorpusResponse,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["success"] = v.success
     d["message"] = v.message
@@ -6714,13 +7016,22 @@ def decode_ListExternalCorporaResponse(value: Any) -> ListExternalCorporaRespons
         if key == "success":
             kw["success"] = _expect_bool(x, expected="a boolean")
         elif key == "corpus_token_counts":
-            kw["corpus_token_counts"] = {} if x is None else {k: _expect_int(e, expected="i64") for k, e in _expect_map(x, expected="a map").items()}
+            kw["corpus_token_counts"] = (
+                {}
+                if x is None
+                else {
+                    k: _expect_int(e, expected="i64")
+                    for k, e in _expect_map(x, expected="a map").items()
+                }
+            )
         elif key == "message":
             kw["message"] = _expect_str(x, expected="a string")
     return ListExternalCorporaResponse(**kw)
 
 
-def encode_ListExternalCorporaResponse(v: ListExternalCorporaResponse) -> Dict[str, Any]:
+def encode_ListExternalCorporaResponse(
+    v: ListExternalCorporaResponse,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["success"] = v.success
     if v.corpus_token_counts:
@@ -6804,7 +7115,9 @@ def decode_FinishLength(value: Any) -> FinishLength:
 def encode_FinishLength(v: FinishLength) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["length"] = v.length
-    d["ignored_stop"] = None if v.ignored_stop is None else encode_IgnoredStop(v.ignored_stop)
+    d["ignored_stop"] = (
+        None if v.ignored_stop is None else encode_IgnoredStop(v.ignored_stop)
+    )
     return d
 
 
@@ -6835,24 +7148,36 @@ def decode_FinishReason(value: Any) -> FinishReason:
     if tag == "stop":
         try:
             return FinishStop(
-                matched=None if raw.get("matched") is None else decode_Matched(raw.get("matched")),
+                matched=None
+                if raw.get("matched") is None
+                else decode_Matched(raw.get("matched")),
             )
         except JsonContractError:
             return dict(raw)
     elif tag == "length":
         try:
             return FinishLength(
-                length=None if raw.get("length") is None else _expect_uint(raw.get("length"), expected="u64"),
-                ignored_stop=None if raw.get("ignored_stop") is None else decode_IgnoredStop(raw.get("ignored_stop")),
+                length=None
+                if raw.get("length") is None
+                else _expect_uint(raw.get("length"), expected="u64"),
+                ignored_stop=None
+                if raw.get("ignored_stop") is None
+                else decode_IgnoredStop(raw.get("ignored_stop")),
             )
         except JsonContractError:
             return dict(raw)
     elif tag == "abort":
         try:
             return FinishAbort(
-                message=None if raw.get("message") is None else _expect_str(raw.get("message"), expected="a string"),
-                status_code=None if raw.get("status_code") is None else _expect_uint(raw.get("status_code"), expected="u32"),
-                err_type=None if raw.get("err_type") is None else _expect_str(raw.get("err_type"), expected="a string"),
+                message=None
+                if raw.get("message") is None
+                else _expect_str(raw.get("message"), expected="a string"),
+                status_code=None
+                if raw.get("status_code") is None
+                else _expect_uint(raw.get("status_code"), expected="u32"),
+                err_type=None
+                if raw.get("err_type") is None
+                else _expect_str(raw.get("err_type"), expected="a string"),
             )
         except JsonContractError:
             return dict(raw)
@@ -6867,7 +7192,9 @@ def encode_FinishReason(v: FinishReason) -> Any:
     if isinstance(v, FinishLength):
         d: Dict[str, Any] = {"type": "length"}
         d["length"] = v.length
-        d["ignored_stop"] = None if v.ignored_stop is None else encode_IgnoredStop(v.ignored_stop)
+        d["ignored_stop"] = (
+            None if v.ignored_stop is None else encode_IgnoredStop(v.ignored_stop)
+        )
         return d
     if isinstance(v, FinishAbort):
         d: Dict[str, Any] = {"type": "abort"}
@@ -7913,7 +8240,12 @@ def decode_MediaInput(value: Any) -> MediaInput:
     if isinstance(value, list):
         if not value:
             return decode_MediaItems(value)
-        if isinstance(value[0], str) or isinstance(value[0], dict) or value[0] is None or isinstance(value[0], (MediaRef,)):
+        if (
+            isinstance(value[0], str)
+            or isinstance(value[0], dict)
+            or value[0] is None
+            or isinstance(value[0], (MediaRef,))
+        ):
             return decode_MediaItems(value)
         if isinstance(value[0], list) or value[0] is None:
             return decode_MediaItemsList(value)
@@ -7930,7 +8262,13 @@ def encode_MediaInput(v: MediaInput) -> Any:
         ),
     ):
         return encode_MediaItem(v)
-    if isinstance(v, list) and (not v or isinstance(v[0], str) or isinstance(v[0], dict) or v[0] is None or isinstance(v[0], (MediaRef,))):
+    if isinstance(v, list) and (
+        not v
+        or isinstance(v[0], str)
+        or isinstance(v[0], dict)
+        or v[0] is None
+        or isinstance(v[0], (MediaRef,))
+    ):
         return encode_MediaItems(v)
     if isinstance(v, list) and bool(v) and (isinstance(v[0], list) or v[0] is None):
         return encode_MediaItemsList(v)
@@ -8096,9 +8434,13 @@ def decode_OllamaOptions(value: Any) -> OllamaOptions:
         elif key == "stop":
             kw["stop"] = None if x is None else decode_StringOrList(x)
         elif key == "presence_penalty":
-            kw["presence_penalty"] = None if x is None else _expect_float(x, expected="f64")
+            kw["presence_penalty"] = (
+                None if x is None else _expect_float(x, expected="f64")
+            )
         elif key == "frequency_penalty":
-            kw["frequency_penalty"] = None if x is None else _expect_float(x, expected="f64")
+            kw["frequency_penalty"] = (
+                None if x is None else _expect_float(x, expected="f64")
+            )
         elif key == "seed":
             kw["seed"] = None if x is None else _expect_int(x, expected="i64")
     return OllamaOptions(**kw)
@@ -8132,7 +8474,14 @@ def decode_OllamaChatRequest(value: Any) -> OllamaChatRequest:
         if key == "model":
             kw["model"] = _expect_str(x, expected="a string")
         elif key == "messages":
-            kw["messages"] = [] if x is None else [decode_OllamaMessage(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["messages"] = (
+                []
+                if x is None
+                else [
+                    decode_OllamaMessage(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "stream":
             kw["stream"] = True if x is None else _expect_bool(x, expected="a boolean")
         elif key == "format":
@@ -8177,15 +8526,21 @@ def decode_OllamaChatResponse(value: Any) -> OllamaChatResponse:
         elif key == "done":
             kw["done"] = _expect_bool(x, expected="a boolean")
         elif key == "done_reason":
-            kw["done_reason"] = None if x is None else _expect_str(x, expected="a string")
+            kw["done_reason"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "total_duration":
             kw["total_duration"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "load_duration":
             kw["load_duration"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "prompt_eval_count":
-            kw["prompt_eval_count"] = None if x is None else _expect_int(x, expected="i64")
+            kw["prompt_eval_count"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "prompt_eval_duration":
-            kw["prompt_eval_duration"] = None if x is None else _expect_int(x, expected="i64")
+            kw["prompt_eval_duration"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "eval_count":
             kw["eval_count"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "eval_duration":
@@ -8292,7 +8647,9 @@ def decode_OllamaGenerateResponse(value: Any) -> OllamaGenerateResponse:
         elif key == "done":
             kw["done"] = _expect_bool(x, expected="a boolean")
         elif key == "done_reason":
-            kw["done_reason"] = None if x is None else _expect_str(x, expected="a string")
+            kw["done_reason"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "context":
             kw["context"] = None if x is None else decode_Int64List(x)
         elif key == "total_duration":
@@ -8300,9 +8657,13 @@ def decode_OllamaGenerateResponse(value: Any) -> OllamaGenerateResponse:
         elif key == "load_duration":
             kw["load_duration"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "prompt_eval_count":
-            kw["prompt_eval_count"] = None if x is None else _expect_int(x, expected="i64")
+            kw["prompt_eval_count"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "prompt_eval_duration":
-            kw["prompt_eval_duration"] = None if x is None else _expect_int(x, expected="i64")
+            kw["prompt_eval_duration"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "eval_count":
             kw["eval_count"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "eval_duration":
@@ -8350,7 +8711,14 @@ def decode_OllamaTagsResponse(value: Any) -> OllamaTagsResponse:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "models":
-            kw["models"] = [] if x is None else [decode_OllamaModelInfo(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["models"] = (
+                []
+                if x is None
+                else [
+                    decode_OllamaModelInfo(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
     return OllamaTagsResponse(**kw)
 
 
@@ -8397,17 +8765,28 @@ def decode_OllamaModelDetails(value: Any) -> OllamaModelDetails:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "parent_model":
-            kw["parent_model"] = None if x is None else _expect_str(x, expected="a string")
+            kw["parent_model"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "format":
             kw["format"] = _expect_str(x, expected="a string")
         elif key == "family":
             kw["family"] = _expect_str(x, expected="a string")
         elif key == "families":
-            kw["families"] = [] if x is None else [_expect_str(e, expected="a string") for e in _expect_seq(x, expected="a sequence")]
+            kw["families"] = (
+                []
+                if x is None
+                else [
+                    _expect_str(e, expected="a string")
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "parameter_size":
             kw["parameter_size"] = _expect_str(x, expected="a string")
         elif key == "quantization_level":
-            kw["quantization_level"] = None if x is None else _expect_str(x, expected="a string")
+            kw["quantization_level"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
     return OllamaModelDetails(**kw)
 
 
@@ -8459,7 +8838,14 @@ def decode_OllamaShowResponse(value: Any) -> OllamaShowResponse:
         elif key == "model_info":
             kw["model_info"] = x
         elif key == "capabilities":
-            kw["capabilities"] = [] if x is None else [_expect_str(e, expected="a string") for e in _expect_seq(x, expected="a sequence")]
+            kw["capabilities"] = (
+                []
+                if x is None
+                else [
+                    _expect_str(e, expected="a string")
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
     return OllamaShowResponse(**kw)
 
 
@@ -8517,7 +8903,9 @@ def decode_OpenAiCachedTokensDetails(value: Any) -> OpenAiCachedTokensDetails:
         elif key == "storage":
             kw["storage"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "storage_backend":
-            kw["storage_backend"] = None if x is None else _expect_str(x, expected="a string")
+            kw["storage_backend"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
     return OpenAiCachedTokensDetails(**kw)
 
 
@@ -8568,7 +8956,9 @@ def decode_OpenAiCompletionTokensDetails(value: Any) -> OpenAiCompletionTokensDe
     return OpenAiCompletionTokensDetails(**kw)
 
 
-def encode_OpenAiCompletionTokensDetails(v: OpenAiCompletionTokensDetails) -> Dict[str, Any]:
+def encode_OpenAiCompletionTokensDetails(
+    v: OpenAiCompletionTokensDetails,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["reasoning_tokens"] = v.reasoning_tokens
     return d
@@ -8585,11 +8975,15 @@ def decode_OpenAiUsage(value: Any) -> OpenAiUsage:
         elif key == "completion_tokens":
             kw["completion_tokens"] = 0 if x is None else _expect_int(x, expected="i64")
         elif key == "prompt_tokens_details":
-            kw["prompt_tokens_details"] = None if x is None else decode_OpenAiPromptTokensDetails(x)
+            kw["prompt_tokens_details"] = (
+                None if x is None else decode_OpenAiPromptTokensDetails(x)
+            )
         elif key == "reasoning_tokens":
             kw["reasoning_tokens"] = 0 if x is None else _expect_int(x, expected="i64")
         elif key == "completion_tokens_details":
-            kw["completion_tokens_details"] = None if x is None else decode_OpenAiCompletionTokensDetails(x)
+            kw["completion_tokens_details"] = (
+                None if x is None else decode_OpenAiCompletionTokensDetails(x)
+            )
     return OpenAiUsage(**kw)
 
 
@@ -8599,10 +8993,18 @@ def encode_OpenAiUsage(v: OpenAiUsage) -> Dict[str, Any]:
     d["total_tokens"] = v.total_tokens
     if v.completion_tokens is not None:
         d["completion_tokens"] = v.completion_tokens
-    d["prompt_tokens_details"] = None if v.prompt_tokens_details is None else encode_OpenAiPromptTokensDetails(v.prompt_tokens_details)
+    d["prompt_tokens_details"] = (
+        None
+        if v.prompt_tokens_details is None
+        else encode_OpenAiPromptTokensDetails(v.prompt_tokens_details)
+    )
     if v.reasoning_tokens is not None:
         d["reasoning_tokens"] = v.reasoning_tokens
-    d["completion_tokens_details"] = None if v.completion_tokens_details is None else encode_OpenAiCompletionTokensDetails(v.completion_tokens_details)
+    d["completion_tokens_details"] = (
+        None
+        if v.completion_tokens_details is None
+        else encode_OpenAiCompletionTokensDetails(v.completion_tokens_details)
+    )
     return d
 
 
@@ -8625,9 +9027,23 @@ def decode_OpenAiSpecTokensDetails(value: Any) -> OpenAiSpecTokensDetails:
         elif key == "spec_verify_ct":
             kw["spec_verify_ct"] = _expect_int(x, expected="i64")
         elif key == "spec_correct_drafts_histogram":
-            kw["spec_correct_drafts_histogram"] = [] if x is None else [_expect_int(e, expected="i64") for e in _expect_seq(x, expected="a sequence")]
+            kw["spec_correct_drafts_histogram"] = (
+                []
+                if x is None
+                else [
+                    _expect_int(e, expected="i64")
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "spec_cap_lens_histogram":
-            kw["spec_cap_lens_histogram"] = [] if x is None else [_expect_int(e, expected="i64") for e in _expect_seq(x, expected="a sequence")]
+            kw["spec_cap_lens_histogram"] = (
+                []
+                if x is None
+                else [
+                    _expect_int(e, expected="i64")
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
     return OpenAiSpecTokensDetails(**kw)
 
 
@@ -8648,7 +9064,10 @@ def encode_OpenAiSpecTokensDetails(v: OpenAiSpecTokensDetails) -> Dict[str, Any]
 
 
 def decode_OpenAiSpecTokensDetailsList(value: Any) -> OpenAiSpecTokensDetailsList:
-    return [decode_OpenAiSpecTokensDetails(e) for e in _expect_seq(value, expected="a sequence")]
+    return [
+        decode_OpenAiSpecTokensDetails(e)
+        for e in _expect_seq(value, expected="a sequence")
+    ]
 
 
 def encode_OpenAiSpecTokensDetailsList(v: OpenAiSpecTokensDetailsList) -> List[Any]:
@@ -8658,7 +9077,12 @@ def encode_OpenAiSpecTokensDetailsList(v: OpenAiSpecTokensDetailsList) -> List[A
 def decode_OpenAiSpecTokensDetailsOrList(value: Any) -> OpenAiSpecTokensDetailsOrList:
     if isinstance(value, list):
         return decode_OpenAiSpecTokensDetailsList(value)
-    return decode_OpenAiSpecTokensDetails(_expect_map(value, expected="a value or an array of values for OpenAiSpecTokensDetailsOrList"))
+    return decode_OpenAiSpecTokensDetails(
+        _expect_map(
+            value,
+            expected="a value or an array of values for OpenAiSpecTokensDetailsOrList",
+        )
+    )
 
 
 def encode_OpenAiSpecTokensDetailsOrList(v: OpenAiSpecTokensDetailsOrList) -> Any:
@@ -8672,11 +9096,17 @@ def decode_OpenAiSglExt(value: Any) -> OpenAiSglExt:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "routed_experts":
-            kw["routed_experts"] = None if x is None else _expect_str(x, expected="a string")
+            kw["routed_experts"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "cached_tokens_details":
-            kw["cached_tokens_details"] = None if x is None else decode_OpenAiCachedTokensDetails(x)
+            kw["cached_tokens_details"] = (
+                None if x is None else decode_OpenAiCachedTokensDetails(x)
+            )
         elif key == "spec_tokens_details":
-            kw["spec_tokens_details"] = None if x is None else decode_OpenAiSpecTokensDetailsOrList(x)
+            kw["spec_tokens_details"] = (
+                None if x is None else decode_OpenAiSpecTokensDetailsOrList(x)
+            )
         elif key == "input_ids":
             kw["input_ids"] = None if x is None else decode_Int64List(x)
         elif key == "output_ids":
@@ -8689,9 +9119,13 @@ def encode_OpenAiSglExt(v: OpenAiSglExt) -> Dict[str, Any]:
     if v.routed_experts is not None:
         d["routed_experts"] = v.routed_experts
     if v.cached_tokens_details is not None:
-        d["cached_tokens_details"] = encode_OpenAiCachedTokensDetails(v.cached_tokens_details)
+        d["cached_tokens_details"] = encode_OpenAiCachedTokensDetails(
+            v.cached_tokens_details
+        )
     if v.spec_tokens_details is not None:
-        d["spec_tokens_details"] = encode_OpenAiSpecTokensDetailsOrList(v.spec_tokens_details)
+        d["spec_tokens_details"] = encode_OpenAiSpecTokensDetailsOrList(
+            v.spec_tokens_details
+        )
     if v.input_ids is not None:
         d["input_ids"] = encode_Int64List(v.input_ids)
     if v.output_ids is not None:
@@ -8704,9 +9138,13 @@ def decode_OpenAiStreamOptions(value: Any) -> OpenAiStreamOptions:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "include_usage":
-            kw["include_usage"] = False if x is None else _expect_bool(x, expected="a boolean")
+            kw["include_usage"] = (
+                False if x is None else _expect_bool(x, expected="a boolean")
+            )
         elif key == "continuous_usage_stats":
-            kw["continuous_usage_stats"] = False if x is None else _expect_bool(x, expected="a boolean")
+            kw["continuous_usage_stats"] = (
+                False if x is None else _expect_bool(x, expected="a boolean")
+            )
     return OpenAiStreamOptions(**kw)
 
 
@@ -8726,7 +9164,9 @@ def decode_OpenAiJsonSchemaResponseFormat(value: Any) -> OpenAiJsonSchemaRespons
         if key == "name":
             kw["name"] = _expect_str(x, expected="a string")
         elif key == "description":
-            kw["description"] = None if x is None else _expect_str(x, expected="a string")
+            kw["description"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "schema":
             kw["schema"] = x
         elif key == "strict":
@@ -8734,7 +9174,9 @@ def decode_OpenAiJsonSchemaResponseFormat(value: Any) -> OpenAiJsonSchemaRespons
     return OpenAiJsonSchemaResponseFormat(**kw)
 
 
-def encode_OpenAiJsonSchemaResponseFormat(v: OpenAiJsonSchemaResponseFormat) -> Dict[str, Any]:
+def encode_OpenAiJsonSchemaResponseFormat(
+    v: OpenAiJsonSchemaResponseFormat,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["name"] = v.name
     if v.description is not None:
@@ -8759,7 +9201,9 @@ def decode_OpenAiStructureResponseFormat(value: Any) -> OpenAiStructureResponseF
     return OpenAiStructureResponseFormat(**kw)
 
 
-def encode_OpenAiStructureResponseFormat(v: OpenAiStructureResponseFormat) -> Dict[str, Any]:
+def encode_OpenAiStructureResponseFormat(
+    v: OpenAiStructureResponseFormat,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["begin"] = v.begin
     if v.schema is not None:
@@ -8775,13 +9219,31 @@ def decode_OpenAiResponseFormat(value: Any) -> OpenAiResponseFormat:
         if key == "type":
             kw["type"] = _expect_str(x, expected="a string")
         elif key == "json_schema":
-            kw["json_schema"] = None if x is None else decode_OpenAiJsonSchemaResponseFormat(x)
+            kw["json_schema"] = (
+                None if x is None else decode_OpenAiJsonSchemaResponseFormat(x)
+            )
         elif key == "structures":
-            kw["structures"] = [] if x is None else [decode_OpenAiStructureResponseFormat(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["structures"] = (
+                []
+                if x is None
+                else [
+                    decode_OpenAiStructureResponseFormat(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "triggers":
-            kw["triggers"] = [] if x is None else [_expect_str(e, expected="a string") for e in _expect_seq(x, expected="a sequence")]
+            kw["triggers"] = (
+                []
+                if x is None
+                else [
+                    _expect_str(e, expected="a string")
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "at_least_one":
-            kw["at_least_one"] = None if x is None else _expect_bool(x, expected="a boolean")
+            kw["at_least_one"] = (
+                None if x is None else _expect_bool(x, expected="a boolean")
+            )
         elif key == "format":
             kw["format"] = x
     return OpenAiResponseFormat(**kw)
@@ -8793,7 +9255,9 @@ def encode_OpenAiResponseFormat(v: OpenAiResponseFormat) -> Dict[str, Any]:
     if v.json_schema is not None:
         d["json_schema"] = encode_OpenAiJsonSchemaResponseFormat(v.json_schema)
     if v.structures:
-        d["structures"] = [encode_OpenAiStructureResponseFormat(e) for e in v.structures]
+        d["structures"] = [
+            encode_OpenAiStructureResponseFormat(e) for e in v.structures
+        ]
     if v.triggers:
         d["triggers"] = list(v.triggers)
     if v.at_least_one is not None:
@@ -8824,13 +9288,36 @@ def decode_OpenAiLogProbs(value: Any) -> OpenAiLogProbs:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "text_offset":
-            kw["text_offset"] = [] if x is None else [_expect_int(e, expected="i64") for e in _expect_seq(x, expected="a sequence")]
+            kw["text_offset"] = (
+                []
+                if x is None
+                else [
+                    _expect_int(e, expected="i64")
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "token_logprobs":
-            kw["token_logprobs"] = [] if x is None else [decode_OptionalDouble(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["token_logprobs"] = (
+                []
+                if x is None
+                else [
+                    decode_OptionalDouble(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "tokens":
-            kw["tokens"] = [] if x is None else [_expect_str(e, expected="a string") for e in _expect_seq(x, expected="a sequence")]
+            kw["tokens"] = (
+                []
+                if x is None
+                else [
+                    _expect_str(e, expected="a string")
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "top_logprobs":
-            kw["top_logprobs"] = [] if x is None else list(_expect_seq(x, expected="a sequence"))
+            kw["top_logprobs"] = (
+                [] if x is None else list(_expect_seq(x, expected="a sequence"))
+            )
     return OpenAiLogProbs(**kw)
 
 
@@ -8854,7 +9341,14 @@ def decode_OpenAiTopLogprob(value: Any) -> OpenAiTopLogprob:
         if key == "token":
             kw["token"] = _expect_str(x, expected="a string")
         elif key == "bytes":
-            kw["bytes"] = [] if x is None else [_expect_int(e, expected="i64") for e in _expect_seq(x, expected="a sequence")]
+            kw["bytes"] = (
+                []
+                if x is None
+                else [
+                    _expect_int(e, expected="i64")
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "logprob":
             kw["logprob"] = _expect_float(x, expected="f64")
     return OpenAiTopLogprob(**kw)
@@ -8869,22 +9363,40 @@ def encode_OpenAiTopLogprob(v: OpenAiTopLogprob) -> Dict[str, Any]:
     return d
 
 
-def decode_OpenAiChatCompletionTokenLogprob(value: Any) -> OpenAiChatCompletionTokenLogprob:
+def decode_OpenAiChatCompletionTokenLogprob(
+    value: Any,
+) -> OpenAiChatCompletionTokenLogprob:
     m = _expect_map(value, expected="struct OpenAiChatCompletionTokenLogprob")
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "token":
             kw["token"] = _expect_str(x, expected="a string")
         elif key == "bytes":
-            kw["bytes"] = [] if x is None else [_expect_int(e, expected="i64") for e in _expect_seq(x, expected="a sequence")]
+            kw["bytes"] = (
+                []
+                if x is None
+                else [
+                    _expect_int(e, expected="i64")
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "logprob":
             kw["logprob"] = _expect_float(x, expected="f64")
         elif key == "top_logprobs":
-            kw["top_logprobs"] = [] if x is None else [decode_OpenAiTopLogprob(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["top_logprobs"] = (
+                []
+                if x is None
+                else [
+                    decode_OpenAiTopLogprob(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
     return OpenAiChatCompletionTokenLogprob(**kw)
 
 
-def encode_OpenAiChatCompletionTokenLogprob(v: OpenAiChatCompletionTokenLogprob) -> Dict[str, Any]:
+def encode_OpenAiChatCompletionTokenLogprob(
+    v: OpenAiChatCompletionTokenLogprob,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["token"] = v.token
     if v.bytes:
@@ -8900,7 +9412,14 @@ def decode_OpenAiChoiceLogprobs(value: Any) -> OpenAiChoiceLogprobs:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "content":
-            kw["content"] = [] if x is None else [decode_OpenAiChatCompletionTokenLogprob(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["content"] = (
+                []
+                if x is None
+                else [
+                    decode_OpenAiChatCompletionTokenLogprob(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
     return OpenAiChoiceLogprobs(**kw)
 
 
@@ -8923,7 +9442,9 @@ def decode_OpenAiCompletionPrompt(value: Any) -> OpenAiCompletionPrompt:
             return decode_TokenIds(value)
         if isinstance(value[0], list):
             return decode_TokenIdsList(value)
-        raise _invalid_type(value, expected="one of the OpenAiCompletionPrompt list shapes")
+        raise _invalid_type(
+            value, expected="one of the OpenAiCompletionPrompt list shapes"
+        )
     raise _invalid_type(value, expected="one of the OpenAiCompletionPrompt shapes")
 
 
@@ -8944,7 +9465,9 @@ def decode_OpenAiCompletionRequest(value: Any) -> OpenAiCompletionRequest:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "model":
-            kw["model"] = "default" if x is None else _expect_str(x, expected="a string")
+            kw["model"] = (
+                "default" if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "prompt":
             kw["prompt"] = None if x is None else decode_OpenAiCompletionPrompt(x)
         elif key == "best_of":
@@ -8954,7 +9477,14 @@ def decode_OpenAiCompletionRequest(value: Any) -> OpenAiCompletionRequest:
         elif key == "frequency_penalty":
             kw["frequency_penalty"] = _expect_float(x, expected="f64")
         elif key == "logit_bias":
-            kw["logit_bias"] = {} if x is None else {k: _expect_float(e, expected="f64") for k, e in _expect_map(x, expected="a map").items()}
+            kw["logit_bias"] = (
+                {}
+                if x is None
+                else {
+                    k: _expect_float(e, expected="f64")
+                    for k, e in _expect_map(x, expected="a map").items()
+                }
+            )
         elif key == "logprobs":
             kw["logprobs"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "max_tokens":
@@ -8980,7 +9510,9 @@ def decode_OpenAiCompletionRequest(value: Any) -> OpenAiCompletionRequest:
         elif key == "user":
             kw["user"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "return_hidden_states":
-            kw["return_hidden_states"] = None if x is None else decode_OpenAiReturnHiddenStates(x)
+            kw["return_hidden_states"] = (
+                None if x is None else decode_OpenAiReturnHiddenStates(x)
+            )
         elif key == "return_routed_experts":
             kw["return_routed_experts"] = _expect_bool(x, expected="a boolean")
         elif key == "routed_experts_start_len":
@@ -8998,13 +9530,17 @@ def decode_OpenAiCompletionRequest(value: Any) -> OpenAiCompletionRequest:
         elif key == "min_tokens":
             kw["min_tokens"] = _expect_int(x, expected="i64")
         elif key == "json_schema":
-            kw["json_schema"] = None if x is None else _expect_str(x, expected="a string")
+            kw["json_schema"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "regex":
             kw["regex"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "ebnf":
             kw["ebnf"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "repetition_penalty":
-            kw["repetition_penalty"] = 1.0 if x is None else _expect_float(x, expected="f64")
+            kw["repetition_penalty"] = (
+                1.0 if x is None else _expect_float(x, expected="f64")
+            )
         elif key == "stop_token_ids":
             kw["stop_token_ids"] = None if x is None else decode_Int64List(x)
         elif key == "stop_regex":
@@ -9014,19 +9550,27 @@ def decode_OpenAiCompletionRequest(value: Any) -> OpenAiCompletionRequest:
         elif key == "ignore_eos":
             kw["ignore_eos"] = _expect_bool(x, expected="a boolean")
         elif key == "skip_special_tokens":
-            kw["skip_special_tokens"] = True if x is None else _expect_bool(x, expected="a boolean")
+            kw["skip_special_tokens"] = (
+                True if x is None else _expect_bool(x, expected="a boolean")
+            )
         elif key == "lora_path":
             kw["lora_path"] = None if x is None else decode_OptionalStringOrList(x)
         elif key == "session_id":
-            kw["session_id"] = None if x is None else _expect_str(x, expected="a string")
+            kw["session_id"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "session_params":
             kw["session_params"] = x
         elif key == "response_format":
-            kw["response_format"] = None if x is None else decode_OpenAiResponseFormat(x)
+            kw["response_format"] = (
+                None if x is None else decode_OpenAiResponseFormat(x)
+            )
         elif key == "custom_params":
             kw["custom_params"] = x
         elif key == "custom_logit_processor":
-            kw["custom_logit_processor"] = None if x is None else _expect_str(x, expected="a string")
+            kw["custom_logit_processor"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "watermark":
             kw["watermark"] = x
         elif key == "images_config":
@@ -9042,7 +9586,14 @@ def decode_OpenAiCompletionRequest(value: Any) -> OpenAiCompletionRequest:
         elif key == "priority":
             kw["priority"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "custom_labels":
-            kw["custom_labels"] = {} if x is None else {k: _expect_str(e, expected="a string") for k, e in _expect_map(x, expected="a map").items()}
+            kw["custom_labels"] = (
+                {}
+                if x is None
+                else {
+                    k: _expect_str(e, expected="a string")
+                    for k, e in _expect_map(x, expected="a map").items()
+                }
+            )
         elif key == "bootstrap_host":
             kw["bootstrap_host"] = None if x is None else decode_StringOrList(x)
         elif key == "bootstrap_port":
@@ -9052,7 +9603,9 @@ def decode_OpenAiCompletionRequest(value: Any) -> OpenAiCompletionRequest:
         elif key == "routed_dp_rank":
             kw["routed_dp_rank"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "disagg_prefill_dp_rank":
-            kw["disagg_prefill_dp_rank"] = None if x is None else _expect_int(x, expected="i64")
+            kw["disagg_prefill_dp_rank"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
     return OpenAiCompletionRequest(**kw)
 
 
@@ -9091,7 +9644,9 @@ def encode_OpenAiCompletionRequest(v: OpenAiCompletionRequest) -> Dict[str, Any]
     if v.user is not None:
         d["user"] = v.user
     if v.return_hidden_states is not None:
-        d["return_hidden_states"] = encode_OpenAiReturnHiddenStates(v.return_hidden_states)
+        d["return_hidden_states"] = encode_OpenAiReturnHiddenStates(
+            v.return_hidden_states
+        )
     d["return_routed_experts"] = v.return_routed_experts
     d["routed_experts_start_len"] = v.routed_experts_start_len
     d["return_cached_tokens_details"] = v.return_cached_tokens_details
@@ -9169,7 +9724,9 @@ def decode_OpenAiCompletionChoice(value: Any) -> OpenAiCompletionChoice:
         elif key == "logprobs":
             kw["logprobs"] = None if x is None else decode_OpenAiLogProbs(x)
         elif key == "finish_reason":
-            kw["finish_reason"] = None if x is None else _expect_str(x, expected="a string")
+            kw["finish_reason"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "matched_stop":
             kw["matched_stop"] = None if x is None else decode_Matched(x)
         elif key == "hidden_states":
@@ -9187,7 +9744,9 @@ def encode_OpenAiCompletionChoice(v: OpenAiCompletionChoice) -> Dict[str, Any]:
     d["text"] = v.text
     d["logprobs"] = None if v.logprobs is None else encode_OpenAiLogProbs(v.logprobs)
     d["finish_reason"] = v.finish_reason
-    d["matched_stop"] = None if v.matched_stop is None else encode_Matched(v.matched_stop)
+    d["matched_stop"] = (
+        None if v.matched_stop is None else encode_Matched(v.matched_stop)
+    )
     if v.hidden_states is not None:
         d["hidden_states"] = v.hidden_states
     if v.token_ids is not None:
@@ -9210,7 +9769,14 @@ def decode_OpenAiCompletionResponse(value: Any) -> OpenAiCompletionResponse:
         elif key == "model":
             kw["model"] = _expect_str(x, expected="a string")
         elif key == "choices":
-            kw["choices"] = [] if x is None else [decode_OpenAiCompletionChoice(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["choices"] = (
+                []
+                if x is None
+                else [
+                    decode_OpenAiCompletionChoice(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "usage":
             kw["usage"] = None if x is None else decode_OpenAiUsage(x)
         elif key == "metadata":
@@ -9249,7 +9815,14 @@ def decode_OpenAiCompletionStreamResponse(value: Any) -> OpenAiCompletionStreamR
         elif key == "model":
             kw["model"] = _expect_str(x, expected="a string")
         elif key == "choices":
-            kw["choices"] = [] if x is None else [decode_OpenAiCompletionChoice(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["choices"] = (
+                []
+                if x is None
+                else [
+                    decode_OpenAiCompletionChoice(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "usage":
             kw["usage"] = None if x is None else decode_OpenAiUsage(x)
         elif key == "sglext":
@@ -9257,7 +9830,9 @@ def decode_OpenAiCompletionStreamResponse(value: Any) -> OpenAiCompletionStreamR
     return OpenAiCompletionStreamResponse(**kw)
 
 
-def encode_OpenAiCompletionStreamResponse(v: OpenAiCompletionStreamResponse) -> Dict[str, Any]:
+def encode_OpenAiCompletionStreamResponse(
+    v: OpenAiCompletionStreamResponse,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["id"] = v.id
     d["object"] = v.object
@@ -9280,11 +9855,17 @@ def decode_OpenAiImageUrl(value: Any) -> OpenAiImageUrl:
         elif key == "detail":
             kw["detail"] = "auto" if x is None else _expect_str(x, expected="a string")
         elif key == "max_dynamic_patch":
-            kw["max_dynamic_patch"] = None if x is None else _expect_int(x, expected="i64")
+            kw["max_dynamic_patch"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "min_dynamic_patch":
-            kw["min_dynamic_patch"] = None if x is None else _expect_int(x, expected="i64")
+            kw["min_dynamic_patch"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "content_hash":
-            kw["content_hash"] = None if x is None else _expect_str(x, expected="a string")
+            kw["content_hash"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
     return OpenAiImageUrl(**kw)
 
 
@@ -9309,17 +9890,25 @@ def decode_OpenAiVideoUrl(value: Any) -> OpenAiVideoUrl:
         if key == "url":
             kw["url"] = _expect_str(x, expected="a string")
         elif key == "max_dynamic_patch":
-            kw["max_dynamic_patch"] = None if x is None else _expect_int(x, expected="i64")
+            kw["max_dynamic_patch"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "min_dynamic_patch":
-            kw["min_dynamic_patch"] = None if x is None else _expect_int(x, expected="i64")
+            kw["min_dynamic_patch"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "fps":
             kw["fps"] = None if x is None else _expect_float(x, expected="f64")
         elif key == "max_frames":
             kw["max_frames"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "max_tokens_per_frame":
-            kw["max_tokens_per_frame"] = None if x is None else _expect_int(x, expected="i64")
+            kw["max_tokens_per_frame"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "max_image_tokens":
-            kw["max_image_tokens"] = None if x is None else _expect_int(x, expected="i64")
+            kw["max_image_tokens"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
     return OpenAiVideoUrl(**kw)
 
 
@@ -9416,7 +10005,9 @@ def decode_OpenAiImagePart(value: Any) -> OpenAiImagePart:
         if key == "image_url":
             kw["image_url"] = None if x is None else decode_OpenAiImageUrl(x)
         elif key == "modalities":
-            kw["modalities"] = "image" if x is None else _expect_str(x, expected="a string")
+            kw["modalities"] = (
+                "image" if x is None else _expect_str(x, expected="a string")
+            )
     return OpenAiImagePart(**kw)
 
 
@@ -9498,59 +10089,81 @@ def decode_OpenAiChatContentPart(value: Any) -> OpenAiChatContentPart:
     if tag == "text":
         try:
             return OpenAiTextPart(
-                text="" if "text" not in raw else _expect_str(raw["text"], expected="a string"),
+                text=""
+                if "text" not in raw
+                else _expect_str(raw["text"], expected="a string"),
             )
         except JsonContractError:
             raise
     elif tag == "thinking":
         try:
             return OpenAiThinkingPart(
-                thinking=None if raw.get("thinking") is None else _expect_str(raw.get("thinking"), expected="a string"),
-                text=None if raw.get("text") is None else _expect_str(raw.get("text"), expected="a string"),
+                thinking=None
+                if raw.get("thinking") is None
+                else _expect_str(raw.get("thinking"), expected="a string"),
+                text=None
+                if raw.get("text") is None
+                else _expect_str(raw.get("text"), expected="a string"),
             )
         except JsonContractError:
             raise
     elif tag == "reasoning":
         try:
             return OpenAiThinkingPart(
-                thinking=None if raw.get("thinking") is None else _expect_str(raw.get("thinking"), expected="a string"),
-                text=None if raw.get("text") is None else _expect_str(raw.get("text"), expected="a string"),
+                thinking=None
+                if raw.get("thinking") is None
+                else _expect_str(raw.get("thinking"), expected="a string"),
+                text=None
+                if raw.get("text") is None
+                else _expect_str(raw.get("text"), expected="a string"),
             )
         except JsonContractError:
             raise
     elif tag == "image_url":
         try:
             return OpenAiImagePart(
-                image_url=None if raw.get("image_url") is None else decode_OpenAiImageUrl(raw.get("image_url")),
-                modalities="image" if raw.get("modalities") is None else _expect_str(raw.get("modalities"), expected="a string"),
+                image_url=None
+                if raw.get("image_url") is None
+                else decode_OpenAiImageUrl(raw.get("image_url")),
+                modalities="image"
+                if raw.get("modalities") is None
+                else _expect_str(raw.get("modalities"), expected="a string"),
             )
         except JsonContractError:
             raise
     elif tag == "video_url":
         try:
             return OpenAiVideoPart(
-                video_url=None if raw.get("video_url") is None else decode_OpenAiVideoUrl(raw.get("video_url")),
+                video_url=None
+                if raw.get("video_url") is None
+                else decode_OpenAiVideoUrl(raw.get("video_url")),
             )
         except JsonContractError:
             raise
     elif tag == "audio_url":
         try:
             return OpenAiAudioUrlPart(
-                audio_url=None if raw.get("audio_url") is None else decode_OpenAiAudioUrl(raw.get("audio_url")),
+                audio_url=None
+                if raw.get("audio_url") is None
+                else decode_OpenAiAudioUrl(raw.get("audio_url")),
             )
         except JsonContractError:
             raise
     elif tag == "input_audio":
         try:
             return OpenAiInputAudioPart(
-                input_audio=None if raw.get("input_audio") is None else decode_OpenAiInputAudio(raw.get("input_audio")),
+                input_audio=None
+                if raw.get("input_audio") is None
+                else decode_OpenAiInputAudio(raw.get("input_audio")),
             )
         except JsonContractError:
             raise
     elif tag == "tool_reference":
         try:
             return OpenAiToolReferencePart(
-                name="" if "name" not in raw else _expect_str(raw["name"], expected="a string"),
+                name=""
+                if "name" not in raw
+                else _expect_str(raw["name"], expected="a string"),
             )
         except JsonContractError:
             raise
@@ -9606,7 +10219,10 @@ def encode_OpenAiChatContentPart(v: OpenAiChatContentPart) -> Any:
 
 
 def decode_OpenAiChatContentPartList(value: Any) -> OpenAiChatContentPartList:
-    return [decode_OpenAiChatContentPart(e) for e in _expect_seq(value, expected="a sequence")]
+    return [
+        decode_OpenAiChatContentPart(e)
+        for e in _expect_seq(value, expected="a sequence")
+    ]
 
 
 def encode_OpenAiChatContentPartList(v: OpenAiChatContentPartList) -> List[Any]:
@@ -9656,7 +10272,9 @@ def decode_OpenAiToolCall(value: Any) -> OpenAiToolCall:
         elif key == "index":
             kw["index"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "type":
-            kw["type"] = "function" if x is None else _expect_str(x, expected="a string")
+            kw["type"] = (
+                "function" if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "function":
             kw["function"] = None if x is None else decode_OpenAiFunctionCall(x)
     return OpenAiToolCall(**kw)
@@ -9678,7 +10296,9 @@ def decode_OpenAiFunction(value: Any) -> OpenAiFunction:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "description":
-            kw["description"] = None if x is None else _expect_str(x, expected="a string")
+            kw["description"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "name":
             kw["name"] = _expect_str(x, expected="a string")
         elif key == "parameters":
@@ -9686,7 +10306,9 @@ def decode_OpenAiFunction(value: Any) -> OpenAiFunction:
         elif key == "strict":
             kw["strict"] = None if x is None else _expect_bool(x, expected="a boolean")
         elif key == "defer_loading":
-            kw["defer_loading"] = None if x is None else _expect_bool(x, expected="a boolean")
+            kw["defer_loading"] = (
+                None if x is None else _expect_bool(x, expected="a boolean")
+            )
     return OpenAiFunction(**kw)
 
 
@@ -9709,11 +10331,15 @@ def decode_OpenAiTool(value: Any) -> OpenAiTool:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "type":
-            kw["type"] = "function" if x is None else _expect_str(x, expected="a string")
+            kw["type"] = (
+                "function" if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "function":
             kw["function"] = None if x is None else decode_OpenAiFunction(x)
         elif key == "defer_loading":
-            kw["defer_loading"] = None if x is None else _expect_bool(x, expected="a boolean")
+            kw["defer_loading"] = (
+                None if x is None else _expect_bool(x, expected="a boolean")
+            )
     return OpenAiTool(**kw)
 
 
@@ -9751,7 +10377,9 @@ def decode_OpenAiNamedToolChoice(value: Any) -> OpenAiNamedToolChoice:
         if key == "function":
             kw["function"] = None if x is None else decode_OpenAiToolChoiceFunction(x)
         elif key == "type":
-            kw["type"] = "function" if x is None else _expect_str(x, expected="a string")
+            kw["type"] = (
+                "function" if x is None else _expect_str(x, expected="a string")
+            )
     return OpenAiNamedToolChoice(**kw)
 
 
@@ -9793,7 +10421,13 @@ def decode_OpenAiReasoningEffort(value: Any) -> OpenAiReasoningEffort:
 def encode_OpenAiReasoningEffort(v: OpenAiReasoningEffort) -> Any:
     if isinstance(v, (str,)):
         return v
-    if isinstance(v, (int, float,)):
+    if isinstance(
+        v,
+        (
+            int,
+            float,
+        ),
+    ):
         return v
     return v
 
@@ -9807,17 +10441,34 @@ def decode_OpenAiChatMessage(value: Any) -> OpenAiChatMessage:
         elif key == "content":
             kw["content"] = None if x is None else decode_OpenAiChatContent(x)
         elif key == "tool_call_id":
-            kw["tool_call_id"] = None if x is None else _expect_str(x, expected="a string")
+            kw["tool_call_id"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "name":
             kw["name"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "phase":
             kw["phase"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "reasoning_content":
-            kw["reasoning_content"] = None if x is None else _expect_str(x, expected="a string")
+            kw["reasoning_content"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "tool_calls":
-            kw["tool_calls"] = [] if x is None else [decode_OpenAiToolCall(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["tool_calls"] = (
+                []
+                if x is None
+                else [
+                    decode_OpenAiToolCall(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "tools":
-            kw["tools"] = [] if x is None else [decode_OpenAiTool(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["tools"] = (
+                []
+                if x is None
+                else [
+                    decode_OpenAiTool(e) for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "prefix":
             kw["prefix"] = None if x is None else _expect_bool(x, expected="a boolean")
     return OpenAiChatMessage(**kw)
@@ -9850,13 +10501,29 @@ def decode_OpenAiChatCompletionRequest(value: Any) -> OpenAiChatCompletionReques
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "messages":
-            kw["messages"] = [] if x is None else [decode_OpenAiChatMessage(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["messages"] = (
+                []
+                if x is None
+                else [
+                    decode_OpenAiChatMessage(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "model":
-            kw["model"] = "default" if x is None else _expect_str(x, expected="a string")
+            kw["model"] = (
+                "default" if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "frequency_penalty":
             kw["frequency_penalty"] = _expect_float(x, expected="f64")
         elif key == "logit_bias":
-            kw["logit_bias"] = {} if x is None else {k: _expect_float(e, expected="f64") for k, e in _expect_map(x, expected="a map").items()}
+            kw["logit_bias"] = (
+                {}
+                if x is None
+                else {
+                    k: _expect_float(e, expected="f64")
+                    for k, e in _expect_map(x, expected="a map").items()
+                }
+            )
         elif key == "logprobs":
             kw["logprobs"] = _expect_bool(x, expected="a boolean")
         elif key == "top_logprobs":
@@ -9864,13 +10531,17 @@ def decode_OpenAiChatCompletionRequest(value: Any) -> OpenAiChatCompletionReques
         elif key == "max_tokens":
             kw["max_tokens"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "max_completion_tokens":
-            kw["max_completion_tokens"] = None if x is None else _expect_int(x, expected="i64")
+            kw["max_completion_tokens"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "n":
             kw["n"] = 1 if x is None else _expect_int(x, expected="i64")
         elif key == "presence_penalty":
             kw["presence_penalty"] = _expect_float(x, expected="f64")
         elif key == "response_format":
-            kw["response_format"] = None if x is None else decode_OpenAiResponseFormat(x)
+            kw["response_format"] = (
+                None if x is None else decode_OpenAiResponseFormat(x)
+            )
         elif key == "seed":
             kw["seed"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "stop":
@@ -9886,13 +10557,23 @@ def decode_OpenAiChatCompletionRequest(value: Any) -> OpenAiChatCompletionReques
         elif key == "user":
             kw["user"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "tools":
-            kw["tools"] = [] if x is None else [decode_OpenAiTool(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["tools"] = (
+                []
+                if x is None
+                else [
+                    decode_OpenAiTool(e) for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "tool_choice":
             kw["tool_choice"] = None if x is None else decode_OpenAiToolChoice(x)
         elif key == "parallel_tool_calls":
-            kw["parallel_tool_calls"] = True if x is None else _expect_bool(x, expected="a boolean")
+            kw["parallel_tool_calls"] = (
+                True if x is None else _expect_bool(x, expected="a boolean")
+            )
         elif key == "return_hidden_states":
-            kw["return_hidden_states"] = None if x is None else decode_OpenAiReturnHiddenStates(x)
+            kw["return_hidden_states"] = (
+                None if x is None else decode_OpenAiReturnHiddenStates(x)
+            )
         elif key == "return_routed_experts":
             kw["return_routed_experts"] = _expect_bool(x, expected="a boolean")
         elif key == "routed_experts_start_len":
@@ -9914,13 +10595,21 @@ def decode_OpenAiChatCompletionRequest(value: Any) -> OpenAiChatCompletionReques
         elif key == "return_sampling_mask":
             kw["return_sampling_mask"] = _expect_bool(x, expected="a boolean")
         elif key == "sampling_logprobs_mode":
-            kw["sampling_logprobs_mode"] = None if x is None else _expect_str(x, expected="a string")
+            kw["sampling_logprobs_mode"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "return_flat_raw_output_top_logprobs":
-            kw["return_flat_raw_output_top_logprobs"] = _expect_bool(x, expected="a boolean")
+            kw["return_flat_raw_output_top_logprobs"] = _expect_bool(
+                x, expected="a boolean"
+            )
         elif key == "return_flat_raw_top_logprobs_b64":
-            kw["return_flat_raw_top_logprobs_b64"] = True if x is None else _expect_bool(x, expected="a boolean")
+            kw["return_flat_raw_top_logprobs_b64"] = (
+                True if x is None else _expect_bool(x, expected="a boolean")
+            )
         elif key == "reasoning_effort":
-            kw["reasoning_effort"] = None if x is None else decode_OpenAiReasoningEffort(x)
+            kw["reasoning_effort"] = (
+                None if x is None else decode_OpenAiReasoningEffort(x)
+            )
         elif key == "thinking":
             kw["thinking"] = x
         elif key == "task":
@@ -9936,7 +10625,9 @@ def decode_OpenAiChatCompletionRequest(value: Any) -> OpenAiChatCompletionReques
         elif key == "ebnf":
             kw["ebnf"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "repetition_penalty":
-            kw["repetition_penalty"] = None if x is None else _expect_float(x, expected="f64")
+            kw["repetition_penalty"] = (
+                None if x is None else _expect_float(x, expected="f64")
+            )
         elif key == "stop_token_ids":
             kw["stop_token_ids"] = None if x is None else decode_Int64List(x)
         elif key == "stop_regex":
@@ -9948,23 +10639,35 @@ def decode_OpenAiChatCompletionRequest(value: Any) -> OpenAiChatCompletionReques
         elif key == "continue_final_message":
             kw["continue_final_message"] = _expect_bool(x, expected="a boolean")
         elif key == "skip_special_tokens":
-            kw["skip_special_tokens"] = True if x is None else _expect_bool(x, expected="a boolean")
+            kw["skip_special_tokens"] = (
+                True if x is None else _expect_bool(x, expected="a boolean")
+            )
         elif key == "lora_path":
             kw["lora_path"] = None if x is None else decode_OptionalStringOrList(x)
         elif key == "session_id":
-            kw["session_id"] = None if x is None else _expect_str(x, expected="a string")
+            kw["session_id"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "session_params":
             kw["session_params"] = x
         elif key == "separate_reasoning":
-            kw["separate_reasoning"] = True if x is None else _expect_bool(x, expected="a boolean")
+            kw["separate_reasoning"] = (
+                True if x is None else _expect_bool(x, expected="a boolean")
+            )
         elif key == "stream_reasoning":
-            kw["stream_reasoning"] = True if x is None else _expect_bool(x, expected="a boolean")
+            kw["stream_reasoning"] = (
+                True if x is None else _expect_bool(x, expected="a boolean")
+            )
         elif key == "chat_template_kwargs":
             kw["chat_template_kwargs"] = x
         elif key == "max_dynamic_patch":
-            kw["max_dynamic_patch"] = None if x is None else _expect_int(x, expected="i64")
+            kw["max_dynamic_patch"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "min_dynamic_patch":
-            kw["min_dynamic_patch"] = None if x is None else _expect_int(x, expected="i64")
+            kw["min_dynamic_patch"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "use_audio_in_video":
             kw["use_audio_in_video"] = _expect_bool(x, expected="a boolean")
         elif key == "images_config":
@@ -9974,7 +10677,9 @@ def decode_OpenAiChatCompletionRequest(value: Any) -> OpenAiChatCompletionReques
         elif key == "mm_processor_kwargs":
             kw["mm_processor_kwargs"] = x
         elif key == "custom_logit_processor":
-            kw["custom_logit_processor"] = None if x is None else decode_OptionalStringOrList(x)
+            kw["custom_logit_processor"] = (
+                None if x is None else decode_OptionalStringOrList(x)
+            )
         elif key == "custom_params":
             kw["custom_params"] = x
         elif key == "watermark":
@@ -9998,11 +10703,15 @@ def decode_OpenAiChatCompletionRequest(value: Any) -> OpenAiChatCompletionReques
         elif key == "routed_dp_rank":
             kw["routed_dp_rank"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "disagg_prefill_dp_rank":
-            kw["disagg_prefill_dp_rank"] = None if x is None else _expect_int(x, expected="i64")
+            kw["disagg_prefill_dp_rank"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
     return OpenAiChatCompletionRequest(**kw)
 
 
-def encode_OpenAiChatCompletionRequest(v: OpenAiChatCompletionRequest) -> Dict[str, Any]:
+def encode_OpenAiChatCompletionRequest(
+    v: OpenAiChatCompletionRequest,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     if v.messages:
         d["messages"] = [encode_OpenAiChatMessage(e) for e in v.messages]
@@ -10043,7 +10752,9 @@ def encode_OpenAiChatCompletionRequest(v: OpenAiChatCompletionRequest) -> Dict[s
     if v.parallel_tool_calls is not None:
         d["parallel_tool_calls"] = v.parallel_tool_calls
     if v.return_hidden_states is not None:
-        d["return_hidden_states"] = encode_OpenAiReturnHiddenStates(v.return_hidden_states)
+        d["return_hidden_states"] = encode_OpenAiReturnHiddenStates(
+            v.return_hidden_states
+        )
     d["return_routed_experts"] = v.return_routed_experts
     d["routed_experts_start_len"] = v.routed_experts_start_len
     d["return_cached_tokens_details"] = v.return_cached_tokens_details
@@ -10109,7 +10820,9 @@ def encode_OpenAiChatCompletionRequest(v: OpenAiChatCompletionRequest) -> Dict[s
     if v.mm_processor_kwargs is not None:
         d["mm_processor_kwargs"] = v.mm_processor_kwargs
     if v.custom_logit_processor is not None:
-        d["custom_logit_processor"] = encode_OptionalStringOrList(v.custom_logit_processor)
+        d["custom_logit_processor"] = encode_OptionalStringOrList(
+            v.custom_logit_processor
+        )
     if v.custom_params is not None:
         d["custom_params"] = v.custom_params
     if v.watermark is not None:
@@ -10146,9 +10859,18 @@ def decode_OpenAiChatMessageResponse(value: Any) -> OpenAiChatMessageResponse:
         elif key == "content":
             kw["content"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "reasoning_content":
-            kw["reasoning_content"] = None if x is None else _expect_str(x, expected="a string")
+            kw["reasoning_content"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "tool_calls":
-            kw["tool_calls"] = [] if x is None else [decode_OpenAiToolCall(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["tool_calls"] = (
+                []
+                if x is None
+                else [
+                    decode_OpenAiToolCall(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
     return OpenAiChatMessageResponse(**kw)
 
 
@@ -10173,7 +10895,9 @@ def decode_OpenAiChatCompletionChoice(value: Any) -> OpenAiChatCompletionChoice:
         elif key == "logprobs":
             kw["logprobs"] = None if x is None else decode_OpenAiChoiceLogprobs(x)
         elif key == "finish_reason":
-            kw["finish_reason"] = None if x is None else _expect_str(x, expected="a string")
+            kw["finish_reason"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "matched_stop":
             kw["matched_stop"] = None if x is None else decode_Matched(x)
         elif key == "hidden_states":
@@ -10192,9 +10916,13 @@ def encode_OpenAiChatCompletionChoice(v: OpenAiChatCompletionChoice) -> Dict[str
     d["index"] = v.index
     if v.message is not None:
         d["message"] = encode_OpenAiChatMessageResponse(v.message)
-    d["logprobs"] = None if v.logprobs is None else encode_OpenAiChoiceLogprobs(v.logprobs)
+    d["logprobs"] = (
+        None if v.logprobs is None else encode_OpenAiChoiceLogprobs(v.logprobs)
+    )
     d["finish_reason"] = v.finish_reason
-    d["matched_stop"] = None if v.matched_stop is None else encode_Matched(v.matched_stop)
+    d["matched_stop"] = (
+        None if v.matched_stop is None else encode_Matched(v.matched_stop)
+    )
     if v.hidden_states is not None:
         d["hidden_states"] = v.hidden_states
     if v.prompt_token_ids is not None:
@@ -10219,7 +10947,14 @@ def decode_OpenAiChatCompletionResponse(value: Any) -> OpenAiChatCompletionRespo
         elif key == "model":
             kw["model"] = _expect_str(x, expected="a string")
         elif key == "choices":
-            kw["choices"] = [] if x is None else [decode_OpenAiChatCompletionChoice(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["choices"] = (
+                []
+                if x is None
+                else [
+                    decode_OpenAiChatCompletionChoice(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "usage":
             kw["usage"] = None if x is None else decode_OpenAiUsage(x)
         elif key == "metadata":
@@ -10229,7 +10964,9 @@ def decode_OpenAiChatCompletionResponse(value: Any) -> OpenAiChatCompletionRespo
     return OpenAiChatCompletionResponse(**kw)
 
 
-def encode_OpenAiChatCompletionResponse(v: OpenAiChatCompletionResponse) -> Dict[str, Any]:
+def encode_OpenAiChatCompletionResponse(
+    v: OpenAiChatCompletionResponse,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["id"] = v.id
     d["object"] = v.object
@@ -10254,9 +10991,18 @@ def decode_OpenAiDeltaMessage(value: Any) -> OpenAiDeltaMessage:
         elif key == "content":
             kw["content"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "reasoning_content":
-            kw["reasoning_content"] = None if x is None else _expect_str(x, expected="a string")
+            kw["reasoning_content"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "tool_calls":
-            kw["tool_calls"] = [] if x is None else [decode_OpenAiToolCall(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["tool_calls"] = (
+                []
+                if x is None
+                else [
+                    decode_OpenAiToolCall(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "hidden_states":
             kw["hidden_states"] = x
     return OpenAiDeltaMessage(**kw)
@@ -10274,7 +11020,9 @@ def encode_OpenAiDeltaMessage(v: OpenAiDeltaMessage) -> Dict[str, Any]:
     return d
 
 
-def decode_OpenAiChatCompletionStreamChoice(value: Any) -> OpenAiChatCompletionStreamChoice:
+def decode_OpenAiChatCompletionStreamChoice(
+    value: Any,
+) -> OpenAiChatCompletionStreamChoice:
     m = _expect_map(value, expected="struct OpenAiChatCompletionStreamChoice")
     kw: Dict[str, Any] = {}
     for key, x in m.items():
@@ -10285,24 +11033,34 @@ def decode_OpenAiChatCompletionStreamChoice(value: Any) -> OpenAiChatCompletionS
         elif key == "logprobs":
             kw["logprobs"] = None if x is None else decode_OpenAiChoiceLogprobs(x)
         elif key == "finish_reason":
-            kw["finish_reason"] = None if x is None else _expect_str(x, expected="a string")
+            kw["finish_reason"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "matched_stop":
             kw["matched_stop"] = None if x is None else decode_Matched(x)
     return OpenAiChatCompletionStreamChoice(**kw)
 
 
-def encode_OpenAiChatCompletionStreamChoice(v: OpenAiChatCompletionStreamChoice) -> Dict[str, Any]:
+def encode_OpenAiChatCompletionStreamChoice(
+    v: OpenAiChatCompletionStreamChoice,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["index"] = v.index
     if v.delta is not None:
         d["delta"] = encode_OpenAiDeltaMessage(v.delta)
-    d["logprobs"] = None if v.logprobs is None else encode_OpenAiChoiceLogprobs(v.logprobs)
+    d["logprobs"] = (
+        None if v.logprobs is None else encode_OpenAiChoiceLogprobs(v.logprobs)
+    )
     d["finish_reason"] = v.finish_reason
-    d["matched_stop"] = None if v.matched_stop is None else encode_Matched(v.matched_stop)
+    d["matched_stop"] = (
+        None if v.matched_stop is None else encode_Matched(v.matched_stop)
+    )
     return d
 
 
-def decode_OpenAiChatCompletionStreamResponse(value: Any) -> OpenAiChatCompletionStreamResponse:
+def decode_OpenAiChatCompletionStreamResponse(
+    value: Any,
+) -> OpenAiChatCompletionStreamResponse:
     m = _expect_map(value, expected="struct OpenAiChatCompletionStreamResponse")
     kw: Dict[str, Any] = {}
     for key, x in m.items():
@@ -10315,7 +11073,14 @@ def decode_OpenAiChatCompletionStreamResponse(value: Any) -> OpenAiChatCompletio
         elif key == "model":
             kw["model"] = _expect_str(x, expected="a string")
         elif key == "choices":
-            kw["choices"] = [] if x is None else [decode_OpenAiChatCompletionStreamChoice(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["choices"] = (
+                []
+                if x is None
+                else [
+                    decode_OpenAiChatCompletionStreamChoice(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "usage":
             kw["usage"] = None if x is None else decode_OpenAiUsage(x)
         elif key == "sglext":
@@ -10323,7 +11088,9 @@ def decode_OpenAiChatCompletionStreamResponse(value: Any) -> OpenAiChatCompletio
     return OpenAiChatCompletionStreamResponse(**kw)
 
 
-def encode_OpenAiChatCompletionStreamResponse(v: OpenAiChatCompletionStreamResponse) -> Dict[str, Any]:
+def encode_OpenAiChatCompletionStreamResponse(
+    v: OpenAiChatCompletionStreamResponse,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["id"] = v.id
     d["object"] = v.object
@@ -10350,7 +11117,9 @@ def decode_OpenAiMultimodalEmbeddingInput(value: Any) -> OpenAiMultimodalEmbeddi
     return OpenAiMultimodalEmbeddingInput(**kw)
 
 
-def encode_OpenAiMultimodalEmbeddingInput(v: OpenAiMultimodalEmbeddingInput) -> Dict[str, Any]:
+def encode_OpenAiMultimodalEmbeddingInput(
+    v: OpenAiMultimodalEmbeddingInput,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     if v.text is not None:
         d["text"] = v.text
@@ -10361,11 +11130,18 @@ def encode_OpenAiMultimodalEmbeddingInput(v: OpenAiMultimodalEmbeddingInput) -> 
     return d
 
 
-def decode_OpenAiMultimodalEmbeddingInputList(value: Any) -> OpenAiMultimodalEmbeddingInputList:
-    return [decode_OpenAiMultimodalEmbeddingInput(e) for e in _expect_seq(value, expected="a sequence")]
+def decode_OpenAiMultimodalEmbeddingInputList(
+    value: Any,
+) -> OpenAiMultimodalEmbeddingInputList:
+    return [
+        decode_OpenAiMultimodalEmbeddingInput(e)
+        for e in _expect_seq(value, expected="a sequence")
+    ]
 
 
-def encode_OpenAiMultimodalEmbeddingInputList(v: OpenAiMultimodalEmbeddingInputList) -> List[Any]:
+def encode_OpenAiMultimodalEmbeddingInputList(
+    v: OpenAiMultimodalEmbeddingInputList,
+) -> List[Any]:
     return [encode_OpenAiMultimodalEmbeddingInput(e) for e in v]
 
 
@@ -10381,9 +11157,13 @@ def decode_OpenAiEmbeddingInput(value: Any) -> OpenAiEmbeddingInput:
             return decode_TokenIds(value)
         if isinstance(value[0], list):
             return decode_TokenIdsList(value)
-        if isinstance(value[0], dict) or isinstance(value[0], (OpenAiMultimodalEmbeddingInput,)):
+        if isinstance(value[0], dict) or isinstance(
+            value[0], (OpenAiMultimodalEmbeddingInput,)
+        ):
             return decode_OpenAiMultimodalEmbeddingInputList(value)
-        raise _invalid_type(value, expected="one of the OpenAiEmbeddingInput list shapes")
+        raise _invalid_type(
+            value, expected="one of the OpenAiEmbeddingInput list shapes"
+        )
     raise _invalid_type(value, expected="one of the OpenAiEmbeddingInput shapes")
 
 
@@ -10396,7 +11176,14 @@ def encode_OpenAiEmbeddingInput(v: OpenAiEmbeddingInput) -> Any:
         return encode_TokenIds(v)
     if isinstance(v, list) and bool(v) and (isinstance(v[0], list)):
         return encode_TokenIdsList(v)
-    if isinstance(v, list) and bool(v) and (isinstance(v[0], dict) or isinstance(v[0], (OpenAiMultimodalEmbeddingInput,))):
+    if (
+        isinstance(v, list)
+        and bool(v)
+        and (
+            isinstance(v[0], dict)
+            or isinstance(v[0], (OpenAiMultimodalEmbeddingInput,))
+        )
+    ):
         return encode_OpenAiMultimodalEmbeddingInputList(v)
     return v
 
@@ -10408,9 +11195,13 @@ def decode_OpenAiEmbeddingRequest(value: Any) -> OpenAiEmbeddingRequest:
         if key == "input":
             kw["input"] = None if x is None else decode_OpenAiEmbeddingInput(x)
         elif key == "model":
-            kw["model"] = "default" if x is None else _expect_str(x, expected="a string")
+            kw["model"] = (
+                "default" if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "encoding_format":
-            kw["encoding_format"] = "float" if x is None else _expect_str(x, expected="a string")
+            kw["encoding_format"] = (
+                "float" if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "dimensions":
             kw["dimensions"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "user":
@@ -10422,9 +11213,13 @@ def decode_OpenAiEmbeddingRequest(value: Any) -> OpenAiEmbeddingRequest:
         elif key == "lora_path":
             kw["lora_path"] = None if x is None else decode_OptionalStringOrList(x)
         elif key == "embed_override_token_id":
-            kw["embed_override_token_id"] = None if x is None else _expect_int(x, expected="i64")
+            kw["embed_override_token_id"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "embed_overrides":
-            kw["embed_overrides"] = [] if x is None else list(_expect_seq(x, expected="a sequence"))
+            kw["embed_overrides"] = (
+                [] if x is None else list(_expect_seq(x, expected="a sequence"))
+            )
     return OpenAiEmbeddingRequest(**kw)
 
 
@@ -10496,7 +11291,14 @@ def decode_OpenAiEmbeddingResponse(value: Any) -> OpenAiEmbeddingResponse:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "data":
-            kw["data"] = [] if x is None else [decode_OpenAiEmbeddingObject(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["data"] = (
+                []
+                if x is None
+                else [
+                    decode_OpenAiEmbeddingObject(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "model":
             kw["model"] = _expect_str(x, expected="a string")
         elif key == "object":
@@ -10526,7 +11328,9 @@ def decode_OpenAiClassifyInput(value: Any) -> OpenAiClassifyInput:
             return decode_StringList(value)
         if _is_int(value[0]):
             return decode_TokenIds(value)
-        raise _invalid_type(value, expected="one of the OpenAiClassifyInput list shapes")
+        raise _invalid_type(
+            value, expected="one of the OpenAiClassifyInput list shapes"
+        )
     raise _invalid_type(value, expected="one of the OpenAiClassifyInput shapes")
 
 
@@ -10545,7 +11349,9 @@ def decode_OpenAiClassifyRequest(value: Any) -> OpenAiClassifyRequest:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "model":
-            kw["model"] = "default" if x is None else _expect_str(x, expected="a string")
+            kw["model"] = (
+                "default" if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "input":
             kw["input"] = None if x is None else decode_OpenAiClassifyInput(x)
         elif key == "user":
@@ -10588,7 +11394,9 @@ def decode_OpenAiClassifyProbabilities(value: Any) -> OpenAiClassifyProbabilitie
             return decode_DoubleList(value)
         if isinstance(value[0], list):
             return decode_OpenAiClassifyProbabilityRows(value)
-        raise _invalid_type(value, expected="one of the OpenAiClassifyProbabilities list shapes")
+        raise _invalid_type(
+            value, expected="one of the OpenAiClassifyProbabilities list shapes"
+        )
     raise _invalid_type(value, expected="one of the OpenAiClassifyProbabilities shapes")
 
 
@@ -10639,7 +11447,14 @@ def decode_OpenAiClassifyResponse(value: Any) -> OpenAiClassifyResponse:
         elif key == "model":
             kw["model"] = _expect_str(x, expected="a string")
         elif key == "data":
-            kw["data"] = [] if x is None else [decode_OpenAiClassifyData(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["data"] = (
+                []
+                if x is None
+                else [
+                    decode_OpenAiClassifyData(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "usage":
             kw["usage"] = None if x is None else decode_OpenAiUsage(x)
     return OpenAiClassifyResponse(**kw)
@@ -10707,11 +11522,21 @@ def decode_OpenAiScoreRequest(value: Any) -> OpenAiScoreRequest:
         elif key == "items":
             kw["items"] = None if x is None else decode_OpenAiScoreItems(x)
         elif key == "embed_override_token_id":
-            kw["embed_override_token_id"] = None if x is None else _expect_int(x, expected="i64")
+            kw["embed_override_token_id"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "query_embed_overrides":
-            kw["query_embed_overrides"] = [] if x is None else [decode_DoubleList(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["query_embed_overrides"] = (
+                []
+                if x is None
+                else [
+                    decode_DoubleList(e) for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "item_embed_overrides":
-            kw["item_embed_overrides"] = [] if x is None else list(_expect_seq(x, expected="a sequence"))
+            kw["item_embed_overrides"] = (
+                [] if x is None else list(_expect_seq(x, expected="a sequence"))
+            )
         elif key == "label_token_ids":
             kw["label_token_ids"] = None if x is None else decode_TokenIdsOrList(x)
         elif key == "apply_softmax":
@@ -10725,9 +11550,13 @@ def decode_OpenAiScoreRequest(value: Any) -> OpenAiScoreRequest:
         elif key == "return_pooled_hidden_states":
             kw["return_pooled_hidden_states"] = _expect_bool(x, expected="a boolean")
         elif key == "score_extraction_token":
-            kw["score_extraction_token"] = None if x is None else _expect_str(x, expected="a string")
+            kw["score_extraction_token"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "model":
-            kw["model"] = "default" if x is None else _expect_str(x, expected="a string")
+            kw["model"] = (
+                "default" if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "rid":
             kw["rid"] = None if x is None else _expect_str(x, expected="a string")
     return OpenAiScoreRequest(**kw)
@@ -10742,7 +11571,9 @@ def encode_OpenAiScoreRequest(v: OpenAiScoreRequest) -> Dict[str, Any]:
     if v.embed_override_token_id is not None:
         d["embed_override_token_id"] = v.embed_override_token_id
     if v.query_embed_overrides:
-        d["query_embed_overrides"] = [encode_DoubleList(e) for e in v.query_embed_overrides]
+        d["query_embed_overrides"] = [
+            encode_DoubleList(e) for e in v.query_embed_overrides
+        ]
     if v.item_embed_overrides:
         d["item_embed_overrides"] = list(v.item_embed_overrides)
     if v.label_token_ids is not None:
@@ -10771,7 +11602,9 @@ def encode_OpenAiScoreMatrix(v: OpenAiScoreMatrix) -> List[Any]:
 
 
 def decode_OpenAiScoreMatrixList(value: Any) -> OpenAiScoreMatrixList:
-    return [decode_OpenAiScoreMatrix(e) for e in _expect_seq(value, expected="a sequence")]
+    return [
+        decode_OpenAiScoreMatrix(e) for e in _expect_seq(value, expected="a sequence")
+    ]
 
 
 def encode_OpenAiScoreMatrixList(v: OpenAiScoreMatrixList) -> List[Any]:
@@ -10782,7 +11615,11 @@ def decode_OpenAiScores(value: Any) -> OpenAiScores:
     if isinstance(value, list):
         if not value:
             return decode_OpenAiScoreMatrix(value)
-        if (isinstance(value[0], list) and bool(value[0]) and isinstance(value[0][0], list)):
+        if (
+            isinstance(value[0], list)
+            and bool(value[0])
+            and isinstance(value[0][0], list)
+        ):
             return decode_OpenAiScoreMatrixList(value)
         if isinstance(value[0], list):
             return decode_OpenAiScoreMatrix(value)
@@ -10791,7 +11628,11 @@ def decode_OpenAiScores(value: Any) -> OpenAiScores:
 
 
 def encode_OpenAiScores(v: OpenAiScores) -> Any:
-    if isinstance(v, list) and bool(v) and ((isinstance(v[0], list) and bool(v[0]) and isinstance(v[0][0], list))):
+    if (
+        isinstance(v, list)
+        and bool(v)
+        and (isinstance(v[0], list) and bool(v[0]) and isinstance(v[0][0], list))
+    ):
         return encode_OpenAiScoreMatrixList(v)
     if isinstance(v, list) and (not v or isinstance(v[0], list)):
         return encode_OpenAiScoreMatrix(v)
@@ -10807,7 +11648,13 @@ def decode_OpenAiScoreResponse(value: Any) -> OpenAiScoreResponse:
         elif key == "pooled_hidden_states":
             kw["pooled_hidden_states"] = x
         elif key == "token_logprobs":
-            kw["token_logprobs"] = [] if x is None else [decode_DoubleList(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["token_logprobs"] = (
+                []
+                if x is None
+                else [
+                    decode_DoubleList(e) for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "model":
             kw["model"] = _expect_str(x, expected="a string")
         elif key == "usage":
@@ -10837,13 +11684,22 @@ def decode_OpenAiRerankRequest(value: Any) -> OpenAiRerankRequest:
         if key == "query":
             kw["query"] = None if x is None else decode_OpenAiChatContent(x)
         elif key == "documents":
-            kw["documents"] = [] if x is None else [decode_OpenAiChatContent(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["documents"] = (
+                []
+                if x is None
+                else [
+                    decode_OpenAiChatContent(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "instruct":
             kw["instruct"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "top_n":
             kw["top_n"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "return_documents":
-            kw["return_documents"] = True if x is None else _expect_bool(x, expected="a boolean")
+            kw["return_documents"] = (
+                True if x is None else _expect_bool(x, expected="a boolean")
+            )
     return OpenAiRerankRequest(**kw)
 
 
@@ -10888,7 +11744,9 @@ def encode_OpenAiRerankResult(v: OpenAiRerankResult) -> Dict[str, Any]:
 
 
 def decode_OpenAiRerankResponse(value: Any) -> OpenAiRerankResponse:
-    return [decode_OpenAiRerankResult(e) for e in _expect_seq(value, expected="a sequence")]
+    return [
+        decode_OpenAiRerankResult(e) for e in _expect_seq(value, expected="a sequence")
+    ]
 
 
 def encode_OpenAiRerankResponse(v: OpenAiRerankResponse) -> List[Any]:
@@ -10900,23 +11758,42 @@ def decode_OpenAiTokenizeRequest(value: Any) -> OpenAiTokenizeRequest:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "model":
-            kw["model"] = "default" if x is None else _expect_str(x, expected="a string")
+            kw["model"] = (
+                "default" if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "prompt":
             kw["prompt"] = None if x is None else decode_StringOrList(x)
         elif key == "messages":
-            kw["messages"] = [] if x is None else [decode_OpenAiChatMessage(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["messages"] = (
+                []
+                if x is None
+                else [
+                    decode_OpenAiChatMessage(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "tools":
-            kw["tools"] = [] if x is None else [decode_OpenAiTool(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["tools"] = (
+                []
+                if x is None
+                else [
+                    decode_OpenAiTool(e) for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "tool_choice":
             kw["tool_choice"] = None if x is None else decode_OpenAiToolChoice(x)
         elif key == "reasoning_effort":
-            kw["reasoning_effort"] = None if x is None else decode_OpenAiReasoningEffort(x)
+            kw["reasoning_effort"] = (
+                None if x is None else decode_OpenAiReasoningEffort(x)
+            )
         elif key == "continue_final_message":
             kw["continue_final_message"] = _expect_bool(x, expected="a boolean")
         elif key == "chat_template_kwargs":
             kw["chat_template_kwargs"] = x
         elif key == "add_special_tokens":
-            kw["add_special_tokens"] = True if x is None else _expect_bool(x, expected="a boolean")
+            kw["add_special_tokens"] = (
+                True if x is None else _expect_bool(x, expected="a boolean")
+            )
     return OpenAiTokenizeRequest(**kw)
 
 
@@ -10970,11 +11847,15 @@ def decode_OpenAiDetokenizeRequest(value: Any) -> OpenAiDetokenizeRequest:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "model":
-            kw["model"] = "default" if x is None else _expect_str(x, expected="a string")
+            kw["model"] = (
+                "default" if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "tokens":
             kw["tokens"] = None if x is None else decode_TokenIdsOrList(x)
         elif key == "skip_special_tokens":
-            kw["skip_special_tokens"] = True if x is None else _expect_bool(x, expected="a boolean")
+            kw["skip_special_tokens"] = (
+                True if x is None else _expect_bool(x, expected="a boolean")
+            )
     return OpenAiDetokenizeRequest(**kw)
 
 
@@ -11010,7 +11891,9 @@ def decode_OpenAiResponseReasoning(value: Any) -> OpenAiResponseReasoning:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "effort":
-            kw["effort"] = "medium" if x is None else _expect_str(x, expected="a string")
+            kw["effort"] = (
+                "medium" if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "summary":
             kw["summary"] = None if x is None else _expect_str(x, expected="a string")
     return OpenAiResponseReasoning(**kw)
@@ -11034,15 +11917,21 @@ def decode_OpenAiResponseTool(value: Any) -> OpenAiResponseTool:
         elif key == "name":
             kw["name"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "description":
-            kw["description"] = None if x is None else _expect_str(x, expected="a string")
+            kw["description"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "parameters":
             kw["parameters"] = x
         elif key == "strict":
             kw["strict"] = _expect_bool(x, expected="a boolean")
         elif key == "tools":
-            kw["tools"] = [] if x is None else list(_expect_seq(x, expected="a sequence"))
+            kw["tools"] = (
+                [] if x is None else list(_expect_seq(x, expected="a sequence"))
+            )
         elif key == "defer_loading":
-            kw["defer_loading"] = None if x is None else _expect_bool(x, expected="a boolean")
+            kw["defer_loading"] = (
+                None if x is None else _expect_bool(x, expected="a boolean")
+            )
         elif key == "format":
             kw["format"] = x
     return OpenAiResponseTool(**kw)
@@ -11072,15 +11961,28 @@ def decode_OpenAiResponsesRequest(value: Any) -> OpenAiResponsesRequest:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "background":
-            kw["background"] = False if x is None else _expect_bool(x, expected="a boolean")
+            kw["background"] = (
+                False if x is None else _expect_bool(x, expected="a boolean")
+            )
         elif key == "include":
-            kw["include"] = [] if x is None else [_expect_str(e, expected="a string") for e in _expect_seq(x, expected="a sequence")]
+            kw["include"] = (
+                []
+                if x is None
+                else [
+                    _expect_str(e, expected="a string")
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "input":
             kw["input"] = x
         elif key == "instructions":
-            kw["instructions"] = None if x is None else _expect_str(x, expected="a string")
+            kw["instructions"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "max_output_tokens":
-            kw["max_output_tokens"] = None if x is None else _expect_int(x, expected="i64")
+            kw["max_output_tokens"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "max_tool_calls":
             kw["max_tool_calls"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "metadata":
@@ -11088,13 +11990,19 @@ def decode_OpenAiResponsesRequest(value: Any) -> OpenAiResponsesRequest:
         elif key == "model":
             kw["model"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "parallel_tool_calls":
-            kw["parallel_tool_calls"] = True if x is None else _expect_bool(x, expected="a boolean")
+            kw["parallel_tool_calls"] = (
+                True if x is None else _expect_bool(x, expected="a boolean")
+            )
         elif key == "previous_response_id":
-            kw["previous_response_id"] = None if x is None else _expect_str(x, expected="a string")
+            kw["previous_response_id"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "reasoning":
             kw["reasoning"] = None if x is None else decode_OpenAiResponseReasoning(x)
         elif key == "service_tier":
-            kw["service_tier"] = "auto" if x is None else _expect_str(x, expected="a string")
+            kw["service_tier"] = (
+                "auto" if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "store":
             kw["store"] = True if x is None else _expect_bool(x, expected="a boolean")
         elif key == "stream":
@@ -11106,27 +12014,42 @@ def decode_OpenAiResponsesRequest(value: Any) -> OpenAiResponsesRequest:
         elif key == "tool_choice":
             kw["tool_choice"] = x
         elif key == "tools":
-            kw["tools"] = [] if x is None else [decode_OpenAiResponseTool(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["tools"] = (
+                []
+                if x is None
+                else [
+                    decode_OpenAiResponseTool(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "top_logprobs":
             kw["top_logprobs"] = 0 if x is None else _expect_int(x, expected="i64")
         elif key == "top_p":
             kw["top_p"] = None if x is None else _expect_float(x, expected="f64")
         elif key == "truncation":
-            kw["truncation"] = "disabled" if x is None else _expect_str(x, expected="a string")
+            kw["truncation"] = (
+                "disabled" if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "user":
             kw["user"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "chat_template_kwargs":
             kw["chat_template_kwargs"] = x
         elif key == "request_id":
-            kw["request_id"] = None if x is None else _expect_str(x, expected="a string")
+            kw["request_id"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "session_id":
-            kw["session_id"] = None if x is None else _expect_str(x, expected="a string")
+            kw["session_id"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "priority":
             kw["priority"] = _expect_int(x, expected="i64")
         elif key == "extra_key":
             kw["extra_key"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "cache_salt":
-            kw["cache_salt"] = None if x is None else _expect_str(x, expected="a string")
+            kw["cache_salt"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "frequency_penalty":
             kw["frequency_penalty"] = _expect_float(x, expected="f64")
         elif key == "presence_penalty":
@@ -11138,7 +12061,9 @@ def decode_OpenAiResponsesRequest(value: Any) -> OpenAiResponsesRequest:
         elif key == "min_p":
             kw["min_p"] = None if x is None else _expect_float(x, expected="f64")
         elif key == "repetition_penalty":
-            kw["repetition_penalty"] = None if x is None else _expect_float(x, expected="f64")
+            kw["repetition_penalty"] = (
+                None if x is None else _expect_float(x, expected="f64")
+            )
         elif key == "bootstrap_host":
             kw["bootstrap_host"] = None if x is None else decode_StringOrList(x)
         elif key == "bootstrap_port":
@@ -11148,7 +12073,9 @@ def decode_OpenAiResponsesRequest(value: Any) -> OpenAiResponsesRequest:
         elif key == "routed_dp_rank":
             kw["routed_dp_rank"] = None if x is None else _expect_int(x, expected="i64")
         elif key == "disagg_prefill_dp_rank":
-            kw["disagg_prefill_dp_rank"] = None if x is None else _expect_int(x, expected="i64")
+            kw["disagg_prefill_dp_rank"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
     return OpenAiResponsesRequest(**kw)
 
 
@@ -11232,7 +12159,9 @@ def encode_OpenAiResponsesRequest(v: OpenAiResponsesRequest) -> Dict[str, Any]:
     return d
 
 
-def decode_OpenAiResponsesInputTokensDetails(value: Any) -> OpenAiResponsesInputTokensDetails:
+def decode_OpenAiResponsesInputTokensDetails(
+    value: Any,
+) -> OpenAiResponsesInputTokensDetails:
     m = _expect_map(value, expected="struct OpenAiResponsesInputTokensDetails")
     kw: Dict[str, Any] = {}
     for key, x in m.items():
@@ -11243,14 +12172,18 @@ def decode_OpenAiResponsesInputTokensDetails(value: Any) -> OpenAiResponsesInput
     return OpenAiResponsesInputTokensDetails(**kw)
 
 
-def encode_OpenAiResponsesInputTokensDetails(v: OpenAiResponsesInputTokensDetails) -> Dict[str, Any]:
+def encode_OpenAiResponsesInputTokensDetails(
+    v: OpenAiResponsesInputTokensDetails,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["cached_tokens"] = v.cached_tokens
     d["cache_write_tokens"] = v.cache_write_tokens
     return d
 
 
-def decode_OpenAiResponsesOutputTokensDetails(value: Any) -> OpenAiResponsesOutputTokensDetails:
+def decode_OpenAiResponsesOutputTokensDetails(
+    value: Any,
+) -> OpenAiResponsesOutputTokensDetails:
     m = _expect_map(value, expected="struct OpenAiResponsesOutputTokensDetails")
     kw: Dict[str, Any] = {}
     for key, x in m.items():
@@ -11259,7 +12192,9 @@ def decode_OpenAiResponsesOutputTokensDetails(value: Any) -> OpenAiResponsesOutp
     return OpenAiResponsesOutputTokensDetails(**kw)
 
 
-def encode_OpenAiResponsesOutputTokensDetails(v: OpenAiResponsesOutputTokensDetails) -> Dict[str, Any]:
+def encode_OpenAiResponsesOutputTokensDetails(
+    v: OpenAiResponsesOutputTokensDetails,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["reasoning_tokens"] = v.reasoning_tokens
     return d
@@ -11272,11 +12207,15 @@ def decode_OpenAiResponsesUsage(value: Any) -> OpenAiResponsesUsage:
         if key == "input_tokens":
             kw["input_tokens"] = _expect_int(x, expected="i64")
         elif key == "input_tokens_details":
-            kw["input_tokens_details"] = None if x is None else decode_OpenAiResponsesInputTokensDetails(x)
+            kw["input_tokens_details"] = (
+                None if x is None else decode_OpenAiResponsesInputTokensDetails(x)
+            )
         elif key == "output_tokens":
             kw["output_tokens"] = _expect_int(x, expected="i64")
         elif key == "output_tokens_details":
-            kw["output_tokens_details"] = None if x is None else decode_OpenAiResponsesOutputTokensDetails(x)
+            kw["output_tokens_details"] = (
+                None if x is None else decode_OpenAiResponsesOutputTokensDetails(x)
+            )
         elif key == "total_tokens":
             kw["total_tokens"] = _expect_int(x, expected="i64")
     return OpenAiResponsesUsage(**kw)
@@ -11286,10 +12225,14 @@ def encode_OpenAiResponsesUsage(v: OpenAiResponsesUsage) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["input_tokens"] = v.input_tokens
     if v.input_tokens_details is not None:
-        d["input_tokens_details"] = encode_OpenAiResponsesInputTokensDetails(v.input_tokens_details)
+        d["input_tokens_details"] = encode_OpenAiResponsesInputTokensDetails(
+            v.input_tokens_details
+        )
     d["output_tokens"] = v.output_tokens
     if v.output_tokens_details is not None:
-        d["output_tokens_details"] = encode_OpenAiResponsesOutputTokensDetails(v.output_tokens_details)
+        d["output_tokens_details"] = encode_OpenAiResponsesOutputTokensDetails(
+            v.output_tokens_details
+        )
     d["total_tokens"] = v.total_tokens
     return d
 
@@ -11307,7 +12250,9 @@ def decode_OpenAiResponsesResponse(value: Any) -> OpenAiResponsesResponse:
         elif key == "model":
             kw["model"] = _expect_str(x, expected="a string")
         elif key == "output":
-            kw["output"] = [] if x is None else list(_expect_seq(x, expected="a sequence"))
+            kw["output"] = (
+                [] if x is None else list(_expect_seq(x, expected="a sequence"))
+            )
         elif key == "status":
             kw["status"] = _expect_str(x, expected="a string")
         elif key == "usage":
@@ -11317,17 +12262,30 @@ def decode_OpenAiResponsesResponse(value: Any) -> OpenAiResponsesResponse:
         elif key == "tool_choice":
             kw["tool_choice"] = x
         elif key == "tools":
-            kw["tools"] = [] if x is None else [decode_OpenAiResponseTool(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["tools"] = (
+                []
+                if x is None
+                else [
+                    decode_OpenAiResponseTool(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "error":
             kw["error"] = x
         elif key == "incomplete_details":
             kw["incomplete_details"] = x
         elif key == "instructions":
-            kw["instructions"] = None if x is None else _expect_str(x, expected="a string")
+            kw["instructions"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "max_output_tokens":
-            kw["max_output_tokens"] = None if x is None else _expect_int(x, expected="i64")
+            kw["max_output_tokens"] = (
+                None if x is None else _expect_int(x, expected="i64")
+            )
         elif key == "previous_response_id":
-            kw["previous_response_id"] = None if x is None else _expect_str(x, expected="a string")
+            kw["previous_response_id"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "reasoning":
             kw["reasoning"] = x
         elif key == "store":
@@ -11339,7 +12297,9 @@ def decode_OpenAiResponsesResponse(value: Any) -> OpenAiResponsesResponse:
         elif key == "top_p":
             kw["top_p"] = None if x is None else _expect_float(x, expected="f64")
         elif key == "truncation":
-            kw["truncation"] = None if x is None else _expect_str(x, expected="a string")
+            kw["truncation"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "user":
             kw["user"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "metadata":
@@ -11418,7 +12378,14 @@ def decode_OpenAiModelList(value: Any) -> OpenAiModelList:
         if key == "object":
             kw["object"] = _expect_str(x, expected="a string")
         elif key == "data":
-            kw["data"] = [] if x is None else [decode_OpenAiModelCard(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["data"] = (
+                []
+                if x is None
+                else [
+                    decode_OpenAiModelCard(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
     return OpenAiModelList(**kw)
 
 
@@ -11462,9 +12429,15 @@ def decode_ParseFunctionCallRequest(value: Any) -> ParseFunctionCallRequest:
         if key == "text":
             kw["text"] = _expect_str(x, expected="a string")
         elif key == "tools":
-            kw["tools"] = [] if x is None else [decode_ToolSpec(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["tools"] = (
+                []
+                if x is None
+                else [decode_ToolSpec(e) for e in _expect_seq(x, expected="a sequence")]
+            )
         elif key == "tool_call_parser":
-            kw["tool_call_parser"] = None if x is None else _expect_str(x, expected="a string")
+            kw["tool_call_parser"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
     return ParseFunctionCallRequest(**kw)
 
 
@@ -11485,7 +12458,9 @@ def decode_ToolSpec(value: Any) -> ToolSpec:
         if key == "function":
             kw["function"] = None if x is None else decode_ToolFunctionSpec(x)
         elif key == "type":
-            kw["type"] = "function" if x is None else _expect_str(x, expected="a string")
+            kw["type"] = (
+                "function" if x is None else _expect_str(x, expected="a string")
+            )
     return ToolSpec(**kw)
 
 
@@ -11505,7 +12480,9 @@ def decode_ToolFunctionSpec(value: Any) -> ToolFunctionSpec:
         if key == "name":
             kw["name"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "description":
-            kw["description"] = None if x is None else _expect_str(x, expected="a string")
+            kw["description"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "parameters":
             kw["parameters"] = x
     return ToolFunctionSpec(**kw)
@@ -11550,7 +12527,14 @@ def decode_ParseFunctionCallResponse(value: Any) -> ParseFunctionCallResponse:
         if key == "normal_text":
             kw["normal_text"] = _expect_str(x, expected="a string")
         elif key == "calls":
-            kw["calls"] = [] if x is None else [decode_ParsedToolCall(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["calls"] = (
+                []
+                if x is None
+                else [
+                    decode_ParsedToolCall(e)
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
     return ParseFunctionCallResponse(**kw)
 
 
@@ -11633,7 +12617,9 @@ def decode_GetWeightsByNameResponse(value: Any) -> GetWeightsByNameResponse:
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "parameters":
-            kw["parameters"] = [] if x is None else list(_expect_seq(x, expected="a sequence"))
+            kw["parameters"] = (
+                [] if x is None else list(_expect_seq(x, expected="a sequence"))
+            )
     return GetWeightsByNameResponse(**kw)
 
 
@@ -11657,13 +12643,19 @@ def decode_InitWeightsUpdateGroupRequest(value: Any) -> InitWeightsUpdateGroupRe
         elif key == "world_size":
             kw["world_size"] = _expect_int(x, expected="i64")
         elif key == "group_name":
-            kw["group_name"] = "weight_update_group" if x is None else _expect_str(x, expected="a string")
+            kw["group_name"] = (
+                "weight_update_group"
+                if x is None
+                else _expect_str(x, expected="a string")
+            )
         elif key == "backend":
             kw["backend"] = "nccl" if x is None else _expect_str(x, expected="a string")
     return InitWeightsUpdateGroupRequest(**kw)
 
 
-def encode_InitWeightsUpdateGroupRequest(v: InitWeightsUpdateGroupRequest) -> Dict[str, Any]:
+def encode_InitWeightsUpdateGroupRequest(
+    v: InitWeightsUpdateGroupRequest,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["master_address"] = v.master_address
     d["master_port"] = v.master_port
@@ -11676,24 +12668,36 @@ def encode_InitWeightsUpdateGroupRequest(v: InitWeightsUpdateGroupRequest) -> Di
     return d
 
 
-def decode_DestroyWeightsUpdateGroupRequest(value: Any) -> DestroyWeightsUpdateGroupRequest:
+def decode_DestroyWeightsUpdateGroupRequest(
+    value: Any,
+) -> DestroyWeightsUpdateGroupRequest:
     m = _expect_map(value, expected="struct DestroyWeightsUpdateGroupRequest")
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "group_name":
-            kw["group_name"] = "weight_update_group" if x is None else _expect_str(x, expected="a string")
+            kw["group_name"] = (
+                "weight_update_group"
+                if x is None
+                else _expect_str(x, expected="a string")
+            )
     return DestroyWeightsUpdateGroupRequest(**kw)
 
 
-def encode_DestroyWeightsUpdateGroupRequest(v: DestroyWeightsUpdateGroupRequest) -> Dict[str, Any]:
+def encode_DestroyWeightsUpdateGroupRequest(
+    v: DestroyWeightsUpdateGroupRequest,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     if v.group_name is not None:
         d["group_name"] = v.group_name
     return d
 
 
-def decode_InitWeightsSendGroupForRemoteInstanceRequest(value: Any) -> InitWeightsSendGroupForRemoteInstanceRequest:
-    m = _expect_map(value, expected="struct InitWeightsSendGroupForRemoteInstanceRequest")
+def decode_InitWeightsSendGroupForRemoteInstanceRequest(
+    value: Any,
+) -> InitWeightsSendGroupForRemoteInstanceRequest:
+    m = _expect_map(
+        value, expected="struct InitWeightsSendGroupForRemoteInstanceRequest"
+    )
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "master_address":
@@ -11705,13 +12709,19 @@ def decode_InitWeightsSendGroupForRemoteInstanceRequest(value: Any) -> InitWeigh
         elif key == "world_size":
             kw["world_size"] = _expect_int(x, expected="i64")
         elif key == "group_name":
-            kw["group_name"] = "weight_send_group" if x is None else _expect_str(x, expected="a string")
+            kw["group_name"] = (
+                "weight_send_group"
+                if x is None
+                else _expect_str(x, expected="a string")
+            )
         elif key == "backend":
             kw["backend"] = "nccl" if x is None else _expect_str(x, expected="a string")
     return InitWeightsSendGroupForRemoteInstanceRequest(**kw)
 
 
-def encode_InitWeightsSendGroupForRemoteInstanceRequest(v: InitWeightsSendGroupForRemoteInstanceRequest) -> Dict[str, Any]:
+def encode_InitWeightsSendGroupForRemoteInstanceRequest(
+    v: InitWeightsSendGroupForRemoteInstanceRequest,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["master_address"] = v.master_address
     d["ports"] = v.ports
@@ -11724,7 +12734,9 @@ def encode_InitWeightsSendGroupForRemoteInstanceRequest(v: InitWeightsSendGroupF
     return d
 
 
-def decode_SendWeightsToRemoteInstanceRequest(value: Any) -> SendWeightsToRemoteInstanceRequest:
+def decode_SendWeightsToRemoteInstanceRequest(
+    value: Any,
+) -> SendWeightsToRemoteInstanceRequest:
     m = _expect_map(value, expected="struct SendWeightsToRemoteInstanceRequest")
     kw: Dict[str, Any] = {}
     for key, x in m.items():
@@ -11733,11 +12745,17 @@ def decode_SendWeightsToRemoteInstanceRequest(value: Any) -> SendWeightsToRemote
         elif key == "ports":
             kw["ports"] = _expect_str(x, expected="a string")
         elif key == "group_name":
-            kw["group_name"] = "weight_send_group" if x is None else _expect_str(x, expected="a string")
+            kw["group_name"] = (
+                "weight_send_group"
+                if x is None
+                else _expect_str(x, expected="a string")
+            )
     return SendWeightsToRemoteInstanceRequest(**kw)
 
 
-def encode_SendWeightsToRemoteInstanceRequest(v: SendWeightsToRemoteInstanceRequest) -> Dict[str, Any]:
+def encode_SendWeightsToRemoteInstanceRequest(
+    v: SendWeightsToRemoteInstanceRequest,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["master_address"] = v.master_address
     d["ports"] = v.ports
@@ -11764,7 +12782,9 @@ def encode_WeightGroupResponse(v: WeightGroupResponse) -> Dict[str, Any]:
     return d
 
 
-def decode_RemoteInstanceTransferEngineInfoRequest(value: Any) -> RemoteInstanceTransferEngineInfoRequest:
+def decode_RemoteInstanceTransferEngineInfoRequest(
+    value: Any,
+) -> RemoteInstanceTransferEngineInfoRequest:
     m = _expect_map(value, expected="struct RemoteInstanceTransferEngineInfoRequest")
     kw: Dict[str, Any] = {}
     for key, x in m.items():
@@ -11773,13 +12793,17 @@ def decode_RemoteInstanceTransferEngineInfoRequest(value: Any) -> RemoteInstance
     return RemoteInstanceTransferEngineInfoRequest(**kw)
 
 
-def encode_RemoteInstanceTransferEngineInfoRequest(v: RemoteInstanceTransferEngineInfoRequest) -> Dict[str, Any]:
+def encode_RemoteInstanceTransferEngineInfoRequest(
+    v: RemoteInstanceTransferEngineInfoRequest,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["rank"] = v.rank
     return d
 
 
-def decode_RemoteInstanceTransferEngineInfoResponse(value: Any) -> RemoteInstanceTransferEngineInfoResponse:
+def decode_RemoteInstanceTransferEngineInfoResponse(
+    value: Any,
+) -> RemoteInstanceTransferEngineInfoResponse:
     m = _expect_map(value, expected="struct RemoteInstanceTransferEngineInfoResponse")
     kw: Dict[str, Any] = {}
     for key, x in m.items():
@@ -11788,7 +12812,9 @@ def decode_RemoteInstanceTransferEngineInfoResponse(value: Any) -> RemoteInstanc
     return RemoteInstanceTransferEngineInfoResponse(**kw)
 
 
-def encode_RemoteInstanceTransferEngineInfoResponse(v: RemoteInstanceTransferEngineInfoResponse) -> Dict[str, Any]:
+def encode_RemoteInstanceTransferEngineInfoResponse(
+    v: RemoteInstanceTransferEngineInfoResponse,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     if v.info is not None:
         d["info"] = v.info
@@ -11802,11 +12828,15 @@ def decode_UpdateWeightsFromDiskRequest(value: Any) -> UpdateWeightsFromDiskRequ
         if key == "model_path":
             kw["model_path"] = _expect_str(x, expected="a string")
         elif key == "load_format":
-            kw["load_format"] = None if x is None else _expect_str(x, expected="a string")
+            kw["load_format"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "abort_all_requests":
             kw["abort_all_requests"] = _expect_bool(x, expected="a boolean")
         elif key == "weight_version":
-            kw["weight_version"] = None if x is None else _expect_str(x, expected="a string")
+            kw["weight_version"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "is_async":
             kw["is_async"] = _expect_bool(x, expected="a boolean")
         elif key == "torch_empty_cache":
@@ -11818,13 +12848,17 @@ def decode_UpdateWeightsFromDiskRequest(value: Any) -> UpdateWeightsFromDiskRequ
         elif key == "token_step":
             kw["token_step"] = _expect_int(x, expected="i64")
         elif key == "flush_cache":
-            kw["flush_cache"] = True if x is None else _expect_bool(x, expected="a boolean")
+            kw["flush_cache"] = (
+                True if x is None else _expect_bool(x, expected="a boolean")
+            )
         elif key == "manifest":
             kw["manifest"] = x
     return UpdateWeightsFromDiskRequest(**kw)
 
 
-def encode_UpdateWeightsFromDiskRequest(v: UpdateWeightsFromDiskRequest) -> Dict[str, Any]:
+def encode_UpdateWeightsFromDiskRequest(
+    v: UpdateWeightsFromDiskRequest,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["model_path"] = v.model_path
     if v.load_format is not None:
@@ -11853,11 +12887,20 @@ def decode_UpdateWeightsFromDiskResponse(value: Any) -> UpdateWeightsFromDiskRes
         elif key == "message":
             kw["message"] = _expect_str(x, expected="a string")
         elif key == "num_paused_requests":
-            kw["num_paused_requests"] = [] if x is None else [_expect_int(e, expected="i64") for e in _expect_seq(x, expected="a sequence")]
+            kw["num_paused_requests"] = (
+                []
+                if x is None
+                else [
+                    _expect_int(e, expected="i64")
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
     return UpdateWeightsFromDiskResponse(**kw)
 
 
-def encode_UpdateWeightsFromDiskResponse(v: UpdateWeightsFromDiskResponse) -> Dict[str, Any]:
+def encode_UpdateWeightsFromDiskResponse(
+    v: UpdateWeightsFromDiskResponse,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["success"] = v.success
     d["message"] = v.message
@@ -11866,26 +12909,58 @@ def encode_UpdateWeightsFromDiskResponse(v: UpdateWeightsFromDiskResponse) -> Di
     return d
 
 
-def decode_UpdateWeightsFromDistributedRequest(value: Any) -> UpdateWeightsFromDistributedRequest:
+def decode_UpdateWeightsFromDistributedRequest(
+    value: Any,
+) -> UpdateWeightsFromDistributedRequest:
     m = _expect_map(value, expected="struct UpdateWeightsFromDistributedRequest")
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "names":
-            kw["names"] = [] if x is None else [_expect_str(e, expected="a string") for e in _expect_seq(x, expected="a sequence")]
+            kw["names"] = (
+                []
+                if x is None
+                else [
+                    _expect_str(e, expected="a string")
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "dtypes":
-            kw["dtypes"] = [] if x is None else [_expect_str(e, expected="a string") for e in _expect_seq(x, expected="a sequence")]
+            kw["dtypes"] = (
+                []
+                if x is None
+                else [
+                    _expect_str(e, expected="a string")
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "shapes":
-            kw["shapes"] = [] if x is None else [decode_Int64List(e) for e in _expect_seq(x, expected="a sequence")]
+            kw["shapes"] = (
+                []
+                if x is None
+                else [
+                    decode_Int64List(e) for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "group_name":
-            kw["group_name"] = "weight_update_group" if x is None else _expect_str(x, expected="a string")
+            kw["group_name"] = (
+                "weight_update_group"
+                if x is None
+                else _expect_str(x, expected="a string")
+            )
         elif key == "flush_cache":
-            kw["flush_cache"] = True if x is None else _expect_bool(x, expected="a boolean")
+            kw["flush_cache"] = (
+                True if x is None else _expect_bool(x, expected="a boolean")
+            )
         elif key == "abort_all_requests":
             kw["abort_all_requests"] = _expect_bool(x, expected="a boolean")
         elif key == "weight_version":
-            kw["weight_version"] = None if x is None else _expect_str(x, expected="a string")
+            kw["weight_version"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "load_format":
-            kw["load_format"] = None if x is None else _expect_str(x, expected="a string")
+            kw["load_format"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "selector":
             kw["selector"] = "all" if x is None else _expect_str(x, expected="a string")
         elif key == "torch_empty_cache":
@@ -11893,7 +12968,9 @@ def decode_UpdateWeightsFromDistributedRequest(value: Any) -> UpdateWeightsFromD
     return UpdateWeightsFromDistributedRequest(**kw)
 
 
-def encode_UpdateWeightsFromDistributedRequest(v: UpdateWeightsFromDistributedRequest) -> Dict[str, Any]:
+def encode_UpdateWeightsFromDistributedRequest(
+    v: UpdateWeightsFromDistributedRequest,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     if v.names:
         d["names"] = list(v.names)
@@ -11921,15 +12998,28 @@ def decode_UpdateWeightsFromTensorRequest(value: Any) -> UpdateWeightsFromTensor
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "serialized_named_tensors":
-            kw["serialized_named_tensors"] = [] if x is None else [_expect_str(e, expected="a string") for e in _expect_seq(x, expected="a sequence")]
+            kw["serialized_named_tensors"] = (
+                []
+                if x is None
+                else [
+                    _expect_str(e, expected="a string")
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "load_format":
-            kw["load_format"] = None if x is None else _expect_str(x, expected="a string")
+            kw["load_format"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "flush_cache":
-            kw["flush_cache"] = True if x is None else _expect_bool(x, expected="a boolean")
+            kw["flush_cache"] = (
+                True if x is None else _expect_bool(x, expected="a boolean")
+            )
         elif key == "abort_all_requests":
             kw["abort_all_requests"] = _expect_bool(x, expected="a boolean")
         elif key == "weight_version":
-            kw["weight_version"] = None if x is None else _expect_str(x, expected="a string")
+            kw["weight_version"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "selector":
             kw["selector"] = "all" if x is None else _expect_str(x, expected="a string")
         elif key == "torch_empty_cache":
@@ -11937,7 +13027,9 @@ def decode_UpdateWeightsFromTensorRequest(value: Any) -> UpdateWeightsFromTensor
     return UpdateWeightsFromTensorRequest(**kw)
 
 
-def encode_UpdateWeightsFromTensorRequest(v: UpdateWeightsFromTensorRequest) -> Dict[str, Any]:
+def encode_UpdateWeightsFromTensorRequest(
+    v: UpdateWeightsFromTensorRequest,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     if v.serialized_named_tensors:
         d["serialized_named_tensors"] = list(v.serialized_named_tensors)
@@ -11959,17 +13051,30 @@ def decode_UpdateWeightsFromIpcRequest(value: Any) -> UpdateWeightsFromIpcReques
     kw: Dict[str, Any] = {}
     for key, x in m.items():
         if key == "zmq_handles":
-            kw["zmq_handles"] = {} if x is None else {k: _expect_str(e, expected="a string") for k, e in _expect_map(x, expected="a map").items()}
+            kw["zmq_handles"] = (
+                {}
+                if x is None
+                else {
+                    k: _expect_str(e, expected="a string")
+                    for k, e in _expect_map(x, expected="a map").items()
+                }
+            )
         elif key == "flush_cache":
-            kw["flush_cache"] = True if x is None else _expect_bool(x, expected="a boolean")
+            kw["flush_cache"] = (
+                True if x is None else _expect_bool(x, expected="a boolean")
+            )
         elif key == "weight_version":
-            kw["weight_version"] = None if x is None else _expect_str(x, expected="a string")
+            kw["weight_version"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "torch_empty_cache":
             kw["torch_empty_cache"] = _expect_bool(x, expected="a boolean")
     return UpdateWeightsFromIpcRequest(**kw)
 
 
-def encode_UpdateWeightsFromIpcRequest(v: UpdateWeightsFromIpcRequest) -> Dict[str, Any]:
+def encode_UpdateWeightsFromIpcRequest(
+    v: UpdateWeightsFromIpcRequest,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     if v.zmq_handles:
         d["zmq_handles"] = dict(v.zmq_handles)
@@ -12016,11 +13121,15 @@ def decode_PluginWeightUpdateRequest(value: Any) -> PluginWeightUpdateRequest:
         elif key == "payload":
             kw["payload"] = x
         elif key == "flush_cache":
-            kw["flush_cache"] = True if x is None else _expect_bool(x, expected="a boolean")
+            kw["flush_cache"] = (
+                True if x is None else _expect_bool(x, expected="a boolean")
+            )
         elif key == "abort_all_requests":
             kw["abort_all_requests"] = _expect_bool(x, expected="a boolean")
         elif key == "weight_version":
-            kw["weight_version"] = None if x is None else _expect_str(x, expected="a string")
+            kw["weight_version"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "selector":
             kw["selector"] = "all" if x is None else _expect_str(x, expected="a string")
         elif key == "torch_empty_cache":
@@ -12053,7 +13162,14 @@ def decode_PluginWeightUpdateResponse(value: Any) -> PluginWeightUpdateResponse:
         elif key == "message":
             kw["message"] = _expect_str(x, expected="a string")
         elif key == "received_tensor_counts":
-            kw["received_tensor_counts"] = [] if x is None else [_expect_int(e, expected="i64") for e in _expect_seq(x, expected="a sequence")]
+            kw["received_tensor_counts"] = (
+                []
+                if x is None
+                else [
+                    _expect_int(e, expected="i64")
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
     return PluginWeightUpdateResponse(**kw)
 
 
@@ -12109,7 +13225,9 @@ def encode_LoadLoraAdapterRequest(v: LoadLoraAdapterRequest) -> Dict[str, Any]:
     return d
 
 
-def decode_LoadLoraAdapterFromTensorsRequest(value: Any) -> LoadLoraAdapterFromTensorsRequest:
+def decode_LoadLoraAdapterFromTensorsRequest(
+    value: Any,
+) -> LoadLoraAdapterFromTensorsRequest:
     m = _expect_map(value, expected="struct LoadLoraAdapterFromTensorsRequest")
     kw: Dict[str, Any] = {}
     for key, x in m.items():
@@ -12118,21 +13236,46 @@ def decode_LoadLoraAdapterFromTensorsRequest(value: Any) -> LoadLoraAdapterFromT
         elif key == "config_dict":
             kw["config_dict"] = x
         elif key == "serialized_named_tensors":
-            kw["serialized_named_tensors"] = [] if x is None else [_expect_str(e, expected="a string") for e in _expect_seq(x, expected="a sequence")]
+            kw["serialized_named_tensors"] = (
+                []
+                if x is None
+                else [
+                    _expect_str(e, expected="a string")
+                    for e in _expect_seq(x, expected="a sequence")
+                ]
+            )
         elif key == "pinned":
             kw["pinned"] = _expect_bool(x, expected="a boolean")
         elif key == "added_tokens_config":
-            kw["added_tokens_config"] = {} if x is None else {k: _expect_int(e, expected="i64") for k, e in _expect_map(x, expected="a map").items()}
+            kw["added_tokens_config"] = (
+                {}
+                if x is None
+                else {
+                    k: _expect_int(e, expected="i64")
+                    for k, e in _expect_map(x, expected="a map").items()
+                }
+            )
         elif key == "lora_id":
             kw["lora_id"] = None if x is None else _expect_str(x, expected="a string")
         elif key == "load_format":
-            kw["load_format"] = None if x is None else _expect_str(x, expected="a string")
+            kw["load_format"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "expected_checksums":
-            kw["expected_checksums"] = {} if x is None else {k: _expect_str(e, expected="a string") for k, e in _expect_map(x, expected="a map").items()}
+            kw["expected_checksums"] = (
+                {}
+                if x is None
+                else {
+                    k: _expect_str(e, expected="a string")
+                    for k, e in _expect_map(x, expected="a map").items()
+                }
+            )
     return LoadLoraAdapterFromTensorsRequest(**kw)
 
 
-def encode_LoadLoraAdapterFromTensorsRequest(v: LoadLoraAdapterFromTensorsRequest) -> Dict[str, Any]:
+def encode_LoadLoraAdapterFromTensorsRequest(
+    v: LoadLoraAdapterFromTensorsRequest,
+) -> Dict[str, Any]:
     d: Dict[str, Any] = {}
     d["lora_name"] = v.lora_name
     if v.config_dict is not None:
@@ -12177,9 +13320,18 @@ def decode_LoraUpdateResponse(value: Any) -> LoraUpdateResponse:
         if key == "success":
             kw["success"] = _expect_bool(x, expected="a boolean")
         elif key == "error_message":
-            kw["error_message"] = None if x is None else _expect_str(x, expected="a string")
+            kw["error_message"] = (
+                None if x is None else _expect_str(x, expected="a string")
+            )
         elif key == "loaded_adapters":
-            kw["loaded_adapters"] = {} if x is None else {k: _expect_str(e, expected="a string") for k, e in _expect_map(x, expected="a map").items()}
+            kw["loaded_adapters"] = (
+                {}
+                if x is None
+                else {
+                    k: _expect_str(e, expected="a string")
+                    for k, e in _expect_map(x, expected="a map").items()
+                }
+            )
     return LoraUpdateResponse(**kw)
 
 

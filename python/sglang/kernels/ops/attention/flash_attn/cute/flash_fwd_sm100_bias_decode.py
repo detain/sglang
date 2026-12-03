@@ -2863,9 +2863,7 @@ class FlashAttentionDecodeSm100Bias:
                             query_idx = coord_p * blk_tile_p + p
                             rel_idx = query_idx + (seqlen - prediction) - key_idx
                             for h in cutlass.range_constexpr(blk_tile_h):
-                                query_head = (
-                                    coord_hk * grouped_heads + coord_hg * blk_tile_h + h
-                                )
+                                query_head = coord_hk * grouped_heads + coord_hg * blk_tile_h + h
                                 score_scaled = scores_scaled_rmem[h, p, sm]
                                 if query_idx < prediction:
                                     if query_head < heads_q:
@@ -3596,7 +3594,9 @@ def paged_rel_bias_decode(
     device = q.device
     grouped_head_tile = min(32, 1 << (heads_q // heads_k - 1).bit_length())
     prediction_tile = (
-        choose_swa_prediction_tile(max(qlen, 1), grouped_head_tile, window_size_left, bf16_eager=True)
+        choose_swa_prediction_tile(
+            max(qlen, 1), grouped_head_tile, window_size_left, bf16_eager=True
+        )
         if window_size_left is not None
         else min(32 // grouped_head_tile, 1 << (max(qlen, 1) - 1).bit_length())
     )
@@ -3604,7 +3604,9 @@ def paged_rel_bias_decode(
     sequence_tile = 128 if 512 < seqlen_bound <= 1024 and page_size <= 128 else 256
     max_tile_splits = math.ceil(seqlen_bound / sequence_tile)
     if window_size_left is not None:
-        max_tile_splits = min(max_tile_splits, math.ceil((window_size_left + max(qlen, 1)) / sequence_tile) + 1)
+        max_tile_splits = min(
+            max_tile_splits, math.ceil((window_size_left + max(qlen, 1)) / sequence_tile) + 1
+        )
     query_tiles = math.ceil(max(qlen, 1) / prediction_tile)
     tiles = max(1, batch * heads_k * query_tiles)
     if num_sms:
@@ -3622,7 +3624,9 @@ def paged_rel_bias_decode(
     q4 = q.view(batch, qlen, heads_q, head_dim)
     out4 = out.view(batch, qlen, heads_q, head_dim)
     bias4 = rel_bias.view(batch, qlen, heads_q, rel_extent)
-    o_partial = torch.empty(splits, batch, qlen, heads_q, head_dim, dtype=torch.float32, device=device)
+    o_partial = torch.empty(
+        splits, batch, qlen, heads_q, head_dim, dtype=torch.float32, device=device
+    )
     m_partial = torch.empty(splits, batch, qlen, heads_q, dtype=torch.float32, device=device)
     l_partial = torch.empty_like(m_partial)
     lse_bsh = torch.empty(batch, qlen, heads_q, dtype=torch.float32, device=device)

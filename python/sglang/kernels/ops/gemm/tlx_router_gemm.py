@@ -62,12 +62,24 @@ def _largest_divisor(value: int, cap: int, floor: int) -> int:
 def gemv_config(T: int, E: int, K: int):
     for max_tokens, block_n, block_k, num_warps in _GEMV_CONFIGS:
         if T <= max_tokens:
-            return _largest_divisor(E, block_n, 1), _largest_divisor(K, block_k, 1024), num_warps
+            return (
+                _largest_divisor(E, block_n, 1),
+                _largest_divisor(K, block_k, 1024),
+                num_warps,
+            )
     raise ValueError(f"{T} tokens take the MFMA kernel")
 
 
 def mfma_config(T: int, E: int, K: int):
-    for max_tokens, block_m, block_n, block_k, splits, num_warps, num_stages in _MFMA_CONFIGS:
+    for (
+        max_tokens,
+        block_m,
+        block_n,
+        block_k,
+        splits,
+        num_warps,
+        num_stages,
+    ) in _MFMA_CONFIGS:
         if max_tokens is None or T <= max_tokens:
             block_n = _largest_divisor(E, block_n, 16)
             while splits > 1 and K % (splits * block_k):
@@ -77,8 +89,17 @@ def mfma_config(T: int, E: int, K: int):
 
 
 @triton.jit
-def _gemv_kernel(X, W, OUT, stride_x, N: tl.constexpr, K: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
-                 ROW64: tl.constexpr):
+def _gemv_kernel(
+    X,
+    W,
+    OUT,
+    stride_x,
+    N: tl.constexpr,
+    K: tl.constexpr,
+    BLOCK_N: tl.constexpr,
+    BLOCK_K: tl.constexpr,
+    ROW64: tl.constexpr,
+):
     pid_n = tl.program_id(0)
     row = tl.program_id(1).to(tl.int64) if ROW64 else tl.program_id(1)
     offs_n = pid_n * BLOCK_N + tl.arange(0, BLOCK_N)
@@ -92,8 +113,20 @@ def _gemv_kernel(X, W, OUT, stride_x, N: tl.constexpr, K: tl.constexpr, BLOCK_N:
 
 
 @triton.jit
-def _mfma_kernel(X, W, P, M, stride_x, N: tl.constexpr, K: tl.constexpr, K_PER_SPLIT: tl.constexpr,
-                 BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr, ROW64: tl.constexpr):
+def _mfma_kernel(
+    X,
+    W,
+    P,
+    M,
+    stride_x,
+    N: tl.constexpr,
+    K: tl.constexpr,
+    K_PER_SPLIT: tl.constexpr,
+    BLOCK_M: tl.constexpr,
+    BLOCK_N: tl.constexpr,
+    BLOCK_K: tl.constexpr,
+    ROW64: tl.constexpr,
+):
     pid_n = tl.program_id(0)
     pid_k = tl.program_id(1)
     pid_m = tl.program_id(2)
@@ -104,7 +137,11 @@ def _mfma_kernel(X, W, P, M, stride_x, N: tl.constexpr, K: tl.constexpr, K_PER_S
     acc = tl.zeros([BLOCK_M, BLOCK_N], dtype=tl.float32)
     for kk in range(0, K_PER_SPLIT, BLOCK_K):
         offs_k = pid_k * K_PER_SPLIT + kk + tl.arange(0, BLOCK_K)
-        a = tl.load(X + rows[:, None] * stride_x + offs_k[None, :], mask=m_mask[:, None], other=0.0)
+        a = tl.load(
+            X + rows[:, None] * stride_x + offs_k[None, :],
+            mask=m_mask[:, None],
+            other=0.0,
+        )
         w = tl.load(W + offs_n[None, :] * K + offs_k[:, None])
         hi = w.to(tl.bfloat16)
         rest = w - hi.to(tl.float32)
@@ -118,7 +155,9 @@ def _mfma_kernel(X, W, P, M, stride_x, N: tl.constexpr, K: tl.constexpr, K_PER_S
 
 
 @triton.jit
-def _reduce_splits_kernel(P, OUT, MN, SPLITS: tl.constexpr, BLOCK: tl.constexpr, ROW64: tl.constexpr):
+def _reduce_splits_kernel(
+    P, OUT, MN, SPLITS: tl.constexpr, BLOCK: tl.constexpr, ROW64: tl.constexpr
+):
     pid = tl.program_id(0).to(tl.int64) if ROW64 else tl.program_id(0)
     mn = MN.to(tl.int64) if ROW64 else MN
     offs = pid * BLOCK + tl.arange(0, BLOCK)
@@ -139,18 +178,59 @@ def router_gemm(x, weight, out):
     row64 = (T - 1) * x.stride(0) + K >= INT32_OFFSETS
     if T <= GEMV_MAX_TOKENS:
         block_n, block_k, num_warps = gemv_config(T, E, K)
-        _gemv_kernel[(E // block_n, T)](x, weight, out, x.stride(0), E, K, block_n, block_k, row64, num_warps=num_warps)
+        _gemv_kernel[(E // block_n, T)](
+            x,
+            weight,
+            out,
+            x.stride(0),
+            E,
+            K,
+            block_n,
+            block_k,
+            row64,
+            num_warps=num_warps,
+        )
         return out
     block_m, block_n, block_k, splits, num_warps, num_stages = mfma_config(T, E, K)
     grid = (E // block_n, splits, triton.cdiv(T, block_m))
     if splits == 1:
-        _mfma_kernel[grid](x, weight, out, T, x.stride(0), E, K, K, block_m, block_n, block_k, row64,
-                           num_warps=num_warps, num_stages=num_stages)
+        _mfma_kernel[grid](
+            x,
+            weight,
+            out,
+            T,
+            x.stride(0),
+            E,
+            K,
+            K,
+            block_m,
+            block_n,
+            block_k,
+            row64,
+            num_warps=num_warps,
+            num_stages=num_stages,
+        )
         return out
     partials = torch.empty(splits, T, E, device=x.device, dtype=torch.float32)
     row64 = row64 or splits * T * E >= INT32_OFFSETS
-    _mfma_kernel[grid](x, weight, partials, T, x.stride(0), E, K, K // splits, block_m, block_n, block_k, row64,
-                       num_warps=num_warps, num_stages=num_stages)
+    _mfma_kernel[grid](
+        x,
+        weight,
+        partials,
+        T,
+        x.stride(0),
+        E,
+        K,
+        K // splits,
+        block_m,
+        block_n,
+        block_k,
+        row64,
+        num_warps=num_warps,
+        num_stages=num_stages,
+    )
     block = 1024
-    _reduce_splits_kernel[(triton.cdiv(T * E, block), )](partials, out, T * E, splits, block, row64, num_warps=4)
+    _reduce_splits_kernel[(triton.cdiv(T * E, block),)](
+        partials, out, T * E, splits, block, row64, num_warps=4
+    )
     return out
