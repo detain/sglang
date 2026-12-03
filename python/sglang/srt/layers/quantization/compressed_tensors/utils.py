@@ -267,3 +267,33 @@ def _match_fused_layer(
     ):
         raise _mixed_shard_schemes_error(fused_mapping[fused], layer_name)
     return unfused_matches[0]
+
+
+# --- MERGE #7 cascade graft (entry-313/b5 lineage): fork helpers whose callers survived in
+# compressed_tensors.py; dropped by the take-upstream resolution of this file (see the
+# TODO(merge7) header marker; dossier replant/...compressed_tensors_utils.py.ours-dropped.txt).
+# Both are name-only matchers layered on upstream's _find_first_match/_match_fused_layer,
+# which this file kept. ---
+def is_mtp_layer_name(layer_name: str | None) -> bool:
+    """Return True if layer_name belongs to an MTP/NEXTN speculative draft head."""
+    if not layer_name:
+        return False
+    return (
+        layer_name.startswith(("mtp.", "model.mtp.", "mtp_layers.", "mtp_block."))
+        or ".mtp." in layer_name
+        or ".mtp_layers." in layer_name
+        or ".mtp_block." in layer_name
+    )
+
+
+def find_matched_target_by_name(
+    layer_name: str | None,
+    targets: Iterable[str],
+    fused_mapping: Mapping[str, list[str]] = MappingProxyType({}),
+) -> str | None:
+    """Match a layer against targets strictly by layer name or unfused shard names."""
+    if not layer_name:
+        return None
+    return _find_first_match(layer_name, targets) or _match_fused_layer(
+        layer_name, targets, fused_mapping
+    )
