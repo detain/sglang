@@ -1,4 +1,3 @@
-# TODO(merge7): entry=312 zone=b4 dropped-fork[_build_multimem|_build_pcie_ipc] regions=1 dossier=replant/python_sglang_srt_distributed_device_communicators_triton_symm_mem_ag.py.ours-dropped.txt (3691B)
 # SPDX-License-Identifier: Apache-2.0
 """Symmetric-memory ``multimem.st`` all-gather along the hidden (last) dim.
 
@@ -573,6 +572,18 @@ class MultimemAllGatherer:
         if torch.cuda.is_available() and torch.cuda.is_current_stream_capturing():
             # Can't allocate under capture; retry later.
             return self._UNINIT
+        state = self._build_multimem(x)
+        if state is None and self._pcie_ipc:
+            # merge-#7 B4 re-plant (entry 312): multimem unavailable (e.g. no
+            # multicast on a PCIe-only host) does NOT concede to NCCL when the
+            # operator enabled PCIe-IPC for this group, which
+            # make_pcie_ipc_gather decides.
+            from sglang.srt.distributed.parallel_state import get_tp_group
+
+            return self._build_pcie_ipc(x, get_tp_group())
+        return state
+
+    def _build_multimem(self, x: torch.Tensor):
         return self._create_state(hidden_size=x.shape[-1])
 
     def _create_state(self, *, hidden_size: int):

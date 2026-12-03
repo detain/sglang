@@ -1,4 +1,3 @@
-# TODO(merge7): entry=312 zone=b4 dropped-fork[_unstack|PcieIpcVocabGather|__init__|__call__|gather_stacked] regions=1,2 dossier=replant/python_sglang_srt_distributed_device_communicators_vocab_gather.py.ours-dropped.txt (12746B)
 """All-gather of a vocab-parallel row block across a TP group.
 
 Every implementation takes this rank's ``[rows, local_width]`` slice and returns
@@ -389,6 +388,13 @@ def _nvlink_lease(group, *, local_width: int, dtype: torch.dtype, symm_rows: int
         request_group_workspace,
     )
 
+    # merge-#7 B4 re-plant (entry 312): the fork's cheap eligibility preflight
+    # rides the lease protocol -- with no device process group (CPU-only
+    # setups, gloo fallbacks, test fakes) no symmetric workspace can exist, so
+    # decline BEFORE the collective and let selection fall through to the
+    # PCIe-IPC/NCCL arms instead of raising inside request_group_workspace.
+    if getattr(group, "device_group", None) is None:
+        return None
     # the kernels move 16-byte vectors along the row
     if local_width % (128 // torch.finfo(dtype).bits) != 0:
         return None
@@ -430,21 +436,35 @@ def make_vocab_gather(
 ) -> VocabGather:
     """The gather for ``group``: local for a group of one, NVLink when the
     group's symmetric workspace has multicast (and ``prefer_nvlink``),
-    the NCCL ring otherwise. ``symm_rows`` is the row capacity of the NVLink
-    gather's symmetric-memory output for slices past the push slot; None sizes
-    it for the server's largest batch, 0 leaves those slices to NCCL."""
+    PCIe-IPC when the group's PCIe-IPC all-reduce is enabled (and
+    ``prefer_pcie_ipc``), the NCCL ring otherwise. ``symm_rows`` is the row
+    capacity of the NVLink gather's symmetric-memory output for slices past
+    the push slot, and of the PCIe-IPC workspace; None sizes it for the
+    server's largest batch, 0 leaves those slices to NCCL."""
     if group is None or group.world_size == 1:
         return LocalVocabGather()
     nccl = NcclVocabGather(group)
-    if not prefer_nvlink:
-        return nccl
     if symm_rows is None:
         symm_rows = _default_symm_rows()
-    lease = _nvlink_lease(
-        group, local_width=local_width, dtype=dtype, symm_rows=symm_rows
+    lease = (
+        _nvlink_lease(group, local_width=local_width, dtype=dtype, symm_rows=symm_rows)
+        if prefer_nvlink
+        else None
     )
     if lease is None:
-        return nccl
+        # merge-#7 B4 re-plant: NVLink unavailable does NOT concede to NCCL;
+        # a group with PCIe-IPC all-reduce enabled gets the IPC gather (the
+        # fork's #45887-lineage decision tree; upstream never grew it).
+        if not prefer_pcie_ipc:
+            return nccl
+        pcie_ipc = make_pcie_ipc_gather(
+            group,
+            local_width=local_width,
+            dtype=dtype,
+            max_rows=symm_rows,
+            fallback=nccl,
+        )
+        return nccl if pcie_ipc is None else pcie_ipc
     return NVLinkVocabGather(
         lease=lease,
         group=group,

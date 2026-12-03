@@ -1,4 +1,3 @@
-# TODO(merge7): entry=312 zone=b4 dropped-fork[_is_vmm_input] regions=1 dossier=replant/python_sglang_srt_distributed_device_communicators_custom_all_reduce.py.ours-dropped.txt (2997B)
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 # Adapted from https://github.com/vllm-project/vllm/blob/v0.6.4.post1/vllm/distributed/device_communicators/custom_all_reduce.py
@@ -379,9 +378,14 @@ class CustomAllreduce:
             return None
         if self._IS_CAPTURING:
             if torch.cuda.is_current_stream_capturing():
-                return self._all_reduce_impl(
-                    input, registered=self.enable_register_for_capturing
+                # merge-#7 B4 re-plant (entry 312): cuMemCreate (VMM) graph
+                # inputs cannot be cudaIpc-exported, so they must be staged.
+                # Upstream's enable_register_for_capturing already folds the
+                # tms_cudagraph half; the fork adds the per-input exclusion.
+                registered = self.enable_register_for_capturing and not _is_vmm_input(
+                    input
                 )
+                return self._all_reduce_impl(input, registered=registered)
             else:
                 # Could be warmup OR piecewise cuda graph split op execution.
                 # In piecewise cuda graph, split ops run eagerly outside the graph

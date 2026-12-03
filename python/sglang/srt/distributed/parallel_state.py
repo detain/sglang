@@ -1,4 +1,3 @@
-# TODO(merge7): entry=312 zone=b4 dropped-fork[_build_ll_allreduce|_log_host_transport_state|get_qsa_cache_sharding_group|_build_tp_subgroups|qsa_cache_sharding_group] regions=2,3 dossier=replant/python_sglang_srt_distributed_parallel_state.py.ours-dropped.txt (13455B)
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 # Adapted from https://github.com/vllm-project/vllm/blob/v0.6.4.post1/vllm/distributed/parallel_state.py
@@ -3600,12 +3599,16 @@ def destroy_model_parallel():
         set_global_dwdp_manager(None)
 
     global _SHARED_EXPERTS_TP, _TP, _PP, _DCP, _MOE_EP, _MOE_TP, _MOE_DP
-    global _ATTN_CP, _ATTN_TP
+    global _ATTN_CP, _ATTN_TP, _QSA_CACHE_SHARDING
     _destroy_groups_once(
         _SHARED_EXPERTS_TP,
         _TP,
         _PP,
         _DCP,
+        # merge-#7 B4 re-plant (entry 312): the QSA cache-sharding group sat
+        # beside _DCP in the fork's teardown; the merged dedupe form must
+        # include it or a TP elastic group leaks its process group.
+        _QSA_CACHE_SHARDING,
         _MOE_EP,
         _MOE_TP,
         _MOE_DP,
@@ -3614,6 +3617,7 @@ def destroy_model_parallel():
     )
     _SHARED_EXPERTS_TP = _TP = _PP = _DCP = None
     _MOE_EP = _MOE_TP = _MOE_DP = _ATTN_CP = _ATTN_TP = None
+    _QSA_CACHE_SHARDING = None
 
 
 def _destroy_groups_once(*groups: Optional[GroupCoordinator]) -> None:
