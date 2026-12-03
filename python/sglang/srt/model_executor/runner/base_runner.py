@@ -1,4 +1,3 @@
-# TODO(merge7): entry=312 zone=b4 dropped-fork[validate_model_support|_create_dummy_spec_info] regions=2,3,4 dossier=replant/python_sglang_srt_model_executor_runner_base_runner.py.ours-dropped.txt (13404B)
 # Copyright 2023-2026 SGLang Team
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -620,6 +619,13 @@ class BaseRunner(ABC):
                 "extend_num_tokens_per_req requires an EXTEND dummy"
             )
             num_tokens_per_req = extend_num_tokens_per_req
+        if capture_forward_mode == ForwardMode.EXTEND:
+            # merge-#7 B4 re-plant (entry 312): an EXTEND dummy on a draft
+            # worker is only sound when the algorithm has an EXTEND-shaped
+            # draft step to drive it (the EXTEND autotune consumer's gate).
+            assert not mr.is_draft_worker or can_run_dummy_draft_extend(
+                mr.spec_algorithm
+            ), "this draft has no EXTEND-shaped prefill pass"
 
         num_tokens = batch_size * num_tokens_per_req
 

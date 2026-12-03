@@ -1,4 +1,3 @@
-# TODO(merge7): entry=312 zone=b4 dropped-fork[_mamba_slot_charge_for_req|_align_truncated_hybrid_chunk|_mamba_fork_split_len|_align_prefill_chunk|add_chunked_req] regions=1,2,3,7,10,12 dossier=replant/python_sglang_srt_managers_schedule_policy.py.ours-dropped.txt (18685B)
 from __future__ import annotations
 
 import logging
@@ -1121,6 +1120,7 @@ class PrefillAdder:
         kv_awaiting_transfer: bool = False,
     ):
         self.page_size = page_size
+        self.prefill_chunk_alignment = prefill_chunk_alignment
         self.mamba_chunk_grid = mamba_prefill_chunk_grid(tree_cache)
         self.windows_retire_behind_checkpoints = windows_retire_behind_checkpoints(
             tree_cache
@@ -1497,7 +1497,17 @@ class PrefillAdder:
 
     @capacity_decision
     def budget_state(self):
-        no_token = self.chunked_req_waits or not self.memory_budget.admits_more()
+        no_token = (
+            self.chunked_req_waits
+            or not self.memory_budget.admits_more()
+            # MAMBA-ADMIT-FIX (#43484): gate on the FULL per-request charge;
+            # <=0 let a request in with fewer slots than its next admission
+            # needs. The classic ledger only (the chain gates on its budget).
+            or (
+                self.rem_mamba_slots is not None
+                and self.rem_mamba_slots < self._mamba_slots_per_req
+            )
+        )
         if no_token:
             return AddReqResult.NO_TOKEN
 
@@ -2198,6 +2208,10 @@ class PrefillAdder:
 
             # Chunked prefill
             trunc_len = self.floor_chunked_tokens(chunk_limit, cand_extend_input_len)
+            # Page-align first, then the cache-alignment LCM (entry 269/177
+            # composition): both only shrink the cut toward a coarser multiple.
+            trunc_len = self._align_truncated_hybrid_chunk(req.prefix_len, trunc_len)
+            trunc_len = self._align_prefill_chunk(req.prefix_len, trunc_len)
             if trunc_len <= 0:
                 return AddReqResult.OTHER
 
@@ -2277,7 +2291,16 @@ class PrefillAdder:
 
         max_new = self._swa_new_tokens(req)
         total_tokens, state_slots = self._prefill_charge(req)
-        if not self.memory_budget.state_slots_fit(state_slots):
+        # #43484 (entry 266): the unified chain gates in byte space on the
+        # budget; the classic pool's ledger is in slot units.
+        required_state_slots = self._mamba_slot_charge_for_req(
+            req, include_host_hit=True
+        )
+        if not self.memory_budget.state_slots_fit(
+            state_slots
+        ) or required_state_slots > (
+            self.rem_mamba_slots if self.rem_mamba_slots is not None else 0
+        ):
             if (
                 isinstance(self.tree_cache, UnifiedRadixCache)
                 and self.tree_cache.buffer_pipeline is not None
@@ -2453,13 +2476,10 @@ class PrefillAdder:
                 ):
                     return AddReqResult.OTHER
 
-            # MERGE #7 cascade: the binding survived upstream's rewrite of the
-            # gate; the fork's rem_mamba_slots FIT CHECK (#43484/entry 266) rode
-            # the dropped region -- B4 must re-wire it (see this file's
-            # TODO(merge7) header marker).
-            required_state_slots = self._mamba_slot_charge_for_req(
-                req, include_host_hit=True
-            )
+            # MAMBA-ADMIT-FIX marker consumed here (merge-#7 B4 re-plant):
+            # the fit check re-wired onto upstream's rewritten gate in the
+            # add_one_req preamble; `required_state_slots` is the pre-lock
+            # classic-ledger charge the fork's binding carried to the commit.
             self._commit_prefill_admission(
                 req, admission, state_slots, required_state_slots
             )

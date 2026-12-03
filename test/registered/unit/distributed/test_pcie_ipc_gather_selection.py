@@ -227,7 +227,9 @@ class TestMakeVocabGather(CustomTestCase):
         probe.assert_not_called()
 
     def test_nvlink_multicast_wins_over_pcie_ipc(self):
-        with patch.object(vocab_gather, "_nvlink_ca_comm", return_value=MagicMock()):
+        # Merged lease shape (upstream renamed _nvlink_ca_comm -> _nvlink_lease);
+        # a granted lease must still outrank the PCIe-IPC arm.
+        with patch.object(vocab_gather, "_nvlink_lease", return_value=MagicMock()):
             with patch.object(vocab_gather, "NVLinkVocabGather") as nvlink:
                 gather = self._make(_group())
         self.assertIs(gather, nvlink.return_value)

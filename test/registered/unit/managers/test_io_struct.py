@@ -1002,6 +1002,10 @@ class TestGenerateReqInputNormalization(CustomTestCase):
         manager.context_len = 128
         manager.num_reserved_tokens = 0
         manager.allow_auto_truncate = False
+        # Merged _validate_one_request length-check surface: the bound gates
+        # before the logprob check; this test's input is one token.
+        manager.max_req_input_len = 1024
+        manager.max_req_len = 1024
         manager.validate_total_tokens = False
         manager.is_generation = True
         manager.model_config = SimpleNamespace(

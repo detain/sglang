@@ -1,4 +1,3 @@
-# TODO(merge7): entry=312 zone=b4 dropped-fork[1-hunks] regions=1 dossier=replant/python_sglang_srt_layers_logprob_processor.py.ours-dropped.txt (848B)
 from __future__ import annotations
 
 import bisect
@@ -281,11 +280,15 @@ def get_top_logprobs_chunk(
         int: Number of remaining tokens to process in next chunk
     """
     # Empty chunks still walk the slice to emit placeholder entries.
+    # merge-#7 B4 re-plant (entry 312): a requested k can outrun the tensor's
+    # width (reduced-vocab / selected-logit rows); clamp at the tensor, like
+    # get_top_logprobs_raw does -- topk raises past the width.
+    max_k = min(max(top_k_nums), logprobs.size(1))
     if candidates is not None:
         values_tensor, indices_tensor = candidates
     else:
         values_tensor, indices_tensor = _top_logprobs(
-            logprobs, max(top_k_nums), log_normalizer, precomputed_topk
+            logprobs, max_k, log_normalizer, precomputed_topk
         )
     if copy_to_pinned_cpu:
         values = async_d2h(values_tensor)

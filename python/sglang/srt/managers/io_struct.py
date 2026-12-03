@@ -1,4 +1,3 @@
-# TODO(merge7): entry=312 zone=b4 dropped-fork[1-hunks] regions=1 dossier=replant/python_sglang_srt_managers_io_struct.py.ours-dropped.txt (1345B)
 # Copyright 2023-2024 SGLang Team
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.

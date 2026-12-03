@@ -1,5 +1,4 @@
 # TODO(merge7): entry=314 zone=b2 D-MODIFY/DELETE test_spec_utils_traverse_tree.py pruned by upstream; fork-only cases [test_sign_bit_token_passes_parent_check|TestGenerateTokenBitmaskSkipsUnconstrained|_req|_chain] -> dossier replant/test_registered_unit_spec_test_spec_utils_traverse_tree.py.ours-dropped.txt; re-home in B2
-# TODO(merge7): entry=312 zone=b4 dropped-fork[dfs|_commit_ple_state_after_replayssm_verify|gdn_replayssm_circular_active|fold_gdn_replayssm_history_for_extend] regions=1,2,3 dossier=replant/python_sglang_srt_speculative_spec_utils.py.ours-dropped.txt (9044B)
 from __future__ import annotations
 
 import contextlib

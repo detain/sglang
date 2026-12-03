@@ -29,7 +29,7 @@ class TestMixedGrammarSyncDecision(unittest.TestCase):
         batch.has_grammar = prefill_grammar is not None or decode_grammar is not None
         batch.decoding_reqs = [decode_req]
         batch.spec_algorithm = SimpleNamespace(
-            is_none=lambda: False, supports_grammar_overlap=lambda: True
+            is_none=lambda: False, supports_sampling_barrier=lambda: True
         )
         return batch
 

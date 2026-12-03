@@ -85,7 +85,7 @@ class _Adder(PrefillAdder):
 class _ParkingAdder(_Adder):
     """The chunked request finds no budget and stays out of the batch."""
 
-    def add_chunked_req(self, req):
+    def add_chunked_req(self, req, *, truncation_align_size=None):
         return req
 
 
@@ -100,7 +100,7 @@ class _LimitsAdder(_Adder):
         self.rem_chunk_tokens = limits["rem_chunk_tokens"]
         self.chunked_req_limit = None
 
-    def add_chunked_req(self, req):
+    def add_chunked_req(self, req, *, truncation_align_size=None):
         self.can_run_list.append(req)
         return req if self.chunk_continues else None
 
@@ -143,7 +143,10 @@ class TestHeldRowAdmission(CustomTestCase):
             buffer_pipeline=None, storage_prefetch_retries=None
         )
         s.token_to_kv_pool_allocator = SimpleNamespace(
-            state_slots=None, pools_share_memory=False
+            state_slots=None,
+            pools_share_memory=False,
+            # Merged admission kwargs read the cache's chunk alignment.
+            get_kvcache=lambda: SimpleNamespace(prefill_chunk_alignment=1),
         )
         s.new_token_ratio_tracker = SimpleNamespace(current=0.0)
         s.max_prefill_tokens = 1 << 20

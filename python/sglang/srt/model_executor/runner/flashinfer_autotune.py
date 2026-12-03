@@ -1,4 +1,3 @@
-# TODO(merge7): entry=312 zone=b4 dropped-fork[autotune_dummy_input_ids|_model_uses_compressed_tensors_nvfp4|_extend_dummy_shape|_even_split|_all_ranks_agree] regions=1,2,3,4,5 dossier=replant/python_sglang_srt_model_executor_runner_flashinfer_autotune.py.ours-dropped.txt (12767B)
 # Copyright 2023-2026 SGLang Team
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,6 +17,7 @@ import contextlib
 import datetime
 import functools
 import hashlib
+import json
 import logging
 import uuid
 from pathlib import Path
@@ -29,6 +29,7 @@ from sglang.srt.environ import envs
 from sglang.srt.layers.dp_attention import get_eager_max_batch_size
 from sglang.srt.model_executor.forward_mode import ForwardMode
 from sglang.srt.runtime_context import (
+    get_disagg,
     get_exec,
     get_lora,
     get_model,
@@ -39,6 +40,7 @@ from sglang.srt.runtime_context import (
     max_prefill_buffer_tokens,
     max_speculative_num_draft_tokens,
 )
+from sglang.srt.speculative.spec_info import can_run_dummy_draft_extend
 from sglang.srt.utils import cdiv, ceil_align, empty_context, log_info_on_rank0
 from sglang.srt.utils.foundry_adapter import get_foundry_adapter
 
@@ -559,11 +561,58 @@ def _managed_cache_autotune():
         yield
 
 
+def _autotune_cache_digest(cache_path: Path, env: dict[str, str]) -> str:
+    """Hash of what this rank would load from ``cache_path`` ("" for nothing).
+
+    merge-#7 B4 re-plant (entry 312): only the load decision is hashed, not
+    the tactic entries. ``load_configs`` is all-or-nothing: it accepts a file
+    only when its ``_metadata`` matches the current environment, otherwise it
+    skips it whole. Under expert parallelism each rank tunes a disjoint subset
+    of MoE shapes, so the per-rank tactics legitimately differ; digesting the
+    file bytes would drop the caches on every boot even though every rank
+    loads a valid cache for its own shapes.
+    """
+    if not cache_path.is_file():
+        return ""
+    try:
+        configs = json.loads(cache_path.read_text())
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(configs, dict):
+        return ""
+    stamp = configs.get("_metadata")
+    if not isinstance(stamp, dict):
+        stamp = None
+    payload = {"loadable": True, "stamp": stamp, "env": env}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+def _drop_diverged_autotune_cache(
+    cache_path: Path, group: torch.distributed.ProcessGroup, env: dict[str, str]
+) -> None:
+    """Enter tuning with the same cache on every rank, or with none at all.
+
+    A cache hit skips a profile, so caches that disagree desync the reduction.
+    """
+    digests: list[str] = [""] * torch.distributed.get_world_size(group)
+    torch.distributed.all_gather_object(
+        digests, _autotune_cache_digest(cache_path, env), group=group
+    )
+    if len(set(digests)) == 1:
+        return
+    log_info_on_rank0(
+        logger,
+        "FlashInfer autotune: per-rank caches disagree, discarding them and "
+        "tuning from scratch so all ranks agree on the tactics.",
+    )
+    cache_path.unlink(missing_ok=True)
+
+
 @contextlib.contextmanager
 def _json_cache_autotune(model_runner: ModelRunner):
     """Tune with this rank's JSON cache, loading it before and saving it after."""
     from flashinfer import autotune_v2
-    from flashinfer.autotuner import AutoTuner, autotune
+    from flashinfer.autotuner import AutoTuner, _collect_metadata, autotune
 
     from sglang.srt.layers.moe.flashinfer_megamoe_autotune import (
         megamoe_autotune_context,
@@ -575,6 +624,11 @@ def _json_cache_autotune(model_runner: ModelRunner):
     reuse_cache = envs.SGLANG_FLASHINFER_AUTOTUNE_CACHE.get()
     if reuse_cache:
         autotune_cache = cache_path
+        if sync_group is not None:
+            # The gate below (load_configs) decides on the same inputs.
+            _drop_diverged_autotune_cache(
+                cache_path, sync_group, _collect_metadata()
+            )
         logger.info("Running FlashInfer autotune with cache: %s", autotune_cache)
     else:
         timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -744,35 +798,50 @@ def maybe_flashinfer_autotune_extend(
 
     if num_tokens <= (decode_num_tokens or 0):
         return  # decode-shaped autotune already covered these buckets
-    if not envs.SGLANG_FLASHINFER_AUTOTUNE_EXTEND.get():
+    # merge-#7 B4 re-plant (entry 176/304 lineage): the fork posture is
+    # ALWAYS-RUN -- the EXTEND pass is part of boot tuning, not an opt-in
+    # (environ vestige -> _DEPRECATED_ENVS owed; B6 closeout drops the EnvBool).
+    if not mr.is_generation or get_disagg().disaggregation_mode == "decode":
+        # A PD decode worker never runs a local prefill/extend forward; the
+        # ceiling pass would tune shapes serving never dispatches.
         return
-    if not mr.is_generation or mr.is_draft_worker:
+    if mr.is_draft_worker and not can_run_dummy_draft_extend(mr.spec_algorithm):
         # Speculative targets prefill with plain EXTEND forwards; drafts tune
-        # their own phases in maybe_flashinfer_autotune_speculative_draft.
+        # their own phases in maybe_flashinfer_autotune_speculative_draft, and
+        # a draft only runs this pass if it has an EXTEND-shaped prefill step.
         return
-    # Multimodal generation wrappers can still run this text-only EXTEND dummy;
-    # an incompatible model should fail the explicit opt-in visibly.
 
-    if mr.attn_backend.extend_dummy_seqs_capped_by_req_pool:
-        # Split the ceiling evenly: rounding up would exceed what serving ever
-        # dispatches per rank, which fixed-capacity A2A workspaces reject.
-        batch_size = _even_split_batch_size(
-            num_tokens=num_tokens, max_batch_size=mr.req_to_token_pool.size
-        )
-        num_tokens_per_req = per_req = num_tokens // batch_size
-    else:
-        # Packed dummies tune measurably worse tactics for the same token
-        # bucket, so pack only where the backend would otherwise crash. None
-        # (not 1) keeps the backend's own seq_len_fill_value in _dummy_run.
-        num_tokens_per_req = None
-        per_req = 1
-        batch_size = num_tokens
-
-    buffers = runner._alloc_dummy_decode_buffers(
-        batch_size,
-        num_tokens_per_req=per_req,
-        allocate_logits_buffer=False,
+    batch_size, per_req = _extend_dummy_shape(
+        num_tokens=num_tokens,
+        max_seqs=(
+            mr.req_to_token_pool.size
+            if mr.attn_backend.extend_dummy_seqs_capped_by_req_pool
+            else None
+        ),
+        max_tokens_per_req=mr.req_to_token_pool.max_context_len,
+        token_alignment=get_parallel().attn_tp_size,
     )
+    num_tokens = batch_size * per_req
+
+    sync_group = _autotune_tactic_sync_group(get_parallel().tp_group)
+    try:
+        buffers = runner._alloc_dummy_decode_buffers(
+            batch_size,
+            num_tokens_per_req=per_req,
+            allocate_logits_buffer=False,
+            allocate_input_embeds=False,
+        )
+    except torch.OutOfMemoryError:
+        buffers = None
+    if not _all_ranks_agree(ok=buffers is not None, group=sync_group):
+        del buffers
+        torch.cuda.empty_cache()
+        log_info_on_rank0(
+            logger,
+            "FlashInfer extend autotune skipped: not enough free memory "
+            f"for {num_tokens}-token dummy buffers.",
+        )
+        return
     forward_fn = functools.partial(
         runner._dummy_run,
         batch_size=batch_size,
@@ -787,7 +856,6 @@ def maybe_flashinfer_autotune_extend(
         f"FlashInfer autotune: extra EXTEND pass at {num_tokens} tokens "
         f"({batch_size} seqs x {per_req} tokens).",
     )
-    sync_group = _autotune_tactic_sync_group(get_parallel().tp_group)
     try:
         # The extend buffers were just allocated zero-filled: the exact
         # one-expert routing lie autotune_dummy_input_ids fixed for the

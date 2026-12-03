@@ -1,4 +1,3 @@
-# TODO(merge7): entry=312 zone=b4 dropped-fork[_logprob_rows_to_host] regions=1,2,3,4 dossier=replant/python_sglang_srt_managers_scheduler_components_batch_result_processor.py.ours-dropped.txt (6053B)
 from __future__ import annotations
 
 import logging
@@ -153,16 +152,21 @@ def _record_token_values(
 def _rows_to_lists(rows: List[Union[torch.Tensor, list]]) -> List[list]:
     # A PP first stage receives the rows as lists (pp_output_rows_to_lists).
     if not torch.is_tensor(rows[0]):
-        return rows
+        # merge-#7 B4 re-plant (fork posture, entry 312): producers mix
+        # computed tensor rows with [] placeholder rows (requests that did
+        # not ask for these logprobs). A placeholder in row 0 must not return
+        # the device rows below it unconverted.
+        return _logprob_rows_to_host(rows)
     # Without overlap scheduling the rows are still on the device, where every
     # `.tolist()` is a blocking device-to-host copy; read them back together.
     if (
         len(rows) < 2
         or rows[0].device.type == "cpu"
+        or not all(torch.is_tensor(row) for row in rows)
         or any(row.dim() != 1 for row in rows)
         or len({row.dtype for row in rows}) > 1
     ):
-        return [row.tolist() for row in rows]
+        return _logprob_rows_to_host(rows)
     flat = torch.cat(rows).tolist()
     lists = []
     start = 0
@@ -769,10 +773,11 @@ class SchedulerBatchResultProcessor:
                 logits_output.next_token_top_logprobs_idx,
             )
             if logits_output.next_token_token_ids_logprobs_val:
-                logits_output.next_token_token_ids_logprobs_val = [
-                    v.tolist() if torch.is_tensor(v) else v
-                    for v in logits_output.next_token_token_ids_logprobs_val
-                ]
+                logits_output.next_token_token_ids_logprobs_val = (
+                    _logprob_rows_to_host(
+                        logits_output.next_token_token_ids_logprobs_val
+                    )
+                )
 
     def _apply_prefill_logprobs(
         self,

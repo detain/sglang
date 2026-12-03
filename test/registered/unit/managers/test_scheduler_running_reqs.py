@@ -422,7 +422,10 @@ class TestRunningReqsHooks(CustomTestCase):
         s.page_size = 1
         s.tree_cache = SimpleNamespace(buffer_pipeline=None)
         s.token_to_kv_pool_allocator = SimpleNamespace(
-            state_slots=None, pools_share_memory=False
+            state_slots=None,
+            pools_share_memory=False,
+            # Merged admission kwargs read the cache's chunk alignment.
+            get_kvcache=lambda: SimpleNamespace(prefill_chunk_alignment=1),
         )
         s.new_token_ratio_tracker = SimpleNamespace(current=0.0)
         s.max_prefill_tokens = 1 << 20
