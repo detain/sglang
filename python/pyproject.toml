@@ -81,14 +81,21 @@ dependencies = [
   "scipy",
   "sentencepiece==0.2.1",  # 0.2.2 rejects null pieces in InternVL tokenizers.
   "setproctitle",
-  # TODO(merge7): entry=327 zone=b6 WHEEL-FIRST-THEN-PIN LAW applied at the conflict region:
-  # tree holds venv truth (sglang-kernel 0.4.10 / sgl-deep-gemm 0.2.3.post2 / sgl-flash-mla 1.0.0 /
-  # sgl-deep-ep 0.1.2.post1). Window non-adoptions owed an operator wheel decision: upstream moved
-  # sglang-kernel->0.4.11, deep-gemm->0.2.9, flash-mla->1.0.5, deep-ep->0.1.3, and the flashinfer line
-  # (outside this region) auto-merged to 0.7.5.post1 [cascade pairing revert -> 0.7.3 + engine assert
-  # + Dockerfile]. NEW wheel-owe: sgl-fa3==0.1.0 + sgl-deepseek-recipe==0.2.2 (ABSENT from the venv;
-  # entry-310 ENV-class precedent) and the `kernels>=0.14.1,<0.15` delivery mechanism + [tool.kernels.
-  # dependencies] sgl-flash-attn3=1 -- adopted tree-side, kernel wheel registry reachability UNVERIFIED.
+  # MERGE-#7 B6 (entry 327 lineage) WHEEL-FIRST-THEN-PIN LAW, applied at the conflict
+  # region and RE-VERIFIED against the live venv: tree holds venv truth (sglang-kernel
+  # 0.4.10 / sgl-deep-gemm 0.2.3.post2 / sgl-flash-mla 1.0.0 / sgl-deep-ep 0.1.2.post1 /
+  # flashinfer_python 0.7.3 -- the cascade reverted the auto-merged 0.7.5.post1). Window
+  # non-adoptions owed an operator wheel decision: upstream moved sglang-kernel->0.4.11,
+  # deep-gemm->0.2.9, flash-mla->1.0.5, deep-ep->0.1.3. NEW in-window deps REACHABILITY
+  # VERIFIED (this B6 pass): `kernels>=0.14.1,<0.15` is INSTALLED (venv 0.14.1), so its
+  # [tool.kernels.dependencies] sgl-flash-attn3 build-time fetch cannot fail the CPU
+  # batteries or boot (nothing in srt imports the HF `kernels` lib at module load).
+  # sgl-fa3==0.1.0 and sgl-deepseek-recipe==0.2.2 are ABSENT from the venv but both are
+  # LAZY/GUARDED imports -- sgl_fa3 only under fa_impl_ver==3 (flashattention_backend.py
+  # :452) and deepseek_recipe only via load_deepseek_recipe()'s try/except (parser/) --
+  # so they cannot hard-fail our batteries or the default serving boot. OPERATOR WHEEL-OWE
+  # (entry-310 ENV-class precedent): install these two wheels only when a model actually
+  # selects FA3 / the DeepSeek recipe renderer; until then they are inert declared extras.
   "sgl-deep-ep==0.1.2.post1",  # WHEEL-FIRST (entry 228/327): upstream 0.1.3 NOT adopted; venv is 0.1.2.post1.
   "sgl-deep-gemm==0.2.3.post2", # merge-#6 B6 REVERTED TO VENV TRUTH (upstream now 0.2.9 -- was 0.2.7 at the last sync): prod venv is 0.2.3.post2 and boot 321 ran green on it; the SM120 configurer probe (fp8_einsum/m_grouped_fp8_fp4_gemm_nt_contiguous/transform_sf_into_required_layout) is fully satisfied by 0.2.3.post2; the only post2-absent APIs the window grew (#48984-era get/set_compile_mode) are hasattr-gated in deep_gemm_wrapper/compile_utils.py:252. Pairing rule (entry 228): move this pin only with the wheel.
   "sgl-deepseek-recipe==0.2.2 ; (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or sys_platform == 'darwin'",

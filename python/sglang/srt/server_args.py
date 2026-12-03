@@ -1,4 +1,3 @@
-# TODO(merge7): entry=315 zone=b6 dropped-fork[1-hunks] regions=1 dossier=replant/python_sglang_srt_server_args.py.ours-dropped.txt (481B)
 # Copyright 2023-2024 SGLang Team
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -355,6 +354,14 @@ class ServerArgs:
         resolved["enable_dp_attention"] = resolving_view(self).attn_dp_size > 1
         return resolved
 
+    # MERGE-#7 B6 (entry 315 lineage): the fork's dropped-fork hunk here was
+    # "add Gemma4ForConditionalGeneration to this allow-list" -- VERIFIED
+    # PRESENT (the slot after Cosmos3EdgeForConditionalGeneration, the fork's
+    # chosen position, which upstream's grew-past list no longer makes the tail).
+    # The SECOND Gemma4ForConditionalGeneration (after "DeepseekV4ForCausalLM") is
+    # UPSTREAM's own duplicate (confirmed against theirs.txt): the set is read
+    # only via `arch in ...` membership, so the dup is functionally inert. Left
+    # untouched (deduping upstream list content adds a needless fork delta).
     LANGUAGE_MODEL_ONLY_ARCHITECTURES = (
         "DeepseekV4ForCausalLM",
         "Gemma4ForConditionalGeneration",

@@ -1389,14 +1389,14 @@ class TestTokenSpaceProcessorArgs(CustomTestCase):
 
 
 class TestMultimodalFeatureTransport(CustomTestCase):
-    def setUp(self):
-        # The transport hook writes SGLANG_USE_CUDA_IPC_TRANSPORT; isolate
-        # each test from values leaked by earlier resolutions.
-        env_patch = patch.dict(os.environ, clear=False)
-        env_patch.start()
-        self.addCleanup(env_patch.stop)
-        envs.SGLANG_USE_CUDA_IPC_TRANSPORT.clear()
-
+    # MERGE-#7 B6 transport re-home (entry 315 lineage). The fork's setUp here
+    # cleared SGLANG_USE_CUDA_IPC_TRANSPORT because the OLD fork transport hook
+    # wrote that env, so the tests had to isolate it. Upstream replaced the env
+    # with the --mm-feature-transport flag: handle_multimodal_feature_transport
+    # reads cfg.mm_feature_transport and only declare_resolution()s the result --
+    # it touches no ambient env -- so the isolation is obsolete, and the env is
+    # now a REMOVED_ENVS string key (environ.py), not an envs.* descriptor, so
+    # `.clear()` AttributeErrors. Adopted upstream's setUp-free form.
     @staticmethod
     def _set_model_type(server_args, *, is_multimodal):
         server_args._model_config = SimpleNamespace(is_multimodal=is_multimodal)
