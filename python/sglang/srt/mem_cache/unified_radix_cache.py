@@ -1,4 +1,3 @@
-# TODO(merge7): entry=311 zone=b3 dropped-fork[_NodeBackupSpec|_record_host_pool_evictions|_build_node_backup_spec|_backup_specs|_merge_backup_transfers] regions=1,2,3,4,5 dossier=replant/python_sglang_srt_mem_cache_unified_radix_cache.py.ours-dropped.txt (55248B)
 from __future__ import annotations
 
 import atexit
@@ -399,6 +398,11 @@ class UnifiedRadixCache(BasePrefixCache):
         # since a gloo send only completes once the next rank posts its recv.
         self.pp_sync_window = max(1, params.pp_size + params.pp_async_batch_depth)
         self.work_rounds: deque[list[torch.distributed.Work]] = deque([[]])
+        # Entry-199/218 batched write-through backup: BackupKV actions queue and
+        # merge at flush (the one-fence writing_check rule). merge-#7 B3: the
+        # assignment was dropped by take-upstream while the BackupKV reader
+        # survived -- every real cache-action backup AttributeErrors.
+        self._batched_backup = envs.SGLANG_ENABLE_HICACHE_BATCHED_BACKUP.get()
 
         # HiCache D↔H defaults (overridden by init_hicache)
         self.cache_controller: Optional[HybridCacheController] = None
@@ -4230,21 +4234,31 @@ class UnifiedRadixCache(BasePrefixCache):
             # Hybrid pools (SWA / Mamba) are trailing-window aligned, so a
             # shortened recovery boundary may be invalid in storage; only
             # full-only models may truncate the prefix to fit host capacity.
-            allow_partial = not info.comp_xfers
+            # (Upstream #46970x rule, kept; entry-293's wait_full additionally
+            # keeps the span whole while a full-hit wait is parked. Re-planted
+            # at merge-#7 B3 over upstream's new start_owner sharding arms --
+            # the cadence block above already recomputes `expired`, but the
+            # merge lost the short-circuit that makes an expired head decline
+            # without re-entering the allocator.)
+            allow_partial = not wait_full and not info.comp_xfers
             rotation_base = self._prefetch_rotation_base(
                 info.anchor_node_id, info.prefetch_key
             )
-            host_indices, alloc_len = cc.allocate_storage_hit(
-                operation,
-                hit_tokens,
-                allow_partial=allow_partial,
-                min_tokens=self.prefetch_threshold if allow_partial else hit_tokens,
-                evict_host=self.evict_host,
-                start_owner=(
-                    rotation_base + operation.storage_start // self.page_size
-                    if rotation_base is not None
-                    else None
-                ),
+            host_indices, alloc_len = (
+                (None, hit_tokens)
+                if expired
+                else cc.allocate_storage_hit(
+                    operation,
+                    hit_tokens,
+                    allow_partial=allow_partial,
+                    min_tokens=self.prefetch_threshold if allow_partial else hit_tokens,
+                    evict_host=self.evict_host,
+                    start_owner=(
+                        rotation_base + operation.storage_start // self.page_size
+                        if rotation_base is not None
+                        else None
+                    ),
+                )
             )
             if host_indices is None:
                 retries = getattr(operation, "host_capacity_retries", 0)
@@ -4340,6 +4354,18 @@ class UnifiedRadixCache(BasePrefixCache):
                 if info is None:
                     if hit_tokens > 0:
                         self.discard_storage_prefetch_accounting(request)
+                    continue
+                if info.operation is not operation:
+                    # A late query from a revoked attempt must not retire or
+                    # change the accounting of its replacement. (merge-#7 B3
+                    # re-plant, entry-293's cancellation hardening; retries
+                    # retain the request handle but replace the operation.)
+                    continue
+                if self.storage_unavailable:
+                    # Degraded: nothing rank-agreed can settle here; retire the
+                    # attempt and release its pending turn.
+                    self._account_prefetch_outcome(operation, revoked=True)
+                    self.revoke_pending_prefetch(request)
                     continue
                 self._record_storage_swa_gap(operation)
                 if hit_tokens > 0:
@@ -5154,6 +5180,126 @@ class UnifiedRadixCache(BasePrefixCache):
                 "HiCache storage worker thread(s) exited on this rank: "
                 + ", ".join(dead)
             )
+
+    def _deferred_ready_sync_group(self):
+        """The dedicated group, or None when the plain synchronous path applies."""
+        state = getattr(self, "_hcs_state", None)
+        if state and self.enable_storage:
+            # A storage backend was attached at runtime. Its queues are drained
+            # only on the synchronous path, so settle the in-flight sync and
+            # fall back for good; attach runs in the same step on every rank.
+            self._consume_deferred_ready_sync()
+            self._hcs_state = False
+            logger.warning(
+                "--hicache-async-ready-sync: storage backend attached; the "
+                "ready-count sync is synchronous from now on"
+            )
+            return None
+        if state is not None:
+            return state or None
+        self._hcs_state = False
+        ctx = get_context()
+        if not (
+            ctx.is_config_namespace_published("memory")
+            and get_memory().hicache_async_ready_sync
+        ):
+            # No published server config (a CPU fixture, a bare cache in a
+            # two-rank test): nothing opted in, so the plain synchronous path
+            # applies. Production publishes before any cache is built.
+            # (merge-#7 B3 re-plant, entries 294/306/311/325: take-upstream
+            # dropped this whole family while check_hicache_events kept
+            # calling it -- every opted-in boot AttributeErrors per step.)
+            return None
+        cc = self.cache_controller
+        cp = self.attn_cp_group
+        group = self.attn_tp_group if self.attn_tp_group is not None else self.tp_group
+        reason = None
+        if cc is None or self.linker is not None:
+            reason = "no host cache controller"
+        elif self.pp_size > 1:
+            reason = "pipeline parallelism"
+        elif self.enable_storage or self.host_memory_mode != "cache":
+            reason = "a storage backend / buffer-only host memory"
+        elif cp is not None and torch.distributed.get_world_size(group=cp) > 1:
+            reason = "attention context parallelism"
+        elif group is None or torch.distributed.get_world_size(group=group) <= 1:
+            reason = "a single attention rank"
+        if reason is not None:
+            logger.warning(
+                "--hicache-async-ready-sync: not applied (%s); the ready-count "
+                "sync stays synchronous",
+                reason,
+            )
+            return None
+        ranks = torch.distributed.get_process_group_ranks(group)
+        self._hcs_state = torch.distributed.new_group(
+            ranks, backend="gloo", use_local_synchronization=True
+        )
+        self._hcs_pending = None
+        logger.info(
+            "--hicache-async-ready-sync: deferred ready-count sync on its own "
+            "gloo group over ranks %s",
+            ranks,
+        )
+        return self._hcs_state
+
+    def _drop_deferred_ready_sync(self) -> None:
+        pending = getattr(self, "_hcs_pending", None)
+        if pending is not None:
+            pending[0].wait()
+        self._hcs_pending = None
+
+    @staticmethod
+    def _deferred_consume_count(queue, snapshot, agreed: int) -> int:
+        """How many acks to pop from the head of ``queue`` now: up to and
+        including the agreed last ready ack of step N (``snapshot[agreed - 1]``),
+        or 0 if a blocking drain consumed it in between."""
+        if agreed <= 0:
+            return 0
+        target = snapshot[agreed - 1]
+        for i, ack in enumerate(queue):
+            if ack is target:
+                return i + 1
+        return 0
+
+    def _consume_deferred_ready_sync(self) -> None:
+        pending = getattr(self, "_hcs_pending", None)
+        if pending is None:
+            return
+        cc = self.cache_controller
+        work, counts, write_snap, load_snap = pending
+        self._hcs_pending = None
+        work.wait()
+        write_n, load_n, digest_min, neg_digest_max = map(int, counts.tolist())
+        assert digest_min == -neg_digest_max, (
+            "write_back duplicate-reclaim victims diverged across TP ranks"
+        )
+        self.writing_check(
+            finish_count=self._deferred_consume_count(
+                cc.ack_write_queue, write_snap, write_n
+            )
+        )
+        self.loading_check(
+            finish_count=self._deferred_consume_count(
+                cc.ack_load_queue, load_snap, load_n
+            )
+        )
+
+    def _check_hicache_events_deferred(self, group) -> None:
+        cc = self.cache_controller
+        self._consume_deferred_ready_sync()
+        write_snap = cc.ack_write_queue[: self._count_ready_acks(cc.ack_write_queue)]
+        load_snap = cc.ack_load_queue[: self._count_ready_acks(cc.ack_load_queue)]
+        digest = self.tree_core.write_back_duplicate_reclaim_digest
+        counts = torch.tensor(
+            [len(write_snap), len(load_snap), digest, -digest],
+            dtype=torch.int64,
+            device="cpu",
+        )
+        work = torch.distributed.all_reduce(
+            counts, op=torch.distributed.ReduceOp.MIN, group=group, async_op=True
+        )
+        self._hcs_pending = (work, counts, write_snap, load_snap)
 
     def check_hicache_events(self) -> None:
         """Called per scheduler step to poll async HiCache events."""
