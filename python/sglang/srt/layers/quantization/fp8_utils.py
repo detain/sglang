@@ -1,4 +1,3 @@
-# TODO(merge7): entry=313 zone=b5 dropped-fork[is_flashinfer_b12x|_flashinfer_b12x_requirements_met|mxfp8_sf_swizzle_128x4|transform_scale_ue8m0|per_block_cast_to_fp8] regions=1 dossier=replant/python_sglang_srt_layers_quantization_fp8_utils.py.ours-dropped.txt (17127B)
 from __future__ import annotations
 
 import logging
@@ -3299,7 +3298,10 @@ def apply_fp8_linear_deterministic(
         block_size_k=128,
         use_heuristic=False,
         num_warps=4,
-        num_stages=3,
+        # Fork SM12x deterministic stage count (#44861-5a lineage): the
+        # merged window value 3 belongs to upstream's own hardware targets;
+        # the Max-Q batch-invariance contract pinned 2.
+        num_stages=2,
     )
     return output.view(*output_shape)
 

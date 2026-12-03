@@ -461,6 +461,12 @@ class TestWeightPreparation(_PatchHelper):
     def _stub_layer_and_method(self, backend):
         """A serialized NVFP4 MoE layer that has gone through the loader."""
         method = object.__new__(modelopt.ModelOptNvFp4FusedMoEMethod)
+        # #45520-final per-layer form: the runner AND the guards follow ONE
+        # resolution stored on the instance. The named backends these cases
+        # exercise stand for operator-explicit choices, so the implicit-
+        # cutlass checkpoint guards do not apply to the stub.
+        method._moe_runner_backend = backend
+        method._implicit_cutlass = False
         method.enable_flashinfer_trtllm_moe = False
         method.quant_config = SimpleNamespace(
             is_checkpoint_nvfp4_serialized=True,

@@ -1,4 +1,3 @@
-# TODO(merge7): entry=313 zone=b5 dropped-fork[1-hunks] regions=1 dossier=replant/python_sglang_srt_layers_quantization_mxfp4.py.ours-dropped.txt (742B)
 # SPDX-FileCopyrightText: Copyright (c) 2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 # SPDX-License-Identifier: Apache-2.0
@@ -785,7 +784,9 @@ class Mxfp4MoEMethod(FusedMoEMethodBase):
             return
 
         if self.use_deep_gemm_w4a8 or self.use_mega_moe:
-            from deep_gemm import transform_sf_into_required_layout
+            from sglang.srt.layers.deep_gemm_wrapper import (
+                transform_sf_into_required_layout,
+            )
 
             # Packed fp4 (e2m1 x2 per byte) weights: DeepGEMM expects int8.
             layer.w13_weight.data = layer.w13_weight.data.view(torch.int8)

@@ -1,4 +1,3 @@
-# TODO(merge7): entry=313 zone=b5 dropped-fork[auto_enabled] regions=1 dossier=replant/python_sglang_srt_layers_moe_moe_runner_deep_gemm_sm120.py.ours-dropped.txt (1148B)
 """SM120-specific DeepGEMM MoE path.
 
 Consumer Blackwell's DeepGEMM contiguous grouped GEMM takes standard-layout
@@ -30,6 +29,31 @@ _is_sm120 = is_sm120_supported()
 # Above this the standard path uses the contiguous grouped GEMM; the masked
 # layout's [num_local_experts, capacity, k] transients OOM at prefill sizes.
 _STANDARD_CONTIG_MIN_TOKENS = 1024
+
+
+def is_supported() -> bool:
+    """Whether the SM120 contiguous implementation is available.
+
+    Off SM120 the shared masked path is correct, so this is vacuously true;
+    on SM120 it reports whether the contiguous implementation is present.
+    """
+    if not _is_sm120:
+        return True
+    from sglang.srt.layers import deep_gemm_wrapper
+
+    return bool(deep_gemm_wrapper.ENABLE_JIT_DEEPGEMM)
+
+
+def auto_enabled() -> bool:
+    """Whether ``--moe-runner-backend auto`` may resolve to this path.
+
+    Stricter than ``is_supported()``: restricted to SM120 proper (not
+    SM121/GB10, which the wrapper's contiguous-API probe does not cover)
+    with the installed deep_gemm exposing the grouped contiguous GEMM.
+    """
+    from sglang.srt.utils import get_device_sm
+
+    return get_device_sm() == 120 and is_supported()
 
 
 def use_swizzle() -> bool:

@@ -1,4 +1,3 @@
-# TODO(merge7): entry=313 zone=b5 ALL-1-regions took UPSTREAM (1 carried fork hunks; git auto-context duplicated fork-vs-upstream identical params (w2_block_shape / enable_linear_lossless_verify lineage) -- unions would not compile, dossier=replant/python_sglang_srt_layers_moe_moe_runner_triton_utils_fused_moe.py.ours-dropped.txt (4970B)
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 # Adapted from https://github.com/vllm-project/vllm/blob/a6221a144af772fd1a68fe7e627935dc53e81738/vllm/model_executor/layers/fused_moe/fused_moe.py

@@ -1,4 +1,3 @@
-# TODO(merge7): entry=313 zone=b5 dropped-fork[kv_cache_quant_algo|get_supported_act_dtypes|get_scaled_act_names|weight_block_size|from_config] regions=1,2 dossier=replant/python_sglang_srt_layers_quantization_compressed_tensors_compressed_tensors.py.ours-dropped.txt (15900B)
 # Adapted from https://github.com/vllm-project/vllm/tree/main/vllm/model_executor/layers/quantization/compressed_tensors
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
@@ -1380,13 +1379,27 @@ class CompressedTensorsConfig(QuantizationConfig):
         # Will be empty for models with only sparsity
         if self.target_scheme_map:
             if matched_target is None:
-                matched_target = find_matched_target(
-                    layer_name=layer_name,
-                    module=layer,
-                    targets=self.target_scheme_map.keys(),
-                    fused_mapping=self.packed_modules_mapping,
-                    scheme_key=self._loaded_scheme_key,
-                )
+                if is_mtp_layer_name(layer_name):
+                    # MTP/NEXTN draft heads are outside the HF model graph traced by
+                    # llm-compressor and are typically stored unquantized without being
+                    # listed in ignore. Only quantize an MTP layer when a target
+                    # explicitly matches its layer name or unfused shard names; do not
+                    # fall back to generic module-type targets like Linear or FusedMoE.
+                    matched_target = find_matched_target_by_name(
+                        layer_name=layer_name,
+                        targets=self.target_scheme_map.keys(),
+                        fused_mapping=self.packed_modules_mapping,
+                    )
+                    if matched_target is None:
+                        return None
+                else:
+                    matched_target = find_matched_target(
+                        layer_name=layer_name,
+                        module=layer,
+                        targets=self.target_scheme_map.keys(),
+                        fused_mapping=self.packed_modules_mapping,
+                        scheme_key=self._loaded_scheme_key,
+                    )
 
             return self.target_scheme_map[matched_target]
 

@@ -1,4 +1,3 @@
-# TODO(merge7): entry=313 zone=b5 dropped-fork[weight_scale_inv_swizzled|_tp_refined_moe_block_sizes|_refined_block_scale_loader|load|weight_loader] regions=1,2,3,4,5,6,7 dossier=replant/python_sglang_srt_layers_quantization_fp8.py.ours-dropped.txt (21705B)
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 # Adapted from https://github.com/vllm-project/vllm/blob/v0.6.4.post1/vllm/model_executor/layers/quantization/fp8.py
@@ -2073,7 +2072,9 @@ class Fp8MoEMethod(FusedMoEMethodBase):
             scale_init = torch.zeros if scale_dtype == torch.uint8 else torch.ones
             w13_block_n, w13_block_k = weight_block_size
             w2_block_n, w2_block_k = w2_weight_block_size
-            # A blockwise tail keeps one merged w13 grid of ceil(2 * I / block_n) rows.
+            # A blockwise tail keeps one merged w13 grid of ceil(2 * I / block_n)
+            # rows; the fork's TP-refined block sizes key the w13 grid, not the
+            # (w13-n, w2-k) pair the divisibility checks use.
             w13_scale_rows = (
                 (w13_num_shards * intermediate_size_per_partition + w13_block_n - 1)
                 // w13_block_n
@@ -3445,6 +3446,7 @@ class Fp8MoEMethod(FusedMoEMethodBase):
         if (
             moe_runner_backend.is_flashinfer_cutlass()
             or moe_runner_backend.is_flashinfer_cutedsl()
+            or moe_runner_backend.is_flashinfer_b12x_w4a16()
         ):
             # Neither runner has an fp8 MoE path; they get pinned globally for
             # NVFP4 experts on sm120, so run this layer's fp8 experts on triton.
@@ -3481,6 +3483,7 @@ class Fp8MoEMethod(FusedMoEMethodBase):
         if (
             configured_backend.is_flashinfer_cutlass()
             or configured_backend.is_flashinfer_cutedsl()
+            or configured_backend.is_flashinfer_b12x_w4a16()
         ):
             logger.info(
                 "Fp8MoEMethod has no %s path; using triton for its fp8 experts.",
