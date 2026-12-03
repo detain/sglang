@@ -22,6 +22,10 @@ register_cpu_ci(est_time=2, suite="base-a-test-cpu")
 
 
 class _Req:
+    # Merged ReqList bookkeeping (move()/the lists stamp the owner; class
+    # attribute -- assigning the instance attr belongs to the lists' module).
+    owner_list = None
+
     def __init__(self):
         self.done = False
 
