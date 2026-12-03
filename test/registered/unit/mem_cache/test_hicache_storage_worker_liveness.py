@@ -57,6 +57,13 @@ def _controller(cls=HiCacheController):
     cc.extra_host_mem_release_queues = {}
     cc.prefetch_hits_sync_groups = []
     cc.prefetch_completion_sync_groups = []
+    # These suites pin the LOUD rank-local dead-worker exit. The merge-#7 B3
+    # resolution keeps it for storage_failure_policy="raise"; under the
+    # production default "disable" the dead worker instead flows through the
+    # rank-agreed health bit and every rank degrades L3 in the same tick
+    # (test_hicache_storage_sync_recovery._dead_worker_body pins that arm).
+    # def-surface mirror, entries 311/325 discipline.
+    cc.storage_failure_policy = "raise"
     # The sidecar ack reduce agrees the host-pool names once per group set.
     cc._host_pool_schemas = []
     if cls is HybridCacheController:
