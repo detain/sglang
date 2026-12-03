@@ -11,6 +11,10 @@ from sglang.srt.managers.scheduler_components.batch_result_processor import (
 from sglang.srt.managers.scheduler_components.logprob_result_processor import (
     SchedulerLogprobResultProcessor,
 )
+from sglang.srt.managers.scheduler_components.request_list import (
+    KeyedReqList,
+    ListKind,
+)
 from sglang.srt.managers.utils import GenerationBatchResult
 from sglang.srt.runtime_context import get_context
 from sglang.test.ci.ci_register import register_cpu_ci
@@ -62,6 +66,9 @@ def _make_processor(case) -> SchedulerBatchResultProcessor:
         ),
         output_streamer=Mock(),
         beam_coordinator=Mock(),
+        # Ctor shape follows the merged class (upstream #53192 prefill-launched
+        # tracking; every row this test decodes is already launched).
+        prefill_launched_reqs=KeyedReqList(ListKind.PREFILL_LAUNCHED),
         abort_request=lambda *args, **kwargs: None,
     )
 
@@ -112,6 +119,13 @@ def _make_decode_batch(reqs):
         return_logprob=True,
         spec_algorithm=SimpleNamespace(is_none=lambda: True),
         batch_size=lambda: len(reqs),
+        # Merged #50106-era: the decode flow branches on the batch's forward
+        # mode before reading result rows; every row here decodes.
+        forward_mode=SimpleNamespace(
+            is_decode=lambda: True,
+            is_extend=lambda: False,
+            is_mixed=lambda: False,
+        ),
         # #49019-era: the result loop folds the relay selection via the batch's
         # forward iteration id.
         forward_iter=1,
@@ -129,11 +143,15 @@ class TestNormalizeDecodeOutputsMixedTokenIdsLogprob(CustomTestCase):
         )
 
         next_token_ids, next_token_logprobs = processor._normalize_decode_outputs(
-            batch=_make_decode_batch([_make_decode_req(token_ids_logprob=[151645])]),
+            batch=_make_decode_batch(
+                [
+                    _make_decode_req(token_ids_logprob=[151645]),
+                    _make_decode_req(token_ids_logprob=None),
+                ]
+            ),
             result=result,
             still_in_batch_rows=[True, True],
             logits_output=logits_output,
-            next_token_ids=torch.tensor([5, 6]),
         )
 
         self.assertEqual(next_token_ids, [[5], [6]])

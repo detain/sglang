@@ -1,5 +1,4 @@
 # TODO(merge7): entry=314 zone=b2 D-MODIFY/DELETE test_schedule_batch_req_pool_indices.py pruned by upstream; fork-only cases [TestFilterBatchReqsToExclude|_make_filter_req|test_filter_batch_excludes_specified_and_finished_reqs|TestHf3fsRankMetadataSet] -> dossier replant/test_registered_unit_managers_test_schedule_batch_req_pool_indices.py.ours-dropped.txt; re-home in B2
-# TODO(merge7): entry=312 zone=b4 dropped-fork[3-hunks] regions=1,2,3 dossier=replant/python_sglang_srt_managers_schedule_batch.py.ours-dropped.txt (4236B)
 from __future__ import annotations
 
 from sglang.srt.runtime_context import (
@@ -675,11 +674,15 @@ class ScheduleBatch(ScheduleBatchDisaggregationDecodeMixin):
     def grammar_needs_sync(self) -> bool:
         """Whether a spec algorithm that cannot advance the grammar FSM inside
         verify() needs this batch's result processed before the next schedule."""
-        return (
-            self.has_grammar
-            and not self.spec_algorithm.is_none()
-            and not self.spec_algorithm.supports_sampling_barrier()
-        )
+        if not self.has_grammar or self.spec_algorithm.is_none():
+            return False
+
+        # Mixed batches skip verify(), so sync grammar before building the next
+        # mask (stack PR #40458; upstream never took it).
+        if self.forward_mode.is_mixed():
+            return any(req.grammar is not None for req in self.decoding_reqs or ())
+
+        return not self.spec_algorithm.supports_sampling_barrier()
 
     def custom_logit_processor_needs_sync(self, *, mixed_chunk: bool) -> bool:
         """Custom logit processors at verify read req.output_ids, which only
@@ -1813,7 +1816,7 @@ class ScheduleBatch(ScheduleBatchDisaggregationDecodeMixin):
                 for i in range(len(self.reqs))
                 if not self.reqs[i].finished()
                 and not beam_launch_complete(self.reqs[i])
-                and self.reqs[i] not in reqs_to_exclude
+                and id(self.reqs[i]) not in reqs_to_exclude_ids
             ]
 
         if keep_indices is None or len(keep_indices) == 0:

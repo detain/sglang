@@ -1,4 +1,3 @@
-# TODO(merge7): entry=312 zone=b4 dropped-fork[2-hunks] regions=1,2 dossier=replant/python_sglang_srt_managers_scheduler_components_metrics_reporter.py.ours-dropped.txt (3726B)
 from __future__ import annotations
 
 import dataclasses
@@ -30,6 +29,7 @@ from sglang.srt.observability.forward_pass_metrics import (
     WelfordAccumulator,
     wrap_forward_with_fpm,
 )
+from sglang.srt.observability.hicache_pool_stats import collect_host_pool_stats
 from sglang.srt.observability.metrics_collector import (
     DPCooperationInfo,
     QueueCount,
@@ -1228,7 +1228,24 @@ class SchedulerMetricsReporter:
         if not self.scheduler.enable_hierarchical_cache:
             return
 
-        host_pool = getattr(self.scheduler.tree_cache, "full_kv_pool_host", None)
+        # Per-pool occupancy of a hybrid model's host tier (UnifiedRadixCache
+        # sets host_pool_group; other caches leave the dicts empty).
+        tree_cache = self.scheduler.tree_cache
+        host_pool_group = getattr(tree_cache, "host_pool_group", None)
+        if host_pool_group is not None:
+            # Sidecar pools reuse another pool's host indices; no series.
+            used, total = collect_host_pool_stats(
+                host_pool_group,
+                derived_pools=[
+                    spec.pool_name for spec in tree_cache.sidecar_pool_specs
+                ],
+            )
+            self.stats.hicache_host_pool_used_tokens = used
+            self.stats.hicache_host_pool_total_tokens = total
+
+        host_pool = getattr(
+            self.scheduler.tree_cache, "token_to_kv_pool_host", None
+        ) or getattr(self.scheduler.tree_cache, "full_kv_pool_host", None)
         assert host_pool is not None, "Host pool not found"
         host_total = host_pool.logical_size
         self.stats.hicache_host_used_tokens = host_total - host_pool.available_size()

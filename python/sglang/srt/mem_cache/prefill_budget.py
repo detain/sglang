@@ -1,4 +1,3 @@
-# TODO(merge7): entry=312 zone=b4 dropped-fork[1-hunks] regions=1 dossier=replant/python_sglang_srt_mem_cache_prefill_budget.py.ours-dropped.txt (1769B)
 # Copyright 2026 SGLang Team
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -258,21 +257,25 @@ class PrefillBudget:
         return True
 
     def available_chunk_tokens(self, chunk_limit: int) -> int | None:
-        # #46643 fix(1) re-plant (merge-#6 B3, stack entry 311): a continuing
-        # chunk caps at the KV alloc_extend can really get (it over-asks one
-        # page) and DEFERS (None) instead of forcing a full chunk; upstream's
-        # CP-shard clamp rides the same ceiling.
+        # #46643 fix(1) re-plant (merge-#6 B3, stack entry 311; merge-#7 B4
+        # re-plant onto #44823's park epilogue): a continuing chunk caps at the
+        # KV alloc_extend can really get (it over-asks one page); upstream's
+        # #46643 is STILL open -- zero commits mention it in
+        # eb73a50b1d..c36527af51 -- so the free cap is not subsumed. #44823's
+        # deliberate "park rather than take running decodes' headroom" verdict
+        # replaces the old progress-with-free-KV fallback; keep the defer.
         free = self._available_and_evictable() - self.current_offset - self.page_size
         free = free // self.page_size * self.page_size
         available_tokens = int(self.remaining_total)
         if is_cp_sharded_padded():
             available_tokens = get_cp_sharded_padded_available_tokens(available_tokens)
-        available = min(
-            chunk_limit,
-            available_tokens,
-        )
+        available = min(chunk_limit, available_tokens, free)
         # Park the continuation rather than take running decodes' headroom.
         return available if available > 0 else None
+
+    # merge-#7 B4 marker consumed above: the fork's free-cap hunks are RE-PLANTED
+    # onto the merged base; #44823's park epilogue was taken (it intentionally
+    # re-evaluated the defer-vs-progress half of the entry-311 re-plant).
 
     def fit_chunk(
         self,

@@ -20,6 +20,7 @@ import torch
 from sglang.srt.disaggregation.mode import DisaggregationMode
 from sglang.srt.managers.schedule_policy import AddReqResult
 from sglang.srt.managers.scheduler import Scheduler
+from sglang.srt.managers.scheduler_components.request_list import move
 from sglang.srt.mem_cache.base_prefix_cache import (
     IncLockRefResult,
     MambaCowAllocError,
@@ -76,6 +77,8 @@ class _Req(SimpleNamespace):
     # The scheduler keeps admitted requests in a set.
     __eq__ = object.__eq__
     __hash__ = object.__hash__
+    # Merged ReqList bookkeeping: move()/the lists stamp the owning list.
+    owner_list = None
 
 
 def _req():
@@ -110,14 +113,23 @@ def _scheduler(*, is_hybrid_ssm: bool) -> Scheduler:
         buffer_pipeline=None,
         req_to_token_pool=SimpleNamespace(),
     )
-    s.waiting_queue.join([_req()])
-    s.chunked_req = None
+    move([_req()], s.waiting_queue)
+    # Merged: chunked_req is a read-only view over the chunked_reqs list that
+    # empty_request_lists already installed (empty => None).
     s.min_free_slots_delayer = None
     s.request_retirer = MagicMock()
     s.invariant_checker = MagicMock()
     s.get_num_allocatable_reqs = lambda *args, **kwargs: 1
     s.policy = MagicMock()
     s.policy.calc_priority.side_effect = lambda q, *a, **k: list(q)
+    # Plain queue scan: bounded policy is not part of these rounds.
+    s.policy._bounded_active = False
+    # Merged admission surface: the budget scales down the chunk only when the
+    # policy computes one; these rounds have none.
+    s.policy.prefill_token_budget.return_value = None
+    s.truncation_align_size = None
+    # Merged post-loop plan assembly admits the batch's sampling params.
+    s.sampling_params_pool = MagicMock()
     s.chunked_prefill_size = 4096
     s.enable_dynamic_chunking = False
     s.tp_worker = SimpleNamespace(

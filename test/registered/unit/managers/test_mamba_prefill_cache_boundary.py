@@ -87,6 +87,10 @@ class OverlapHarness:
         # ingest_requests (the #47716 loop entry).
         pass
 
+    def tick_elastic_scale(self):
+        # Elastic-scale loop tick; the harness runs no elastic membership.
+        pass
+
     def should_process_last_batch_early(self, last_batch):
         # Re-anchored from the deleted is_disable_overlap_for_batch stub onto
         # #47716's seam: the sync flag forces early processing once a last
