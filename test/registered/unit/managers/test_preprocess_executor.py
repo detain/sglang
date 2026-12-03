@@ -94,7 +94,9 @@ class TestPreprocessExecutor(CustomTestCase):
             self.tokenizer.release_long.set()
             return await task
 
-        input_ids, _ = asyncio.run(run())
+        # MERGE-7 cascade: _tokenize_texts grew the upstream special_tokens_mask
+        # third return; unpack follows (test teeth unchanged).
+        input_ids, _, _ = asyncio.run(run())
         self.assertEqual(input_ids, [1], "tokenization blocked the event loop")
 
     def test_chat_conversion_keeps_event_loop_responsive(self):
@@ -161,7 +163,9 @@ class TestPreprocessExecutor(CustomTestCase):
             self.tokenizer.release_long.set()
             return await short_task
 
-        self.assertEqual(asyncio.run(run()), ([1], None))
+        # MERGE-7 cascade: _tokenize_texts grew the upstream special_tokens_mask
+        # third return (None for a plain prompt).
+        self.assertEqual(asyncio.run(run()), ([1], None, None))
         self.assertEqual(self.tokenizer.finished, [LONG_PROMPT, SHORT_PROMPT])
 
     def test_jobs_never_borrow_the_event_loops_backend(self):

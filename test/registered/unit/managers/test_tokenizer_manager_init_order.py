@@ -89,7 +89,9 @@ class TestRouterRegistrationBootOrder(CustomTestCase):
             scheduler_input_ipc_name=addrs[1],
             detokenizer_ipc_name=addrs[2],
             nccl_port=0,
-            rpc_ipc_name=addrs[3],
+            # MERGE-7 cascade: upstream's Python-gRPC-bridge removal dropped
+            # PortArgs.rpc_ipc_name; the stub follows (no fork code reads it --
+            # this file's line 92 was the last reference in the tree).
             metrics_ipc_name=addrs[3],
             tokenizer_worker_ipc_name=addrs[4] if multi else None,
             decoupled_spec_ipc_config=None,

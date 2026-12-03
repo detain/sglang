@@ -9,7 +9,7 @@ import pytest
 import torch
 
 import sglang.srt.speculative.eagle_utils as eagle
-from sglang.srt.managers.schedule_batch import ReqKvInfo
+from sglang.srt.managers.req import ReqKvInfo
 
 
 @pytest.mark.parametrize("bs", [0, 1, 3, 128])

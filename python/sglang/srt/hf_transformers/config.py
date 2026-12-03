@@ -263,7 +263,11 @@ class HfModelConfigParser(ModelConfigParserBase):
             except ValueError as e:
                 import json
                 import os
-                from transformers import PretrainedConfig
+                # MERGE-7 CASCADE: the local import lived at this spot inside
+                # HfModelConfigParser.parse (upstream's Kev pointer-adapter branch,
+                # moved here by this window's auto-merge), which made PretrainedConfig
+                # FUNCTION-LOCAL and UnboundLocalError'd parse's first statement (line 243).
+                # The module-level import (line 20) is the binding; the branch below uses it.
                 from huggingface_hub import hf_hub_download
 
                 cfg_file = None
