@@ -1,3 +1,4 @@
+# TODO(merge7): entry=313 zone=b5 KEEP-FORK-WHOLE-FILE (pure stage-2 blob) -- prod model qwen4_exp carries the fork +848 lines (PLE staging, direct-decode, ngram-router re-homes, entries 313/314); upstream +193 window delta folds from dossier replant/python_sglang_srt_models_qwen4_exp.py.theirs.txt; B5 wave.
 """Inference-only Qwen4-Exp (text + VL) on the Qwen3.5 backbone."""
 
 import math

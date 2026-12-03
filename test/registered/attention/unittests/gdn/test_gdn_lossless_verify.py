@@ -1,4 +1,4 @@
-"""Lossless GDN tuple verify (--enable-linear-lossless-verify).
+"""Lossless GDN tuple verify.
 
 Target-verify keeps each draft step's (u, k, g) tuple instead of a full
 [HV, V, K] state snapshot, and the commit replays the accepted prefix. Every
@@ -12,7 +12,7 @@ import unittest
 
 import torch
 
-from sglang.kernels.ops.attention.fla.fused_sigmoid_gating_recurrent import (
+from sglang.kernels.ops.attention.linear.fused_sigmoid_gating_recurrent import (
     fused_sigmoid_gating_delta_rule_update,
 )
 from sglang.srt.configs.mamba_utils import (
@@ -22,6 +22,7 @@ from sglang.srt.configs.mamba_utils import (
 )
 from sglang.srt.environ import envs
 from sglang.srt.layers.attention import hybrid_linear_attn_backend as hlab
+from sglang.srt.layers.attention.mamba.mamba2_metadata import ForwardStateSlots
 from sglang.srt.mem_cache.memory_pool import (
     MambaPool,
     get_tensor_size_bytes,
@@ -31,7 +32,8 @@ from sglang.test.ci.ci_register import register_amd_ci, register_cuda_ci
 from sglang.test.test_utils import CustomTestCase
 
 register_cuda_ci(est_time=40, stage="base-b", runner_config="1-gpu-large")
-register_amd_ci(est_time=60, suite="stage-b-test-1-gpu-large-amd")
+register_amd_ci(est_time=60, suite="base-b-test-1-gpu-large-amd")
+register_amd_ci(est_time=40, suite="base-b-test-1-gpu-small-amd-mi35x")
 
 DEVICE = "cuda"
 NUM_LAYERS = 2
@@ -42,8 +44,10 @@ MAMBA_SLOTS = 12
 SLOTS = [3, 0, 7, 5, 9]
 TRACK_SLOTS = [10, 11, 1, 2, 4]
 N = len(SLOTS)
+ALL_ROWS = list(range(N))
 # (k-heads, v-heads) per TP rank: Qwen3.6-35B-A3B at TP=1, and the shape that
-# selects the gfx950-specific verify launch config on ROCm.
+# selects the gfx950-specific verify launch config on ROCm (one tile for a
+# single request, another for a batch).
 HEADS = [(16, 32), (4, 16)]
 
 
@@ -95,9 +99,9 @@ def _fill(pools, seed):
             phys.copy_(rand_like(phys))
 
 
-def _inputs(d, h, hv, seed):
+def _inputs(d, h, hv, seed, n=N):
     gen = torch.Generator(device=DEVICE).manual_seed(seed)
-    t = N * d
+    t = n * d
 
     def rand(*shape):
         return torch.randn(*shape, generator=gen, device=DEVICE)
@@ -116,10 +120,11 @@ def _inputs(d, h, hv, seed):
     ]
 
 
-def _verify(pool, inputs, d, rows):
-    """GDNAttnBackend.forward_extend's target-verify call, for every layer."""
-    slots = torch.tensor(SLOTS, dtype=torch.int32, device=DEVICE)
-    cu = torch.arange(0, N * d + 1, d, dtype=torch.int32, device=DEVICE)
+def _verify(pool, inputs, d, rows, sel=ALL_ROWS):
+    """GDNAttnBackend.forward_extend's target-verify call, for every layer, on
+    the verify rows ``sel``."""
+    slots = torch.tensor([SLOTS[i] for i in sel], dtype=torch.int32, device=DEVICE)
+    cu = torch.arange(0, len(sel) * d + 1, d, dtype=torch.int32, device=DEVICE)
     outs = []
     for layer, x in enumerate(inputs):
         lc = pool.mamba_cache.at_layer_idx(layer)
@@ -145,25 +150,18 @@ def _verify(pool, inputs, d, rows):
     return outs
 
 
-def _commit(pool, last, track_idx, track_steps, req_pool_indices=None):
+def _commit(pool, last, track_idx, track_steps, req_pool_indices=None, sel=ALL_ROWS):
     """Drive the real commit hook with a minimal stand-in for the backend."""
-    slots = torch.tensor(SLOTS, dtype=torch.int64, device=DEVICE)
-    slot_of_req = torch.full((64,), -1, dtype=torch.int64, device=DEVICE)
-    if req_pool_indices is not None:
-        slot_of_req[req_pool_indices] = slots
-    req_pool = types.SimpleNamespace(
+    slots = torch.tensor([SLOTS[i] for i in sel], dtype=torch.int64, device=DEVICE)
+    state_pool = types.SimpleNamespace(
         get_speculative_mamba2_params_all_layers=lambda: pool.mamba_cache,
-        get_mamba_indices=lambda r: slot_of_req[r],
-        mamba_pool=types.SimpleNamespace(replayssm_is_kda=False),
-        short_conv_pool=types.SimpleNamespace(
-            conv_state=None, intermediate_conv_state=None
-        ),
-        ngram_pool=types.SimpleNamespace(context=None, intermediate_context=None),
+        replayssm_is_kda=False,
     )
+    # No PLE side-state parts are bound.
+    layer_router = types.SimpleNamespace(part_view=lambda part: None)
     linear = types.SimpleNamespace(
-        _translate_mamba_indices=lambda x: x,
-        forward_metadata=types.SimpleNamespace(mamba_cache_indices=slots),
-        req_to_token_pool=req_pool,
+        state_pool=state_pool,
+        token_to_kv_pool=types.SimpleNamespace(layer_router=layer_router),
         accept_lens_pool=None,
         verify_intermediate_state_indices=torch.arange(
             N + 1, dtype=torch.int32, device=DEVICE
@@ -180,11 +178,14 @@ def _commit(pool, last, track_idx, track_steps, req_pool_indices=None):
         mamba_steps_to_track=track_steps,
         model=None,
         req_pool_indices=req_pool_indices,
+        # The slots the verify forward resolved; track_idx is already physical.
+        state_slots=ForwardStateSlots(slots, track_idx),
     )
 
 
-def _accept_pattern(d):
-    """Every accepted length (none, one, half, all) plus track crossings."""
+def _accept_pattern(d, sel=ALL_ROWS):
+    """Every accepted length (none, one, half, all) plus track crossings, for
+    the verify rows ``sel``."""
     last = torch.tensor(
         [0, d - 1, min(1, d - 1), d // 2, -1], dtype=torch.int64, device=DEVICE
     )
@@ -193,29 +194,28 @@ def _accept_pattern(d):
     )
     track = torch.minimum(track, last)
     track_idx = torch.tensor(TRACK_SLOTS, dtype=torch.int64, device=DEVICE)
-    return last, track, track_idx
+    return last[sel], track[sel], track_idx[sel]
 
 
-@unittest.skipIf(not torch.cuda.is_available(), "CUDA is required")
 class TestGdnLosslessVerify(CustomTestCase):
-    def _run_pair(self, d, h, hv, ssm_dtype, seed, pp_rows=False):
+    def _run_pair(self, d, h, hv, ssm_dtype, seed, pp_rows=False, sel=ALL_ROWS):
         spec_slots = 8 if pp_rows else N
         stock = _pool(False, d, h, hv, ssm_dtype, spec_slots)
         lossless = _pool(True, d, h, hv, ssm_dtype, spec_slots)
         _fill([stock, lossless], seed)
         before = lossless.mamba_cache.temporal.clone()
-        inputs = _inputs(d, h, hv, seed + 1)
+        inputs = _inputs(d, h, hv, seed + 1, n=len(sel))
         if pp_rows:
-            req_rows = torch.tensor([4, 1, 6, 0, 2], device=DEVICE)
+            req_rows = torch.tensor([4, 1, 6, 0, 2], device=DEVICE)[sel]
             rows = req_rows.to(torch.int32)
         else:
             req_rows = None
             rows = torch.arange(N + 1, dtype=torch.int32, device=DEVICE)
-        outs_stock = _verify(stock, inputs, d, rows)
-        outs_lossless = _verify(lossless, inputs, d, rows)
-        last, track, track_idx = _accept_pattern(d)
-        _commit(stock, last, track_idx, track, req_rows)
-        _commit(lossless, last, track_idx, track, req_rows)
+        outs_stock = _verify(stock, inputs, d, rows, sel)
+        outs_lossless = _verify(lossless, inputs, d, rows, sel)
+        last, track, track_idx = _accept_pattern(d, sel)
+        _commit(stock, last, track_idx, track, req_rows, sel)
+        _commit(lossless, last, track_idx, track, req_rows, sel)
         torch.cuda.synchronize()
         return stock, lossless, outs_stock, outs_lossless, before, last, track_idx
 
@@ -272,6 +272,18 @@ class TestGdnLosslessVerify(CustomTestCase):
                     touched[track_idx[:3]] = True
                     t = lossless.mamba_cache.temporal
                     self.assertTrue(torch.equal(t[:, ~touched], before[:, ~touched]))
+
+    def test_bit_exact_single_request(self):
+        # A batch of one picks its own verify launch config on gfx950, so run
+        # every accept pattern as its own batch.
+        for h, hv in HEADS:
+            for d in (2, 4, 8):
+                for row in ALL_ROWS:
+                    with self.subTest(h=h, hv=hv, d=d, row=row):
+                        stock, lossless, outs_s, outs_l, *_ = self._run_pair(
+                            d, h, hv, torch.float32, seed=10 * d + h + row, sel=[row]
+                        )
+                        self._assert_identical(stock, lossless, outs_s, outs_l)
 
     def test_bf16_state_pool(self):
         # The tuples stay fp32, so a bf16 pool commits bf16(h_t) like the
@@ -395,6 +407,56 @@ class TestGdnLosslessVerify(CustomTestCase):
     def test_rejects_tree_verify(self):
         with self.assertRaises(ValueError):
             _pool(True, 4, 16, 32, torch.float32, topk=2)
+
+
+class TestLosslessVerifyDefault(CustomTestCase):
+    """The tuple verify is on wherever it is supported and off everywhere else."""
+
+    @staticmethod
+    def _enabled(*, gdn=True, spec=True, ragged="static", platform=None, **fields):
+        from sglang.srt import runtime_context as rc
+        from sglang.srt.mem_cache.kv_cache_configurator import KVCacheConfigurator
+
+        fake = types.SimpleNamespace(
+            hybrid_gdn_config=object() if gdn else None,
+            spec_algorithm=types.SimpleNamespace(is_none=lambda: not spec),
+        )
+        args = dict(speculative_eagle_topk=1, speculative_num_draft_tokens=4)
+        args.update(fields)
+        with (
+            rc.get_context().override_server_args(**args),
+            rc.override_platform(**(platform or dict(is_cuda=True, is_hip=False))),
+            envs.SGLANG_RAGGED_VERIFY_MODE.override(ragged),
+        ):
+            return KVCacheConfigurator._linear_lossless_verify_enabled(fake)
+
+    def test_on_for_linear_chain_triton_verify(self):
+        self.assertTrue(self._enabled())
+        self.assertTrue(self._enabled(platform=dict(is_cuda=False, is_hip=True)))
+        # An explicit Triton verify wins over a FlashInfer decode.
+        self.assertTrue(
+            self._enabled(
+                linear_attn_decode_backend="flashinfer",
+                linear_attn_verify_backend="triton",
+            )
+        )
+
+    def test_off_where_unsupported(self):
+        for name, kwargs in (
+            ("no speculative decoding", dict(spec=False)),
+            ("not GDN", dict(gdn=False)),
+            ("other platform", dict(platform=dict(is_cuda=False, is_hip=False))),
+            ("tree verify", dict(speculative_eagle_topk=4)),
+            ("replayssm", dict(enable_linear_replayssm=True)),
+            ("replayssm spec", dict(enable_linear_replayssm_spec=True)),
+            ("flashinfer decode", dict(linear_attn_decode_backend="flashinfer")),
+            ("flashinfer verify", dict(linear_attn_verify_backend="flashinfer")),
+            ("unified memory", dict(enable_unified_memory=True)),
+            ("ragged verify", dict(ragged="compact")),
+            ("amd monokernel", dict(enable_amd_monokernel=True)),
+        ):
+            with self.subTest(name):
+                self.assertFalse(self._enabled(**kwargs))
 
 
 if __name__ == "__main__":

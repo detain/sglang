@@ -1,3 +1,4 @@
+# TODO(merge7): entry=311 zone=b3 dropped-fork[_pp_prefetch_tickets_enabled|_storage_worker_threads|_trailing_endpoint_tokens|_report_sidecar|_report_no_restorable_endpoint] regions=2,3,4 dossier=replant/python_sglang_srt_mem_cache_hybrid_cache_hybrid_cache_controller.py.ours-dropped.txt (37819B)
 from __future__ import annotations
 
 import json
@@ -146,6 +147,7 @@ class PPPrefetchTicket:
     prefix_keys: Optional[List[str]]
     matched_prefix_tokens: List[int]
     pool_specs: tuple[PPPrefetchPoolSpec, ...]
+    storage_read_metadata: Optional[dict[str, Any]] = None
 
 
 class PPPrefetchDecision(Enum):
@@ -217,7 +219,10 @@ class PrefetchOperation(StorageOperation):
         prefix_keys: Optional[List[str]] = None,
         pool_transfers: Optional[list[PoolTransfer]] = None,
         assume_stored: bool = False,
+        *,
+        storage_read_metadata: Optional[dict[str, Any]] = None,
     ):
+        self.storage_read_metadata = storage_read_metadata
         self.handle = handle
         self.request_id = handle.rid
         self._lock = threading.Lock()
@@ -330,6 +335,14 @@ def _storage_trace_extra(operation: Any, include_request_id: bool = True) -> dic
     if span_id:
         extra_info["span_id"] = span_id
     return extra_info
+
+
+def _storage_read_extra(operation: PrefetchOperation) -> Optional[dict]:
+    fields = _storage_trace_extra(operation)
+    metadata = getattr(operation, "storage_read_metadata", None)
+    if metadata is not None:
+        fields.update(metadata)
+    return fields or None
 
 
 class HybridCacheController(BaseHiCacheController):
@@ -466,7 +479,9 @@ class HybridCacheController(BaseHiCacheController):
         if self.pp_prefetch_command_group is not None:
             self.pp_prefetch_command_queue = Queue()
             self.pp_prefetch_command_thread = threading.Thread(
-                target=self.pp_prefetch_command_thread_func, daemon=True
+                target=self.pp_prefetch_command_thread_func,
+                name="hicache-pp-ticket",
+                daemon=True,
             )
             self.pp_prefetch_command_thread.start()
 
@@ -480,18 +495,29 @@ class HybridCacheController(BaseHiCacheController):
         self._register_thread_trace_info("Prefetch")
         super().prefetch_io_aux_func()
 
+    def _prefetch_producers_alive(self) -> bool:
+        thread = self.pp_prefetch_command_thread
+        return thread is not None and thread.is_alive()
+
     def _stop_pp_prefetch_thread(self) -> None:
+        # reset() stops the ticket thread before the workers: set the event
+        # here too, so the ticket thread answers the tickets in flight as
+        # misses and the workers issue no backend call meanwhile.
+        self.storage_stop_event.set()
         thread = self.pp_prefetch_command_thread
         if thread is None:
             return
         if thread.is_alive() and getattr(self, "pp_rank", 0) == 0:
             self.pp_prefetch_command_queue.put(None)
-        thread.join(timeout=10)
+        self._join_storage_threads([thread])
         if thread.is_alive():
             raise RuntimeError("Failed to stop PP HiCache ticket thread cleanly.")
         self.pp_prefetch_command_thread = None
 
     def _stop_storage_threads(self):
+        # Set first so the four workers stop issuing backend calls even when
+        # the ticket thread's join below hits its bound (the base sets it too).
+        self.storage_stop_event.set()
         self._stop_pp_prefetch_thread()
         super()._stop_storage_threads()
 
@@ -500,6 +526,12 @@ class HybridCacheController(BaseHiCacheController):
         if self.pp_prefetch_command_thread is not None:
             threads.append(self.pp_prefetch_command_thread)
         return threads
+
+    # The PP ticket thread is deliberately not a liveness-set worker: on a
+    # flush PP0 stops it one relay step before PP1+ processes the same request,
+    # and PP1+'s copy exits on PP0's None ticket while PP1+ still ticks its
+    # current iteration, where the tick's dead-worker check would raise
+    # falsely. is_pp_prefetch_ready() keeps checking it on the request path.
 
     @staticmethod
     def supports_page_envelope_host(storage_backend: str | None) -> bool:
@@ -539,6 +571,17 @@ class HybridCacheController(BaseHiCacheController):
                 torch.distributed.destroy_process_group(self.pp_prefetch_command_group)
                 self.pp_prefetch_command_group = None
             raise
+
+        if (
+            self.storage_backend.consumes_kv_hints()
+            and self.page_get_func == self._generic_page_get
+        ):
+            logger.warning(
+                "Storage backend %r consumes kv_hints, but its KV reads use the "
+                "legacy batch_get(), which receives no extra_info. Lookups still "
+                "carry hints; set extra_config interface_v1=1 so reads do too.",
+                storage_backend,
+            )
 
         for entry in host_pools or []:
             self.storage_backend.register_mem_host_pool_v2(entry.host_pool, entry.name)
@@ -720,7 +763,9 @@ class HybridCacheController(BaseHiCacheController):
         if self.enable_storage and self.pp_prefetch_command_group is not None:
             self.pp_prefetch_command_queue = Queue()
             self.pp_prefetch_command_thread = threading.Thread(
-                target=self.pp_prefetch_command_thread_func, daemon=True
+                target=self.pp_prefetch_command_thread_func,
+                name="hicache-pp-ticket",
+                daemon=True,
             )
             self.pp_prefetch_command_thread.start()
         if self.enable_storage:
@@ -968,6 +1013,10 @@ class HybridCacheController(BaseHiCacheController):
             num_pages = len(transfer.keys or [])
             if transfer.hit_policy == PoolHitPolicy.TRAILING_PAGES:
                 num_pages = min(num_pages or 1, sidecar_hit_pages)
+            elif transfer.hit_policy == PoolHitPolicy.BLOCK_GROUPS:
+                # One buffer page per complete block of the hit.
+                block = max(1, int(transfer.block_pages))
+                num_pages = min(num_pages, sidecar_hit_pages // block)
             requests.append((transfer.name, num_pages * entry.host_pool.page_size))
             independent_transfers.append(transfer)
         return requests, independent_transfers
@@ -995,12 +1044,21 @@ class HybridCacheController(BaseHiCacheController):
         return super().prefetch_rate_limited()
 
     def alloc_prefetch_host_buffers(
-        self, operation: StorageOperation, need_size: int
+        self,
+        operation: StorageOperation,
+        need_size: int,
+        *,
+        start_owner: Optional[int] = None,
     ) -> Optional[torch.Tensor]:
         """Atomically allocate every prefetch slice from a shared arena."""
         anchor = self.mem_pool_host.anchor_entry
         if not uses_shared_host_layout(anchor.host_pool):
-            return super().alloc_prefetch_host_buffers(operation, need_size)
+            host_indices = super().alloc_prefetch_host_buffers(
+                operation, need_size, start_owner=start_owner
+            )
+            if host_indices is not None:
+                self._sync_prefetch_trailing_keys(operation, need_size)
+            return host_indices
 
         requests, independent_transfers = self._shared_prefetch_requests(
             operation, need_size
@@ -1009,6 +1067,16 @@ class HybridCacheController(BaseHiCacheController):
         allocated = self._alloc_shared_host_requests_with_reclaim(requests)
         if allocated is None:
             return None
+        self._sync_prefetch_trailing_keys(operation, need_size)
+        for transfer, indices in zip(independent_transfers, allocated[1:], strict=True):
+            transfer.host_indices = indices
+        return allocated[0]
+
+    def _sync_prefetch_trailing_keys(
+        self, operation: StorageOperation, need_size: int
+    ) -> None:
+        # Scheduler thread, rank-agreed hit: a rank whose KV read falls short
+        # skips the sidecar read, yet its discard must heal the same keys.
         self._sync_trailing_keys(
             operation.pool_transfers or [],
             operation.sidecar_hash_values or operation.hash_value,
@@ -1018,9 +1086,6 @@ class HybridCacheController(BaseHiCacheController):
                 else need_size // self.page_size
             ),
         )
-        for transfer, indices in zip(independent_transfers, allocated[1:], strict=True):
-            transfer.host_indices = indices
-        return allocated[0]
 
     def allocate_storage_hit(
         self,
@@ -1030,17 +1095,19 @@ class HybridCacheController(BaseHiCacheController):
         allow_partial: bool,
         min_tokens: int,
         evict_host: Callable[[int], int],
+        start_owner: Optional[int] = None,
     ) -> tuple[Optional[torch.Tensor], int]:
-        host_indices = self.alloc_prefetch_host_buffers(operation, hit_tokens)
+        # Logical-page KV sharding: the owner class of the first page's slot.
+        shard_kwargs = {} if start_owner is None else {"start_owner": start_owner}
+        host_indices = self.alloc_prefetch_host_buffers(
+            operation, hit_tokens, **shard_kwargs
+        )
         shared = uses_shared_host_layout(self.mem_pool_host.anchor_entry.host_pool)
         if host_indices is None and not shared:
-            # Reclaim only the allocation shortfall; evicting the full request
-            # discards prefix entries a smaller evict would have kept
-            # (over-eviction, stack entry 90).
-            shortfall = hit_tokens - self.mem_pool_host.available_size()
-            if shortfall > 0:
-                evict_host(shortfall)
-            host_indices = self.alloc_prefetch_host_buffers(operation, hit_tokens)
+            evict_host(hit_tokens)
+            host_indices = self.alloc_prefetch_host_buffers(
+                operation, hit_tokens, **shard_kwargs
+            )
         if host_indices is not None or not allow_partial:
             return host_indices, hit_tokens
 
@@ -1058,22 +1125,11 @@ class HybridCacheController(BaseHiCacheController):
         else:
             available = self.mem_pool_host.available_size()
             alloc_len = min(hit_tokens, available - available % self.page_size)
-        # Host capacity rarely lands exactly on a page whose trailing sidecar is
-        # stored, and a sidecar read at an unverified interior page always
-        # misses: the all-or-nothing rule in _check_hybrid_prefetch_result then
-        # forfeits a KV prefix that transferred in full. Stop the shortened span
-        # on the deepest endpoint every rank verified instead, and launch nothing
-        # when the allocation cannot reach one (the caller revokes for host
-        # capacity and retries, which is cheap and does not poison the log with
-        # a discard that looks like an IO failure). Entry-209 THE CLAMP.
-        endpoint_tokens = self._trailing_endpoint_tokens(operation, alloc_len)
-        if endpoint_tokens < min_tokens:
-            if endpoint_tokens != alloc_len:
-                self._report_no_restorable_endpoint(operation, alloc_len, min_tokens)
-                return None, 0
-            return host_indices, endpoint_tokens
-        host_indices = self.alloc_prefetch_host_buffers(operation, endpoint_tokens)
-        return host_indices, endpoint_tokens
+        if alloc_len >= min_tokens:
+            host_indices = self.alloc_prefetch_host_buffers(
+                operation, alloc_len, **shard_kwargs
+            )
+        return host_indices, alloc_len
 
     def free_prefetch_host_buffers(
         self, operation: StorageOperation, host_indices: torch.Tensor
@@ -1341,6 +1397,8 @@ class HybridCacheController(BaseHiCacheController):
         prefix_keys: Optional[List[str]] = None,
         extra_pools: Optional[list[PoolTransfer]] = None,
         assume_stored: bool = False,
+        *,
+        storage_read_metadata: Optional[dict[str, Any]] = None,
     ) -> PrefetchOperation:
         operation = PrefetchOperation(
             handle,
@@ -1349,6 +1407,7 @@ class HybridCacheController(BaseHiCacheController):
             prefix_keys=prefix_keys,
             pool_transfers=extra_pools,
             assume_stored=assume_stored,
+            storage_read_metadata=storage_read_metadata,
         )
         self.prefetch_queue.put(operation)
         return operation
@@ -1376,6 +1435,8 @@ class HybridCacheController(BaseHiCacheController):
         matched_prefix_tokens: Optional[List[int]],
         pool_transfers: Optional[list[PoolTransfer]],
         assume_stored: bool = False,
+        *,
+        storage_read_metadata: Optional[dict[str, Any]] = None,
     ) -> PrefetchSubmission:
         if self.pp_prefetch_command_group is None:
             return PrefetchSubmission(
@@ -1386,6 +1447,7 @@ class HybridCacheController(BaseHiCacheController):
                     prefix_keys,
                     extra_pools=pool_transfers,
                     assume_stored=assume_stored,
+                    storage_read_metadata=storage_read_metadata,
                 )
             )
 
@@ -1399,6 +1461,7 @@ class HybridCacheController(BaseHiCacheController):
                 array("q", prefetch_key.token_ids),
                 extra_key=prefetch_key.extra_key,
                 cache_salt=prefetch_key.cache_salt,
+                request_cache_salt=prefetch_key.request_cache_salt,
                 is_bigram=prefetch_key.is_bigram,
             ),
             last_hash=last_hash,
@@ -1408,6 +1471,7 @@ class HybridCacheController(BaseHiCacheController):
                 PPPrefetchPoolSpec.from_transfer(transfer)
                 for transfer in pool_transfers or []
             ),
+            storage_read_metadata=storage_read_metadata,
         )
         operation = PrefetchOperation(
             handle,
@@ -1415,6 +1479,7 @@ class HybridCacheController(BaseHiCacheController):
             last_hash,
             prefix_keys=ticket.prefix_keys,
             pool_transfers=pool_transfers,
+            storage_read_metadata=ticket.storage_read_metadata,
         )
 
         # Every rank queries and allocates in ticket order on the worker.
@@ -1601,6 +1666,12 @@ class HybridCacheController(BaseHiCacheController):
                             ticket.prefetch_key,
                             ticket.last_hash,
                             prefix_keys=ticket.prefix_keys,
+                            # PP0 decided from its own backend; honor ours too.
+                            storage_read_metadata=(
+                                ticket.storage_read_metadata
+                                if self.storage_backend.consumes_kv_hints()
+                                else None
+                            ),
                             # Keep sidecar ACKs aligned even if allocation fails.
                             pool_transfers=[
                                 PoolTransfer(
@@ -1623,19 +1694,27 @@ class HybridCacheController(BaseHiCacheController):
                     operation = state.operation
 
                 try:
-                    hash_value, storage_hit_count = self._storage_hit_query(operation)
-                    storage_hit_count = min(
-                        storage_hit_count,
-                        self.mem_pool_host.available_size(pool=PoolName.KV),
-                    )
-                    storage_hit_count -= storage_hit_count % self.page_size
-                    operation.storage_hit_count = storage_hit_count
-                    if (
-                        storage_hit_count == 0
-                        or storage_hit_count < self.prefetch_threshold
-                        or not self._allocate_pp_prefetch_buffers(ticket, operation)
-                    ):
-                        storage_hit_count = 0
+                    if self.storage_stop_event.is_set():
+                        # Stopping: a miss without a backend query or a host
+                        # allocation; the reduce below still pairs the stages.
+                        operation.query_pool_hit_pages = {}
+                        hash_value, storage_hit_count = [], 0
+                    else:
+                        hash_value, storage_hit_count = self._storage_hit_query(
+                            operation
+                        )
+                        storage_hit_count = min(
+                            storage_hit_count,
+                            self.mem_pool_host.available_size(pool=PoolName.KV),
+                        )
+                        storage_hit_count -= storage_hit_count % self.page_size
+                        operation.storage_hit_count = storage_hit_count
+                        if (
+                            storage_hit_count == 0
+                            or storage_hit_count < self.prefetch_threshold
+                            or not self._allocate_pp_prefetch_buffers(ticket, operation)
+                        ):
+                            storage_hit_count = 0
                 except Exception:
                     logger.exception(
                         "PP HiCache query or allocation failed for req=%s.", rid
@@ -1722,12 +1801,7 @@ class HybridCacheController(BaseHiCacheController):
             operation.query_pool_hit_pages = {}
             return hash_value, kv_hit_pages * self.page_size
 
-        # Carry caller_id/caller_role + the exported span ids (when present)
-        # plus request_id to the storage backend.
-        extra_info = HiCacheStorageExtraInfo(
-            prefix_keys=operation.prefix_keys.copy() if operation.prefix_keys else None,
-            extra_info=_storage_trace_extra(operation, include_request_id=True) or None,
-        )
+        extra_info = self._storage_read_extra_info(operation)
         if operation.pool_transfers:
             hit_result = self.storage_backend.batch_exists_v2(
                 hash_value, operation.pool_transfers, extra_info
@@ -1762,6 +1836,15 @@ class HybridCacheController(BaseHiCacheController):
         return (
             hash_value[:kv_hit_pages],
             kv_hit_pages * self.page_size,
+        )
+
+    @staticmethod
+    def _storage_read_extra_info(operation) -> HiCacheStorageExtraInfo:
+        # Carry caller_id/caller_role + the exported span ids (when present)
+        # plus request_id to the storage backend.
+        return HiCacheStorageExtraInfo(
+            prefix_keys=operation.prefix_keys.copy() if operation.prefix_keys else None,
+            extra_info=_storage_read_extra(operation),
         )
 
     def _sync_prefetch_hit_query(self, operation, storage_hit_count: int) -> int:
@@ -1839,67 +1922,19 @@ class HybridCacheController(BaseHiCacheController):
             ]
         return storage_hit_count
 
-    def _trailing_endpoint_tokens(
-        self, operation: StorageOperation, allocatable_tokens: int
-    ) -> int:
-        """Longest prefix that both fits ``allocatable_tokens`` and ends on a
-        page whose trailing sidecars every rank verified, or 0 when the
-        allocation cannot reach one.
-
-        Reading the sidecar at an unverified interior page always misses, and
-        ``_check_hybrid_prefetch_result`` then forfeits the KV prefix it did
-        fetch, so a shortened span has to stop on a verified endpoint instead.
-        ``allocatable_tokens`` comes from this rank's host arena, which is
-        rank-symmetric by construction (identical pools, identical eviction), so
-        every rank picks the same endpoint out of the intersected candidate set.
-        """
-        has_trailing = any(
-            transfer.hit_policy == PoolHitPolicy.TRAILING_PAGES
-            and transfer.indices_from_pool is None
-            for transfer in operation.pool_transfers or ()
-        )
-        if not has_trailing or operation.restorable_prefix_pages is None:
-            # Nothing to align with: either no pool is tail-anchored, or this
-            # operation never went through the rank-agreed query (buffer-mode
-            # staging), so keep the previous endpoint choice.
-            return allocatable_tokens
-        if operation.sidecar_hash_values is not None:
-            # A head trim already pinned the sidecar endpoint at the untrimmed
-            # query boundary (which the query did verify), and the allocation is
-            # counted in the trimmed domain: leave the endpoint alone.
-            return allocatable_tokens
-        for pages in reversed(operation.restorable_prefix_pages):
-            tokens = pages * self.page_size
-            if tokens <= allocatable_tokens:
-                return tokens
-        return 0
-
-    def _report_sidecar(self, message: str, *args) -> None:
-        if self._sidecar_reports < _SIDECAR_REPORT_WARN_BUDGET:
-            self._sidecar_reports += 1
-            logger.warning(message, *args)
-        else:
-            logger.debug(message, *args)
-
-    def _report_no_restorable_endpoint(
-        self, operation: StorageOperation, allocatable_tokens: int, min_tokens: int
-    ) -> None:
-        self.sidecar_endpoint_clamps += 1
-        endpoints = list(operation.restorable_prefix_pages or ())
-        shown = ", ".join(str(pages) for pages in endpoints[-5:])
-        self._report_sidecar(
-            "HiCache prefetch deferred req=%s reason=no_restorable_endpoint: "
-            "host capacity reaches %d tokens but this span's trailing sidecar is "
-            "only stored at pages [%s%s] (threshold %d tokens); launching the read "
-            "anywhere else would forfeit the KV prefix, so nothing is fetched "
-            "(%d such deferrals so far)",
-            operation.request_id,
-            allocatable_tokens,
-            shown,
-            ", …" if len(endpoints) > 5 else "",
-            min_tokens,
-            self.sidecar_endpoint_clamps,
-        )
+    def _lease_agreed_prefix(self, *, operation, pages: int) -> None:
+        """Re-query an agreed prefix shorter than this rank's longest hit, which its query did not lease."""
+        local = operation.pool_storage_result.restorable_prefix_pages
+        if pages == 0 or not local or pages >= max(local):
+            return
+        try:
+            self.storage_backend.batch_exists_v2(
+                keys=operation.all_hash_values[:pages],
+                pool_transfers=operation.pool_transfers,
+                extra_info=self._storage_read_extra_info(operation),
+            )
+        except Exception:
+            logger.warning("HiCache storage lease query failed", exc_info=True)
 
     def _move_pool_indices(
         self, host_pool, host_indices, device_indices, *, write_back_jit: bool
@@ -2006,10 +2041,9 @@ class HybridCacheController(BaseHiCacheController):
         kv_derived_transfers: List[PoolTransfer],
     ) -> int:
         """Add hybrid request/caller metadata before the inherited KV read."""
-        trace_extra = _storage_trace_extra(operation, include_request_id=True)
         extra_info = HiCacheStorageExtraInfo(
             prefix_keys=extra_info.prefix_keys,
-            extra_info=trace_extra or None,
+            extra_info=_storage_read_extra(operation),
         )
         return super()._page_transfer_kv_batch(
             operation,
@@ -2036,8 +2070,11 @@ class HybridCacheController(BaseHiCacheController):
         # (IO failure, timeout, TP mismatch), skip extra IO entirely to avoid
         # data misalignment.
         pool_hits: dict[str, int] = {}
-        if not operation.is_terminated() and kv_completed_pages == len(
-            operation.hash_value
+        # No sidecar read after the stop event either; its ack still goes out.
+        if (
+            not operation.is_terminated()
+            and not self.storage_stop_event.is_set()
+            and kv_completed_pages == len(operation.hash_value)
         ):
             # KV-derived sidecar pools are handled in CacheController._page_transfer_kv_batch.
             # Only handle non-KV-derived sidecar pools here.
@@ -2060,8 +2097,7 @@ class HybridCacheController(BaseHiCacheController):
                     operation.prefix_keys,
                     sidecar_hashes,
                     transfers_nonkv,
-                    extra_info=_storage_trace_extra(operation, include_request_id=True)
-                    or None,
+                    extra_info=_storage_read_extra(operation),
                 ):
                     results.update(
                         self.storage_backend.batch_get_v2(
@@ -2169,6 +2205,9 @@ class HybridCacheController(BaseHiCacheController):
         """Write the main KV pool with hybrid RPC context."""
         prefix_keys = operation.prefix_keys
         for start in range(0, len(operation.hash_value), STORAGE_BATCH_SIZE):
+            if self.storage_stop_event.is_set():
+                # Stopping: no new backend writes; the ack carries what completed.
+                break
             batch_hashes = operation.hash_value[start : start + STORAGE_BATCH_SIZE]
             batch_host_indices = operation.host_indices[
                 start * self.page_size : (start + len(batch_hashes)) * self.page_size
@@ -2189,6 +2228,11 @@ class HybridCacheController(BaseHiCacheController):
             operation.completed_tokens += self.page_size * len(batch_hashes)
 
     def _page_backup_with_stable_layout(self, operation):
+        if self.storage_stop_event.is_set():
+            # Stopping: no new backend writes. The sidecar write below is one
+            # backend call the base loop's own stop check does not see; the
+            # ack carries what completed (nothing).
+            return
         # Write primary KV only on its selected shard writer. Rank-sharded
         # sidecars can still need every TP rank.
         backup_transfers = [
@@ -2220,6 +2264,9 @@ class HybridCacheController(BaseHiCacheController):
                 extra_info=_storage_trace_extra(operation, include_request_id=False)
                 or None,
             ):
+                if self.storage_stop_event.is_set():
+                    # Stopping: no new backend writes.
+                    break
                 results.update(
                     self.storage_backend.batch_set_v2(transfers, extra_info=extra_info)
                 )
@@ -2244,6 +2291,15 @@ class HybridCacheController(BaseHiCacheController):
                     ):
                         sidecar_ok = False
                         break
+                if not sidecar_ok:
+                    # The ack drain settles the KV span on the writer rank's
+                    # evidence; a rank-sharded sidecar is not retried.
+                    logger.warning(
+                        "Write sidecar pages to storage failed (operation %d, "
+                        "%s); the sidecar span stays un-backed.",
+                        operation.id,
+                        [transfer.name for transfer in backup_transfers],
+                    )
             operation.completed_tokens = (
                 len(operation.hash_value) * self.page_size if sidecar_ok else 0
             )
@@ -2290,9 +2346,14 @@ class HybridCacheController(BaseHiCacheController):
         if transfer.name == PoolName.MAMBA:
             return True
 
-        # Mooncake gives MHA draft and draft-SWA objects rank-specific keys.
-        # MLA/DeepSeek-V4 draft pools remain TP0-only.
-        if self.storage_backend_type == "mooncake" and transfer.name in (
+        # Mooncake (and a backend that says so) gives MHA draft and draft-SWA
+        # objects rank-specific keys. MLA/DeepSeek-V4 draft pools remain
+        # TP0-only.
+        rank_keyed = (
+            self.storage_backend_type == "mooncake"
+            or self.storage_backend.rank_keyed_mha_drafts is True
+        )
+        if rank_keyed and transfer.name in (
             PoolName.DRAFT,
             PoolName.DRAFT_SWA,
         ):
@@ -2369,10 +2430,18 @@ class HybridCacheController(BaseHiCacheController):
         is a sliding window of the last N hit pages.
         """
         for transfer in pool_transfers:
-            if transfer.hit_policy != PoolHitPolicy.TRAILING_PAGES:
+            if transfer.hit_policy == PoolHitPolicy.TRAILING_PAGES:
+                trailing_n = len(transfer.keys) if transfer.keys else 1
+                transfer.keys = all_hashes[
+                    max(0, kv_hit_pages - trailing_n) : kv_hit_pages
+                ]
+            elif transfer.hit_policy == PoolHitPolicy.BLOCK_GROUPS:
+                # One key per complete block: the page that ends each block.
+                block = max(1, int(transfer.block_pages))
+                blocks = min(len(transfer.keys or ()), kv_hit_pages // block)
+                transfer.keys = [all_hashes[(i + 1) * block - 1] for i in range(blocks)]
+            else:
                 continue
-            trailing_n = len(transfer.keys) if transfer.keys else 1
-            transfer.keys = all_hashes[max(0, kv_hit_pages - trailing_n) : kv_hit_pages]
             if transfer.host_indices is None or transfer.indices_from_pool is not None:
                 continue
             entry = self.mem_pool_host.entry_map.get(transfer.name)
@@ -2511,7 +2580,7 @@ class HybridCacheController(BaseHiCacheController):
 
     def prefetch_sync_thread_func(self) -> None:
         """Synchronize progressive ACKs and publish PP ticket completion."""
-        while not self.storage_stop_event.is_set():
+        while self._sync_thread_should_run():
             try:
                 ack = self.prefetch_sync_queue.get(block=True, timeout=1)
                 if ack is None:

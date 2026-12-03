@@ -1,3 +1,4 @@
+# TODO(merge7): entry=313 zone=b5 KEEP-FORK-WHOLE-FILE (pure stage-2 blob) -- QSA indexer machinery (fork +451, CP prefetch B5-4 lineage; TLFIX-adjacent); upstream +95 delta folds from dossier replant/python_sglang_srt_layers_attention_qsa_qsa_indexer.py.theirs.txt; B5 wave.
 """QSA indexer for Qwen4-Exp checkpoints."""
 
 from __future__ import annotations

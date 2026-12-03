@@ -30,7 +30,7 @@ _HAS_NATIVE_FP8_CUDA = (
 )
 
 register_cuda_ci(est_time=11, stage="base-b", runner_config="1-gpu-small")
-register_amd_ci(est_time=10, suite="stage-b-test-1-gpu-small-amd")
+register_amd_ci(est_time=10, suite="base-b-test-1-gpu-small-amd")
 
 DTYPE = torch.bfloat16
 HEAD_NUM = 2

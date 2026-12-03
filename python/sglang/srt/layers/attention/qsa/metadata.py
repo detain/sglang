@@ -20,6 +20,7 @@ from sglang.srt.mem_cache.qsa_kv_pool import (
     QSA_RING_GROUPS,
     assert_qsa_indices_in_bounds,
 )
+from sglang.srt.layers.attention.qsa.tp_shard import QSAPrefillTPLayout
 
 
 def build_qsa_row_ranges(
@@ -177,6 +178,7 @@ class QSAIndexerMetadata(msgspec.Struct, frozen=True):
     prefill_compressed_scratch: Optional[torch.Tensor] = None
     prefill_all_visible: bool = False
     prefill_all_visible_scratch: Optional[torch.Tensor] = None
+    prefill_tp_layout: Optional[QSAPrefillTPLayout] = None
 
     def get_seqlens_int32(self) -> torch.Tensor:
         return self.sequence_lengths.to(torch.int32)

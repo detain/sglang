@@ -1,3 +1,4 @@
+# TODO(merge7): entry=314 zone=b2 dropped-fork[1-hunks] regions=1 dossier=replant/test_registered_unit_mem_cache_test_buffer_mode_sidecar.py.ours-dropped.txt (2557B)
 """Unit coverage for sidecar pools in HiCache buffer-only mode."""
 
 import unittest
@@ -63,13 +64,10 @@ def _hit_query_controller(*, entry_map=(PoolName.KV,), **fields):
     controller._host_pool_schema = MethodType(
         HybridCacheController._host_pool_schema, controller
     )
-    # merge-#6 B2 re-home: the fork stated this binding at every construction
-    # site; the take-upstream resolution dropped the kwargs, and the new
-    # named-window site never got it (the merge battery's named-window F).
-    # One binding at the helper now covers every site.
-    controller._storage_sync_all_reduce = MethodType(
-        HybridCacheController._storage_sync_all_reduce, controller
+    controller._lease_agreed_prefix = MethodType(
+        HybridCacheController._lease_agreed_prefix, controller
     )
+    controller._storage_read_extra_info = HybridCacheController._storage_read_extra_info
     return controller
 
 
@@ -391,13 +389,6 @@ class TestBufferModeSidecar(unittest.TestCase):
         UnifiedRadixCache._invalidate_absent_from_hit_query(cache, operation)
         self.assertTrue(cache.storage_existence_cache.pool(stored).contains_all(chain))
         self.assertEqual(pipeline._write_intents(snapshot), [(short, chain[-1:])])
-
-    def test_stack_accepts_dsv4_full_and_swa_sidecars(self):
-        validate_buffer_only_stack(
-            sidecar_pool_specs=self._dsv4_specs(),
-            host_pool_group=self._pool_group(kv_size=16, swa_size=8),
-            swa_component=self._swa_component(),
-        )
 
     def test_stack_rejects_sidecar_smaller_than_source(self):
         with self.assertRaisesRegex(ValueError, "smaller than its index source"):

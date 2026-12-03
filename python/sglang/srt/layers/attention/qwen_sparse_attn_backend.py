@@ -1,3 +1,4 @@
+# TODO(merge7): entry=313 zone=b5 KEEP-FORK-WHOLE-FILE (pure stage-2 blob) -- QSA backend is fork machinery (ours 3658 / theirs 2598 / base 2242); upstream window delta (+442, entry-313 fold families incl. CP prefetch + in-place paged fast path WITH the fork FP8 guard) folds from dossier replant/python_sglang_srt_layers_attention_qwen_sparse_attn_backend.py.theirs.txt; B5 wave.
 """Sparse-attention backend for Qwen4-Exp models with an indexer.
 
 The backend is installed as the full-attention side of Qwen4-Exp's hybrid backend;

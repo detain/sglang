@@ -1,3 +1,4 @@
+# TODO(merge7): entry=313 zone=b5 dropped-fork[_HCMixConfig|_select_hc_mix_config|_hc_mix_persistent_kernel_sm120|_get_hc_mix_config] regions=1,2 dossier=replant/python_sglang_kernels_ops_gemm_hc_mix.py.ours-dropped.txt (7093B)
 """Fused HC low-rank mix for decode-size batches.
 
 One persistent kernel replaces the five-kernel `GatedResidual._mix_compute` chain.
@@ -19,6 +20,10 @@ import torch
 import triton
 import triton.language as tl
 
+from sglang.kernels.arch import current_arch
+from sglang.srt.utils import is_npu
+
+_is_npu = is_npu()
 
 _FUSED_MIX_MAX_ROWS = 16
 # 16, not 64: on 188-SM SM120 parts (RTX PRO 6000 Blackwell Max-Q) the 17-64
@@ -275,7 +280,9 @@ def fused_hc_mix_supported(
         return False
     device = hyper_input_normed.device
     return (
-        hyper_input_normed.dtype in (torch.bfloat16, torch.float16)
+        not _is_npu
+        and hyper_input_normed.is_cuda
+        and hyper_input_normed.dtype in (torch.bfloat16, torch.float16)
         and w_down.dtype == hyper_input_normed.dtype
         and w_up.dtype == hyper_input_normed.dtype
         and _get_hc_mix_config(hyper_input_normed.shape[0], device) is not None

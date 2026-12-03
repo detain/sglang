@@ -1,3 +1,4 @@
+# TODO(merge7): entry=313 zone=b5 dropped-fork[_declares_c23_rsqrt|_rsqrt_safe|_pip_cuda_home|_header_cudart_version|_warn_on_toolkit_version_skew] regions=2,3 dossier=replant/python_sglang_kernels_jit_utils_compile_toolchain.py.ours-dropped.txt (9484B)
 """The toolchain a JIT build runs on: compilers, tvm-ffi's headers, base flags.
 
 sglang generates its own ``build.ninja`` rather than going through
@@ -24,7 +25,7 @@ from typing import List, Tuple
 
 import torch
 
-from sglang.kernels.jit.utils.arch import get_compile_arch
+from sglang.kernels.jit.utils.arch import CompileArch, get_compile_arch
 from sglang.kernels.jit.utils.common import cache_once, is_hip_runtime, is_sail_runtime
 from sglang.srt.environ import envs
 
@@ -104,9 +105,19 @@ def _pip_cuda_home() -> str | None:
     return None
 
 
+_DEFAULT_CUDA_HOME = "/usr/local/cuda"
+
+
 @cache_once
 def cuda_home() -> str:
-    """CUDA install root, resolved the way tvm-ffi resolves it.
+    """CUDA install root: a system toolkit first, then the pip CUDA wheels.
+
+    The system part is resolved the way tvm-ffi resolves it (`CUDA_HOME` /
+    `CUDA_PATH`, nvcc on PATH, `/usr/local/cuda`). Without one, the toolkit is
+    the ``nvidia/cu<major>`` root that sglang's own dependencies install
+    (`cuda-toolkit[nvcc]`, version-locked to torch's runtime). With neither,
+    the default root is still returned so modules without device code keep
+    building on CPU hosts.
 
     `arch._jit_cuda_version` probes this nvcc to pick the compile target.
 
@@ -121,47 +132,39 @@ def cuda_home() -> str:
         return configured
 
     nvcc_path = shutil.which("nvcc")
-    primary = (
-        os.path.dirname(os.path.dirname(nvcc_path))
-        if nvcc_path is not None
-        else "/usr/local/cuda"
-    )
-    if _rsqrt_safe(primary):
-        return primary
-
-    fallback = _pip_cuda_home()
-    if fallback is not None and _rsqrt_safe(fallback):
-        logger.warning(
-            "CUDA toolkit at %s cannot compile against this host's libc: it "
-            "predates the _NV_RSQRT_SPECIFIER guard (CUDA 13.2) while glibc "
-            "declares C23 rsqrt/rsqrtf as noexcept. Using the pip-installed "
-            "toolkit at %s instead. Set CUDA_HOME to override.",
-            primary,
-            fallback,
+    if nvcc_path is not None:
+        return os.path.dirname(os.path.dirname(nvcc_path))
+    if os.path.isfile(os.path.join(_DEFAULT_CUDA_HOME, "bin", "nvcc")):
+        return _DEFAULT_CUDA_HOME
+    pip_root = _pip_cuda_home()
+    if pip_root is not None:
+        logger.info(
+            "No system CUDA toolkit; JIT builds use the pip one at %s", pip_root
         )
-        return fallback
+        return pip_root
+    return _DEFAULT_CUDA_HOME
 
-    logger.warning(
-        "CUDA toolkit at %s predates the _NV_RSQRT_SPECIFIER guard (CUDA 13.2) "
-        "while this host's glibc declares C23 rsqrt/rsqrtf as noexcept, so JIT "
-        "builds are expected to fail with 'exception specification is "
-        "incompatible with that of previous function rsqrt'. Install CUDA "
-        ">= 13.2 and point CUDA_HOME at it.",
-        primary,
-    )
-    return primary
+
+def _pip_cuda_home() -> str | None:
+    """The CUDA root the pip wheels form, for torch's CUDA major (CUDA 13+ layout)."""
+    if torch.version.cuda is None:
+        return None
+    spec = importlib.util.find_spec("nvidia")
+    if spec is None:
+        return None
+    major = torch.version.cuda.split(".")[0]
+    for location in spec.submodule_search_locations or ():
+        root = os.path.join(location, f"cu{major}")
+        if os.path.isfile(os.path.join(root, "bin", "nvcc")):
+            return root
+    return None
 
 
 @cache_once
-def cuda_stubs_dir() -> str:
-    """Directory holding the driver stub libraries (`libcuda.so`).
-
-    A module that calls the driver API links `-lcuda` against this stub; the
-    real `libcuda.so.1` is supplied by the installed driver at load time. Only
-    the stub ships with the toolkit, so this path -- not a plain `-lcuda` -- is
-    what makes the link resolve.
-    """
-    return os.path.join(cuda_home(), "lib64", "stubs")
+def cuda_lib_dir() -> str:
+    """``lib64/`` in a CUDA toolkit; ``lib/`` in the pip wheels and conda, which have no ``lib64/``."""
+    lib64, lib = (os.path.join(cuda_home(), name) for name in ("lib64", "lib"))
+    return lib if os.path.isdir(lib) and not os.path.isdir(lib64) else lib64
 
 
 @cache_once
@@ -336,24 +339,24 @@ def tvm_ffi_paths() -> Tuple[Tuple[str, ...], str, str]:
     return includes, str(lib.parent), lib.stem.removeprefix("lib")
 
 
-def target_flags(kernel_name: str = "") -> List[str]:
-    """The device flags that pin the build to this GPU.
+def target_flags(arch: CompileArch | None = None) -> List[str]:
+    """The device flags that pin the build to ``arch`` (CUDA; default: this GPU).
 
     Emitted from the architecture sglang already detected, rather than left to
     the compiler driver to probe: the value is part of the cache key, so it has
     to be decided here and not rediscovered at build time.
     """
     if is_sail_runtime():
-        arch = envs.SGLANG_SAIL_GPU_ARCH.get()
-        if arch not in _SAIL_GPU_ARCHS:
+        sail_arch = envs.SGLANG_SAIL_GPU_ARCH.get()
+        if sail_arch not in _SAIL_GPU_ARCHS:
             raise ValueError(
-                f"Invalid SGLANG_SAIL_GPU_ARCH={arch!r}; expected one of "
+                f"Invalid SGLANG_SAIL_GPU_ARCH={sail_arch!r}; expected one of "
                 f"{', '.join(_SAIL_GPU_ARCHS)}"
             )
-        return [f"--gpu-architecture={arch}"]
+        return [f"--gpu-architecture={sail_arch}"]
     if is_hip_runtime():
         return [f"--offload-arch={gpu_arch_name()}"]
-    arch = get_compile_arch(kernel_name)
+    arch = arch or get_compile_arch()
     target = f"{arch.major}{arch.minor}{arch.suffix}"
     return [f"-gencode=arch=compute_{target},code=sm_{target}"]
 
@@ -403,44 +406,14 @@ def base_link_flags(*, with_device: bool) -> List[str]:
     return flags + [f"-L{cuda_lib_dir()}", _cudart_link_flag()]
 
 
-@cache_once
-def cuda_lib_dir() -> str:
-    """Directory holding the CUDA runtime libraries under ``cuda_home()``.
-
-    A system toolkit keeps them in ``lib64``; the pip wheels use ``lib``.
-    Hardcoding ``lib64`` makes the link step search a directory that does not
-    exist on a pip-only install, so resolve it instead.
-    """
-    home = cuda_home()
-    for name in ("lib64", "lib"):
-        candidate = os.path.join(home, name)
-        if os.path.isdir(candidate):
-            return candidate
-    return os.path.join(home, "lib64")
-
-
-@cache_once
 def _cudart_link_flag() -> str:
-    """``-lcudart``, or a direct soname reference when the dev symlink is absent.
-
-    The pip CUDA wheels are runtime-only: they ship ``libcudart.so.13`` but no
-    unversioned ``libcudart.so``, so ``-lcudart`` fails with "cannot find
-    -lcudart" even though the library is right there. ld's ``-l:`` form takes
-    an exact filename, which lets a pip-only toolkit link without us having to
-    write symlinks into someone's site-packages.
-    """
-    lib_dir = cuda_lib_dir()
-    if os.path.exists(os.path.join(lib_dir, "libcudart.so")):
+    # The pip wheels ship only the soname (libcudart.so.13), with no unversioned
+    # development link for a plain -lcudart to find.
+    lib_dir = pathlib.Path(cuda_lib_dir())
+    if (lib_dir / "libcudart.so").exists():
         return "-lcudart"
-    try:
-        versioned = sorted(
-            name for name in os.listdir(lib_dir) if name.startswith("libcudart.so.")
-        )
-    except OSError:
-        return "-lcudart"
-    if versioned:
-        return f"-l:{versioned[-1]}"
-    return "-lcudart"
+    sonames = [path.name for path in lib_dir.glob("libcudart.so.*")]
+    return f"-l:{min(sonames, key=len)}" if sonames else "-lcudart"
 
 
 def compilers() -> Tuple[str, str]:

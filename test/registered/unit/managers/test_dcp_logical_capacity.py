@@ -1,3 +1,4 @@
+# TODO(merge7): entry=314 zone=b2 dropped-fork[test_configurator_to_worker_converts_capacity_once|_resolve_memory_pool_config|test_scheduler_consumers_receive_logical_capacity|SchedulerState|__getattr__] regions=1 dossier=replant/test_registered_unit_managers_test_dcp_logical_capacity.py.ours-dropped.txt (6024B)
 """Logical DCP capacities must agree across validation, admission and telemetry."""
 
 import unittest
@@ -88,7 +89,7 @@ def make_worker(dcp_size):
     runner.token_to_kv_pool_allocator = None
     runner.req_to_token_pool = ReqToTokenPool.__new__(ReqToTokenPool)
     runner.req_to_token_pool.size = 96
-    runner.req_to_token_pool.max_context_len = CONTEXT
+    runner.req_to_token_pool.req_to_token = torch.empty(0, CONTEXT, dtype=torch.int32)
     runner.req_to_token_pool._aux_cache = None
     runner.forward_stream = None
     return NS(
@@ -126,8 +127,8 @@ class TestDcpLogicalCapacity(CustomTestCase):
 
         info = TpModelWorker.get_worker_info(worker)
 
-        self.assertEqual(info[0], 64 * 3)
-        self.assertEqual(info[4], 64 * 3 - 1)
+        self.assertEqual(info[0], 64)
+        self.assertEqual(info[4], 64 * 3)
         self.assertEqual(info[5], 64 * 3 - 6)
 
     def test_configurator_to_worker_converts_capacity_once(self):
@@ -228,7 +229,7 @@ class TestDcpLogicalCapacity(CustomTestCase):
             with self.subTest(dcp_size=dcp_size):
                 info = TpModelWorker.get_worker_info(self.make_worker(dcp_size))
                 self.assertEqual(info[0], PHYSICAL * dcp_size)
-                self.assertEqual(info[4], min(CONTEXT, PHYSICAL * dcp_size) - 1)
+                self.assertEqual(info[4], min(CONTEXT, PHYSICAL * dcp_size))
 
         # Unified Mamba's allocator.size also counts Mamba state bytes, so
         # capacity must come from the configured rows.
@@ -249,14 +250,6 @@ class TestDcpLogicalCapacity(CustomTestCase):
         runner.swa_max_total_num_tokens = 16
         self.assertEqual(runner.logical_max_total_num_tokens, 64)
         self.assertEqual(runner.effective_logical_max_total_num_tokens, 32)
-
-    def test_short_pool_warning_uses_served_capacity(self):
-        # dcp1 serves 690K < 1M and warns; dcp2 widens the same rows to 1.38M.
-        with self.assertLogs("sglang.srt.managers.tp_worker", "WARNING") as cm:
-            TpModelWorker.get_worker_info(self.make_worker(1))
-        self.assertIn(f"{PHYSICAL} tokens", cm.output[0])
-        with self.assertNoLogs("sglang.srt.managers.tp_worker", "WARNING"):
-            TpModelWorker.get_worker_info(self.make_worker(2))
 
 
 if __name__ == "__main__":

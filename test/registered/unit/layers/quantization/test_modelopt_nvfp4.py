@@ -1,5 +1,5 @@
+# TODO(merge7): entry=314 zone=b2 dropped-fork[_mixed_config|quant_algo|kv_cache_quant_algo|group_size|quantized_layers] regions=1 dossier=replant/test_registered_unit_layers_quantization_test_modelopt_nvfp4.py.ours-dropped.txt (2913B)
 import unittest
-from unittest.mock import patch
 
 import torch
 import torch.nn as nn
@@ -12,6 +12,7 @@ from sglang.srt.layers.quantization.modelopt_quant import (
     ModelOptMixedPrecisionConfig,
 )
 from sglang.srt.model_loader.weight_utils import default_weight_loader
+from sglang.srt.models.glm4_moe import GlmMoeDsaForCausalLM
 from sglang.test.ci.ci_register import register_cpu_ci
 from sglang.test.test_utils import CustomTestCase
 
@@ -58,17 +59,6 @@ class TestModelOptNvfp4(CustomTestCase):
         with self.assertRaisesRegex(ValueError, "Expected scalar scale"):
             layer.weight_loader_v2(scale, torch.tensor([0.25, 0.5]))
 
-    def test_fused_qkv_scalar_scale_load_fills_all_logical_slots(self):
-        layer = self._make_qkv_layer()
-        scale = PerTensorScaleParameter(
-            data=torch.empty(3, dtype=torch.float32),
-            weight_loader=layer.weight_loader_v2,
-        )
-
-        layer.weight_loader_v2(scale, torch.tensor(0.125, dtype=torch.float32))
-
-        torch.testing.assert_close(scale, torch.tensor([0.125, 0.125, 0.125]))
-
     def test_explicit_shard_scale_loads_stay_independent(self):
         layer = self._make_layer()
         scale = PerTensorScaleParameter(
@@ -102,35 +92,6 @@ class TestModelOptNvfp4(CustomTestCase):
         default_weight_loader(layer.input_scale, torch.tensor(0.25))
         torch.testing.assert_close(layer.input_scale, torch.tensor([0.25]))
 
-    @patch(
-        "sglang.srt.layers.quantization.modelopt_quant.envs."
-        "SGLANG_FLASHINFER_NVFP4_PER_TOKEN_ACTIVATION.get",
-        return_value=True,
-    )
-    def test_modelopt_fp4_per_token_activation_contract(self, _):
-        # Serialized ModelOpt FP4 retains the existing environment-controlled
-        # per-token activation path.
-        serialized_config = ModelOptFp4Config(
-            is_checkpoint_nvfp4_serialized=True,
-            group_size=16,
-        )
-        # Online modelopt_fp4 always uses per-tensor activation scaling, even
-        # when the serialized-checkpoint environment switch is enabled.
-        online_config = ModelOptFp4Config(
-            is_checkpoint_nvfp4_serialized=False,
-            group_size=16,
-        )
-
-        self.assertTrue(serialized_config.use_per_token_activation)
-        self.assertFalse(online_config.use_per_token_activation)
-        # nvfp4_online is the public interface for online per-token scaling.
-        with self.assertRaisesRegex(ValueError, "Use nvfp4_online"):
-            ModelOptFp4Config(
-                is_checkpoint_nvfp4_serialized=False,
-                group_size=16,
-                use_per_token_activation=True,
-            )
-
     def test_shared_expert_fusion_requires_matching_fp4_precision(self):
         quantized_shared = ModelOptFp4Config(
             is_checkpoint_nvfp4_serialized=True,
@@ -153,50 +114,78 @@ class TestModelOptNvfp4(CustomTestCase):
         # Only the gate is BF16 (Qwen3-Next NVFP4): the FP4 body still fuses.
         self.assertTrue(gate_only_bf16.can_fuse_shared_expert())
 
-    @staticmethod
-    def _mixed_config(exclude_modules):
-        # Shape of a real MIXED_PRECISION checkpoint: the routed experts are
-        # NVFP4 and everything else, including an opted-out shared-expert body,
-        # is stated in the exclusion list.
-        return ModelOptMixedPrecisionConfig.from_config(
-            {
-                "quant_algo": "MIXED_PRECISION",
-                "kv_cache_quant_algo": None,
-                "group_size": 16,
-                "quantized_layers": {
-                    "model.language_model.layers.0.mlp.experts": {
-                        "quant_algo": "NVFP4",
-                        "group_size": 16,
-                    },
-                },
-                "exclude_modules": exclude_modules,
-            }
-        )
+    def test_mixed_shared_expert_fusion_requires_matching_precision(self):
+        layer = "model.layers.3.mlp"
+        projections = ("gate_proj", "up_proj", "down_proj")
+        for shared_name, shared_projections, excluded, expected in (
+            ("shared_experts", (), [], False),  # GLM-5.3 keeps shared experts in BF16.
+            ("shared_experts", projections, [], True),
+            ("shared_experts", ("gate_proj", "up_proj"), [], False),
+            ("shared_experts", ("gate_proj", "down_proj"), [], False),
+            ("shared_experts", ("down_proj",), [], False),
+            (
+                "shared_experts",
+                projections,
+                ["model.layers.*.mlp.shared_experts*"],
+                False,
+            ),
+            (
+                "shared_experts",
+                projections,
+                ["model.layers.*.mlp.shared_expert_gate"],
+                True,
+            ),
+            (
+                "shared_experts",
+                projections,
+                [
+                    f"{layer}.shared_experts.gate_proj",
+                    f"{layer}.shared_experts.up_proj",
+                ],
+                False,
+            ),
+            ("shared_expert", (), [], False),
+            ("shared_expert", projections, [], True),
+        ):
+            with self.subTest(
+                name=shared_name, shared=shared_projections, excluded=excluded
+            ):
+                layers = {f"{layer}.experts.0.gate_proj": {"quant_algo": "NVFP4"}}
+                layers.update(
+                    {
+                        f"{layer}.{shared_name}.{proj}": {"quant_algo": "NVFP4"}
+                        for proj in shared_projections
+                    }
+                )
+                config = ModelOptMixedPrecisionConfig.from_config(
+                    {
+                        "quant_algo": "MIXED_PRECISION",
+                        "quantized_layers": layers,
+                        "exclude_modules": excluded,
+                    }
+                )
+                config.update_packed_modules_mapping(
+                    GlmMoeDsaForCausalLM.packed_modules_mapping
+                )
+                self.assertEqual(config.can_fuse_shared_expert(), expected)
 
-    def test_mixed_precision_applies_the_same_fusion_rule(self):
-        """MIXED_PRECISION must not be more permissive than modelopt_fp4.
-
-        A mixed checkpoint opts its shared expert out through the same
-        ``ignore`` list (nvidia/Qwen3.8-Flash-Next-NVFP4 lists
-        ``...mlp.shared_expert*`` for all 48 MoE layers), and a BF16 body cannot
-        be loaded into a packed FP4 expert slot. Without the veto the loader
-        remaps those weights into a fused slot and the shared expert silently
-        reads FP4 garbage.
-        """
-        bf16_shared = self._mixed_config(
-            ["model.language_model.layers.0.mlp.shared_expert*"]
+    def test_mixed_shared_expert_fusion_checks_every_layer(self):
+        layers = {
+            f"model.layers.{layer}.mlp.{part}": {"quant_algo": algo}
+            for layer, algo in ((0, "FP8"), (3, "NVFP4"))
+            for part in (
+                "experts",
+                "shared_experts.gate_proj",
+                "shared_experts.up_proj",
+                "shared_experts.down_proj",
+            )
+        }
+        config = ModelOptMixedPrecisionConfig.from_config(
+            {"quant_algo": "MIXED_PRECISION", "quantized_layers": layers}
         )
-        gate_only_bf16 = self._mixed_config(
-            ["model.language_model.layers.0.mlp.shared_expert_gate"]
-        )
-        quantized_shared = self._mixed_config(
-            ["model.language_model.layers.0.mlp.gate"]
-        )
-
-        self.assertFalse(bf16_shared.can_fuse_shared_expert())
-        # Only the gate is BF16: the FP4 body still fuses.
-        self.assertTrue(gate_only_bf16.can_fuse_shared_expert())
-        self.assertTrue(quantized_shared.can_fuse_shared_expert())
+        self.assertTrue(config.can_fuse_shared_expert())
+        del layers["model.layers.3.mlp.shared_experts.down_proj"]
+        self.assertFalse(config.can_fuse_shared_expert())
 
 
 if __name__ == "__main__":

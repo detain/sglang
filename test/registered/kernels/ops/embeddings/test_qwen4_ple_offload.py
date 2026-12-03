@@ -1,3 +1,4 @@
+# TODO(merge7): entry=314 zone=b2 dropped-fork[test_qwen4_ple_pinned_gather_does_not_read_a_zero_row_shard|_make_prefetch_layer|test_qwen4_ple_prefetch_buffer_lifecycle|test_qwen4_ple_prefetch_buffer_is_per_size_off_sm120|staged_file_embedding] regions=1,2 dossier=replant/test_registered_kernels_ops_embeddings_test_qwen4_ple_offload.py.ours-dropped.txt (10063B)
 import os
 import tempfile
 from types import SimpleNamespace
@@ -21,10 +22,15 @@ from sglang.srt.models.qwen4_exp import (
     _gather_ple_embedding_from_pinned_kernel,
 )
 from sglang.srt.runtime_context import get_context, get_parallel
-from sglang.test.ci.ci_register import register_cuda_ci, register_xpu_ci
+from sglang.test.ci.ci_register import (
+    register_amd_ci,
+    register_cuda_ci,
+    register_xpu_ci,
+)
 
-register_cuda_ci(est_time=60, stage="base-b-kernel-unit", runner_config="1-gpu-small")
-register_xpu_ci(est_time=45, suite="stage-b-test-1-gpu-xpu")
+register_cuda_ci(est_time=45, stage="base-b-kernel-unit", runner_config="1-gpu-small")
+register_xpu_ci(est_time=45, suite="extra-test-1-gpu-xpu")
+register_amd_ci(est_time=20, stage="base-a-jit-kernel-unit", runner_config="amd")
 
 _accelerator = torch.accelerator.current_accelerator()
 DEVICE = _accelerator.type if _accelerator is not None else None
@@ -184,9 +190,29 @@ def test_qwen4_ple_pinned_gather_empty_input():
     assert actual.numel() == 0
 
 
+@pytest.mark.skipif(
+    torch.version.cuda is None, reason="exact-size pinning is CUDA-only"
+)
+def test_qwen4_ple_pinned_table_bypasses_rounding_host_allocator():
+    from sglang.srt.models.qwen4_exp_ple_table import allocate_ple_host_table
+
+    def torch_pinned_bytes():
+        return torch.cuda.host_memory_stats().get("allocated_bytes.current", 0)
+
+    # Repeat so a freed table's address range is handed out again.
+    for _ in range(3):
+        before = torch_pinned_bytes()
+        table = allocate_ple_host_table((20, 150), torch.float8_e4m3fn, "pinned")
+        assert table.is_pinned()
+        # torch's pinned allocator would hand back a power-of-two block.
+        assert torch_pinned_bytes() == before
+        rows = torch.randint(0, 255, (20, 150), dtype=torch.uint8)
+        table.view(torch.uint8).copy_(rows)
+        assert torch.equal(table.view(torch.uint8).to(DEVICE).cpu(), rows)
+        del table
+
+
 def test_qwen4_ple_pinned_embedding_rejects_unsupported_weights():
-    with pytest.raises(TypeError, match="requires bfloat16"):
-        Qwen4ExpPinnedHostEmbedding(_make_source_embedding(dtype=torch.float16))
     with pytest.raises(NotImplementedError, match="added vocabulary"):
         Qwen4ExpPinnedHostEmbedding(_make_source_embedding(num_added_embeddings=1))
 
@@ -376,75 +402,128 @@ def test_qwen4_ple_file_backend_fp8_table():
         torch.testing.assert_close(filed(ids), expected, rtol=0, atol=0)
 
 
-@pytest.fixture(params=[torch.bfloat16, torch.float8_e4m3fn])
-def staged_file_embedding(request):
-    dtype = request.param
-    with tempfile.TemporaryDirectory() as directory:
-        with mock.patch.object(
-            qwen4_exp_module, "device_reads_pageable_memory", return_value=False
-        ):
-            embedding = Qwen4ExpPinnedHostEmbedding(
-                _make_source_embedding(
-                    dtype=dtype, vocab_start=4, vocab_end=12, org_vocab_size=16
-                ),
-                backend="file",
-                table_dir=directory,
+@pytest.mark.skipif(
+    not _file_backend_supported(),
+    reason="the file backend needs a device that reads pageable host memory",
+)
+@pytest.mark.parametrize("dtype", [torch.bfloat16, torch.float8_e4m3fn])
+def test_qwen4_ple_file_backend_gathers_prefill_rows_on_the_host(monkeypatch, dtype):
+    """A prefill-sized gather (>= PLE_FILE_PREFETCH_MIN_ROWS ids) from the file-backed
+    table reads its rows on the host and gives the kernel's bytes: repeated ids, both
+    shard edges, ids outside the shard (zero rows) and a shard none of the ids fall in.
+    Control: a decode-sized gather stays in the kernel (no host staging). The GPU is taken
+    as one that faults pageable pages through the driver (HMM), whatever this one does.
+    Every staged gather first advises its rows' pages (WILLNEED), and the kernel takes
+    the advice."""
+    monkeypatch.setattr(
+        qwen4_exp_module, "device_faults_pageable_pages", lambda device_index=0: True
+    )
+    embedding_dim = 160
+    staged = []
+    stage = Qwen4ExpPinnedHostEmbedding._stage_rows
+    monkeypatch.setattr(
+        Qwen4ExpPinnedHostEmbedding,
+        "_stage_rows",
+        lambda self, *a: staged.append(a[0].numel()) or stage(self, *a),
+    )
+    advised = []
+    advise = qwen4_exp_module.advise_rows_willneed
+    monkeypatch.setattr(
+        qwen4_exp_module,
+        "advise_rows_willneed",
+        lambda fd, rows, row_bytes: (
+            advised.append((rows.tolist(), advise(fd, rows, row_bytes)))
+            or advised[-1][1]
+        ),
+    )
+    with tempfile.TemporaryDirectory() as table_dir:
+        filed = Qwen4ExpPinnedHostEmbedding(
+            _make_source_embedding(
+                embedding_dim=embedding_dim,
+                dtype=dtype,
+                vocab_start=4,
+                vocab_end=8,
+                org_vocab_size=8,
+                tp_size=2,
+            ),
+            backend="file",
+            table_dir=table_dir,
+        )
+        full = torch.randn(8, embedding_dim, dtype=torch.float32, device="cuda").to(
+            dtype
+        )
+        _load_rows(filed, full, pinned=False)  # the loader keeps this rank's rows 4-7
+        expected_row = full.to(torch.bfloat16)
+
+        def gather(ids):
+            # A sharded table: the output is preallocated (as the model does), since
+            # allocating one goes through the TP group, which this test has none of.
+            out = torch.empty(
+                (*ids.shape, embedding_dim), dtype=torch.bfloat16, device="cuda"
             )
-        reference = torch.arange(56, dtype=torch.float32).reshape(8, 7).to(dtype)
-        embedding.weight.data.copy_(reference)
-        try:
-            yield embedding, reference
-        finally:
-            embedding.host_staging.close()
-            if embedding._file_rss_trimmer is not None:
-                embedding._file_rss_trimmer.close()
+            return filed.gather(ids, out=out)
+
+        def expected(ids):
+            inside = (ids >= 4) & (ids < 8)
+            rows = expected_row.index_select(0, ids.clamp(0, 7).flatten())
+            return (rows * inside.flatten()[:, None]).reshape(*ids.shape, -1)
+
+        big = torch.randint(-2, 12, (4096,), device="cuda")
+        big[:4] = torch.tensor([4, 7, 3, 8], device="cuda")
+        torch.testing.assert_close(gather(big), expected(big), rtol=0, atol=0)
+        assert staged == [4096]
+        in_shard = big[(big >= 4) & (big < 8)].unique().cpu() - 4
+        assert advised == [(in_shard.tolist(), 1)]  # rows 0-3 share page 0
+        outside = torch.full((2048,), 2, device="cuda")
+        torch.testing.assert_close(
+            gather(outside),
+            torch.zeros(2048, embedding_dim, dtype=torch.bfloat16, device="cuda"),
+            rtol=0,
+            atol=0,
+        )
+        assert staged == [4096, 2048]
+        assert advised[1:] == [([0], 1)]  # the row the kernel reads before zeroing
+        small = torch.tensor([[4, 7, 3]], device="cuda")
+        torch.testing.assert_close(gather(small), expected(small), rtol=0, atol=0)
+        assert staged == [4096, 2048]  # decode-sized: the kernel reads the table
+        assert len(advised) == 2
 
 
-def test_file_staged_graph_reads_new_rows(staged_file_embedding):
-    embedding, reference = staged_file_embedding
-    ids = torch.tensor([4, 11, 3, 12], device="cuda")
-    stream = torch.cuda.Stream()
-    stream.wait_stream(torch.cuda.current_stream())
-    with mock.patch(
-        "sglang.srt.model_executor.runner_utils.capture_mode.is_capture_mode", True
-    ):
-        with torch.cuda.stream(stream):
-            embedding.host_staging.capture_contexts(ids[:, None])
-            embedding.gather_staged(rows=ids.numel(), device=ids.device)
-        stream.synchronize()
-        graph = torch.cuda.CUDAGraph()
-        with torch.cuda.graph(graph, stream=stream):
-            embedding.host_staging.capture_contexts(ids[:, None])
-            output = embedding.gather_staged(rows=ids.numel(), device=ids.device)
-    for rows in ([4, 11, 3, 12], [5, 7, 8, 6]):
-        ids.copy_(torch.tensor(rows, device="cuda"))
-        embedding.host_staging.expect_replay(np.array(rows)[:, None])
-        embedding.host_staging.begin(np.array(rows), "cuda", graph=True)
-        embedding.host_staging.finish()
-        graph.replay()
-        embedding.host_staging.check_replay()
-        expected = torch.zeros((4, 7), dtype=torch.bfloat16)
-        for index, row in enumerate(rows):
-            if 4 <= row < 12:
-                expected[index] = reference[row - 4].to(torch.bfloat16)
-        torch.testing.assert_close(output.cpu(), expected, rtol=0, atol=0)
-
-
-def test_file_staged_eager_reuses_host_slots(staged_file_embedding):
-    embedding, reference = staged_file_embedding
-    # More than two chunks exercises host-slot reuse during async copies.
-    eager_rows = np.random.default_rng(31).integers(
-        3, 13, 4 * embedding.host_staging.chunk_rows + 1, dtype=np.int64
+@pytest.mark.skipif(
+    not _file_backend_supported(),
+    reason="the file backend needs a device that reads pageable host memory",
+)
+def test_qwen4_ple_file_backend_keeps_gathers_in_kernel_with_host_page_tables(
+    monkeypatch,
+):
+    """Control for the host gather: a GPU that reads pageable memory through the host's
+    page tables (GB10) does not fault page by page, so a prefill-sized gather stays in
+    the kernel, with the same bytes."""
+    monkeypatch.setattr(
+        qwen4_exp_module, "device_faults_pageable_pages", lambda device_index=0: False
     )
-    embedding.host_staging.begin(eager_rows, "cuda")
-    eager_output = embedding.gather_staged(
-        rows=len(eager_rows), device=torch.device("cuda")
+    staged = []
+    stage = Qwen4ExpPinnedHostEmbedding._stage_rows
+    monkeypatch.setattr(
+        Qwen4ExpPinnedHostEmbedding,
+        "_stage_rows",
+        lambda self, *a: staged.append(a[0].numel()) or stage(self, *a),
     )
-    expected = torch.zeros((len(eager_rows), 7), dtype=torch.bfloat16)
-    valid = (eager_rows >= 4) & (eager_rows < 12)
-    expected[valid] = reference.to(torch.bfloat16)[eager_rows[valid] - 4]
-    torch.testing.assert_close(eager_output.cpu(), expected, rtol=0, atol=0)
-    assert len(embedding.host_staging._eager) <= embedding.host_staging.chunk_rows
+    embedding_dim = 160
+    with tempfile.TemporaryDirectory() as table_dir:
+        filed = Qwen4ExpPinnedHostEmbedding(
+            _make_source_embedding(embedding_dim=embedding_dim, dtype=torch.bfloat16),
+            backend="file",
+            table_dir=table_dir,
+        )
+        rows = filed.weight.shape[0]
+        full = torch.randn(rows, embedding_dim, device="cuda").to(torch.bfloat16)
+        _load_rows(filed, full, pinned=False)
+        big = torch.randint(0, rows, (4096,), device="cuda")
+        torch.testing.assert_close(
+            filed.gather(big), full.index_select(0, big), rtol=0, atol=0
+        )
+        assert staged == []
 
 
 if __name__ == "__main__":

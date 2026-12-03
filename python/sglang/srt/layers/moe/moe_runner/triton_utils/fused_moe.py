@@ -1,3 +1,4 @@
+# TODO(merge7): entry=313 zone=b5 ALL-1-regions took UPSTREAM (1 carried fork hunks; git auto-context duplicated fork-vs-upstream identical params (w2_block_shape / enable_linear_lossless_verify lineage) -- unions would not compile, dossier=replant/python_sglang_srt_layers_moe_moe_runner_triton_utils_fused_moe.py.ours-dropped.txt (4970B)
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 # Adapted from https://github.com/vllm-project/vllm/blob/a6221a144af772fd1a68fe7e627935dc53e81738/vllm/model_executor/layers/fused_moe/fused_moe.py
@@ -28,6 +29,7 @@ from sglang.srt.batch_invariant_ops import is_batch_invariant_mode_enabled
 from sglang.srt.distributed.device_communicators.pynccl_allocator import (
     use_symmetric_memory,
 )
+from sglang.srt.environ import envs
 from sglang.srt.layers.dp_attention import is_allocation_symmetric
 from sglang.srt.layers.moe.moe_runner import MoeRunnerConfig
 from sglang.srt.layers.moe.utils import (
@@ -38,7 +40,6 @@ from sglang.srt.layers.moe.utils import (
 from sglang.srt.runtime_context import get_exec, get_parallel
 from sglang.srt.utils import (
     cpu_has_amx_support,
-    get_bool_env_var,
     is_cpu,
     is_cuda,
     is_hip,
@@ -57,7 +58,7 @@ _is_hip = is_hip()
 _is_cuda = is_cuda()
 _is_cpu_amx_available = cpu_has_amx_support()
 _is_cpu = is_cpu()
-_use_aiter = get_bool_env_var("SGLANG_USE_AITER") and _is_hip
+_use_aiter = envs.SGLANG_USE_AITER.get() and _is_hip
 _is_xpu = is_xpu()
 _is_musa = is_musa()
 
@@ -113,7 +114,7 @@ def _validate_fused_swiglu_interleaved(
     *,
     activation: str,
     is_gated: bool,
-    has_gemm1_modifiers: bool,
+    has_unsupported_gemm1_modifiers: bool,
     has_bias: bool,
     is_quantized: bool,
     apply_router_weight_on_input: bool,
@@ -123,7 +124,7 @@ def _validate_fused_swiglu_interleaved(
     if not (
         activation == "silu"
         and is_gated
-        and not has_gemm1_modifiers
+        and not has_unsupported_gemm1_modifiers
         and not has_bias
         and not is_quantized
         and not apply_router_weight_on_input
@@ -673,8 +674,11 @@ def _fused_moe_kernel_sequence(
         _validate_fused_swiglu_interleaved(
             activation=activation,
             is_gated=is_gated,
-            has_gemm1_modifiers=any(
-                value is not None for value in (gemm1_alpha, gemm1_limit, swiglu_limit)
+            # Neither set means plain silu, both set means swiglu(alpha, limit);
+            # the epilogue has no form for limit without alpha.
+            has_unsupported_gemm1_modifiers=(
+                (gemm1_alpha is None) != (gemm1_limit is None)
+                or swiglu_limit is not None
             ),
             has_bias=b1 is not None,
             is_quantized=any(
@@ -724,6 +728,8 @@ def _fused_moe_kernel_sequence(
         b_use_tma=up_moe_use_tma,
         filter_expert=filter_expert,
         fuse_swiglu=fuse_swiglu_interleaved,
+        swiglu_alpha=gemm1_alpha,
+        swiglu_limit=gemm1_limit,
     )
 
     if hooks and hooks.after_gate_up:
@@ -953,19 +959,20 @@ def _fused_moe_kernel_sequence(
         out_slice = out_hidden_states
         out_slice.zero_()
 
+    down_block_shape = w2_block_shape or block_shape
     if (
         _is_cuda
         and down_moe_use_tma
         and use_fp8_w8a8
-        and block_shape is not None
+        and down_block_shape is not None
         and a2_scale is None
-        and intermediate_cache2.shape[-1] != block_shape[1]
+        and intermediate_cache2.shape[-1] != down_block_shape[1]
     ):
         # Same quant the down call would run, restricted to the rows the down
         # GEMM reads; a single whole-row group keeps that call's per-token kernel.
         intermediate_cache2, a2_scale = per_token_group_quant(
             intermediate_cache2,
-            group_size=block_shape[1],
+            group_size=down_block_shape[1],
             sorted_token_ids=sorted_token_ids,
             num_tokens_post_padded=num_tokens_post_padded,
             num_valid_tokens=topk_ids.numel(),
@@ -1002,7 +1009,7 @@ def _fused_moe_kernel_sequence(
         use_int8_w8a16=use_int8_w8a16,
         use_int4_w4a16=use_int4_w4a16,
         per_channel_quant=per_channel_quant,
-        block_shape=w2_block_shape or block_shape,
+        block_shape=down_block_shape,
         a_use_tma=down_moe_use_tma,
         b_use_tma=down_moe_use_tma,
         filter_expert=filter_expert,

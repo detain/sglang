@@ -12,7 +12,7 @@ register_cuda_ci(est_time=60, stage="base-b-kernel-unit", runner_config="1-gpu-l
 class TestReplaySSMVerifyStages(CustomTestCase):
     def test_three_stages_bitwise(self):
         """Pipeline depth preserves output and ring bits with mixed history/padding."""
-        from sglang.kernels.ops.attention.fla.gdn_replayssm_spec_decode import (
+        from sglang.kernels.ops.attention.linear.gdn_replayssm_spec_decode import (
             gdn_replayssm_spec_decode,
         )
 

@@ -1,3 +1,4 @@
+# TODO(merge7): entry=310 zone=b1 dropped-fork[10-hunks] regions=1,2,3,4,5,6,7,8,9,10 dossier=replant/python_sglang_multimodal_gen_runtime_models_dits_ltx_2.py.ours-dropped.txt (5507B)
 # Copied and adapted from LTX-2 and WanVideo implementations.
 #
 # SPDX-License-Identifier: Apache-2.0
@@ -136,6 +137,11 @@ def _ltx2_try_fused_qknorm_split_rope(
 
 
 _LTX2_FUSED_ADA_VALUES_RUNTIME_DISABLED = False
+
+
+def _child_prefix(prefix: str, name: str) -> str:
+    """Checkpoint-relative module path for per-layer quantization lookups."""
+    return f"{prefix}.{name}" if prefix else ""
 
 
 @dataclass(slots=True)
@@ -750,6 +756,7 @@ class LTX2Attention(nn.Module):
         required_attention_backend: AttentionBackendEnum | None = None,
         prefix: str = "",
         quant_config: QuantizationConfig | None = None,
+        quant_prefix: str = "",
     ) -> None:
         super().__init__()
 
@@ -789,7 +796,7 @@ class LTX2Attention(nn.Module):
             bias=True,
             gather_output=False,
             quant_config=quant_config,
-            prefix=f"{prefix}.to_q" if prefix else "to_q",
+            prefix=_child_prefix(quant_prefix, "to_q"),
         )
         self.to_k = ColumnParallelLinear(
             self.context_dim,
@@ -797,7 +804,7 @@ class LTX2Attention(nn.Module):
             bias=True,
             gather_output=False,
             quant_config=quant_config,
-            prefix=f"{prefix}.to_k" if prefix else "to_k",
+            prefix=_child_prefix(quant_prefix, "to_k"),
         )
         self.to_v = ColumnParallelLinear(
             self.context_dim,
@@ -805,7 +812,7 @@ class LTX2Attention(nn.Module):
             bias=True,
             gather_output=False,
             quant_config=quant_config,
-            prefix=f"{prefix}.to_v" if prefix else "to_v",
+            prefix=_child_prefix(quant_prefix, "to_v"),
         )
         self.to_gate_logits: ColumnParallelLinear | None = None
         if self.apply_gated_attention:
@@ -815,7 +822,7 @@ class LTX2Attention(nn.Module):
                 bias=True,
                 gather_output=False,
                 quant_config=quant_config,
-                prefix=f"{prefix}.to_gate_logits" if prefix else "to_gate_logits",
+                prefix=_child_prefix(quant_prefix, "to_gate_logits"),
             )
 
         self.q_norm: nn.Module | None = None
@@ -847,7 +854,7 @@ class LTX2Attention(nn.Module):
                 bias=True,
                 input_is_parallel=True,
                 quant_config=quant_config,
-                prefix=f"{prefix}.to_out.0" if prefix else "to_out.0",
+                prefix=_child_prefix(quant_prefix, "to_out.0"),
             ),
             nn.Identity(),
         )
@@ -871,6 +878,7 @@ class LTX2Attention(nn.Module):
         else:
             self.attn = USPAttention(
                 num_heads=self.local_heads,
+                global_num_heads=self.heads,
                 head_size=self.dim_head,
                 num_kv_heads=self.local_heads,
                 dropout_rate=0,
@@ -1098,7 +1106,7 @@ class LTX2FeedForward(nn.Module):
         mult: int = 4,
         bias: bool = True,
         quant_config: QuantizationConfig | None = None,
-        prefix: str = "",
+        quant_prefix: str = "",
     ) -> None:
         super().__init__()
         if dim_out is None:
@@ -1111,7 +1119,7 @@ class LTX2FeedForward(nn.Module):
             bias=bias,
             gather_output=False,
             quant_config=quant_config,
-            prefix=f"{prefix}.proj_in" if prefix else "proj_in",
+            prefix=_child_prefix(quant_prefix, "proj_in"),
         )
         self.act = nn.GELU(approximate="tanh")
         self.proj_out = RowParallelLinear(
@@ -1120,7 +1128,7 @@ class LTX2FeedForward(nn.Module):
             bias=bias,
             input_is_parallel=True,
             quant_config=quant_config,
-            prefix=f"{prefix}.proj_out" if prefix else "proj_out",
+            prefix=_child_prefix(quant_prefix, "proj_out"),
         )
         FUSED_LINEAR_GELU.mark(self, "proj_in")
 
@@ -1158,6 +1166,7 @@ class LTX2TransformerBlock(nn.Module):
         supported_attention_backends: set[AttentionBackendEnum] | None = None,
         prefix: str = "",
         quant_config: QuantizationConfig | None = None,
+        quant_prefix: str = "",
     ):
         super().__init__()
         self.idx = idx
@@ -1179,6 +1188,7 @@ class LTX2TransformerBlock(nn.Module):
             supported_attention_backends=supported_attention_backends,
             prefix=f"{prefix}.attn1",
             quant_config=quant_config,
+            quant_prefix=_child_prefix(quant_prefix, "attn1"),
         )
         self.audio_attn1 = LTX2Attention(
             query_dim=audio_dim,
@@ -1191,6 +1201,7 @@ class LTX2TransformerBlock(nn.Module):
             supported_attention_backends=supported_attention_backends,
             prefix=f"{prefix}.audio_attn1",
             quant_config=quant_config,
+            quant_prefix=_child_prefix(quant_prefix, "audio_attn1"),
         )
 
         # 2. Prompt Cross-Attention
@@ -1208,6 +1219,7 @@ class LTX2TransformerBlock(nn.Module):
             supported_attention_backends=supported_attention_backends,
             prefix=f"{prefix}.attn2",
             quant_config=quant_config,
+            quant_prefix=_child_prefix(quant_prefix, "attn2"),
         )
         self.audio_attn2 = LTX2Attention(
             query_dim=audio_dim,
@@ -1221,6 +1233,7 @@ class LTX2TransformerBlock(nn.Module):
             supported_attention_backends=supported_attention_backends,
             prefix=f"{prefix}.audio_attn2",
             quant_config=quant_config,
+            quant_prefix=_child_prefix(quant_prefix, "audio_attn2"),
         )
 
         # 3. Audio-to-Video (a2v) and Video-to-Audio (v2a) Cross-Attention
@@ -1237,6 +1250,7 @@ class LTX2TransformerBlock(nn.Module):
             supported_attention_backends=supported_attention_backends,
             prefix=f"{prefix}.audio_to_video_attn",
             quant_config=quant_config,
+            quant_prefix=_child_prefix(quant_prefix, "audio_to_video_attn"),
         )
         self.video_to_audio_attn = LTX2Attention(
             query_dim=audio_dim,
@@ -1256,6 +1270,7 @@ class LTX2TransformerBlock(nn.Module):
             ),
             prefix=f"{prefix}.video_to_audio_attn",
             quant_config=quant_config,
+            quant_prefix=_child_prefix(quant_prefix, "video_to_audio_attn"),
         )
 
         # 4. Feedforward layers
@@ -1265,7 +1280,7 @@ class LTX2TransformerBlock(nn.Module):
             dim_out=dim,
             bias=ff_bias,
             quant_config=quant_config,
-            prefix=f"{prefix}.ff",
+            quant_prefix=_child_prefix(quant_prefix, "ff"),
         )
         LTX2_RMS_NORM_MODULATE.mark(self)
         self.audio_ff = LTX2FeedForward(
@@ -1273,7 +1288,7 @@ class LTX2TransformerBlock(nn.Module):
             dim_out=audio_dim,
             bias=audio_ff_bias,
             quant_config=quant_config,
-            prefix=f"{prefix}.audio_ff",
+            quant_prefix=_child_prefix(quant_prefix, "audio_ff"),
         )
 
         # 5. Modulation Parameters
@@ -1936,6 +1951,7 @@ class LTX2VideoTransformer3DModel(CachableDiT, LayerwiseOffloadableModuleMixin):
                     supported_attention_backends=self._supported_attention_backends,
                     prefix=f"transformer_blocks.{idx}",
                     quant_config=quant_config,
+                    quant_prefix=f"transformer_blocks.{idx}",
                 )
                 for idx in range(arch.num_layers)
             ]
@@ -2343,7 +2359,23 @@ class LTX2VideoTransformer3DModel(CachableDiT, LayerwiseOffloadableModuleMixin):
                 )
             )
         late_layer_start = int(len(self.transformer_blocks) * float(late_layer_ratio))
+        # STG prefix sharing: a guidance pass that differs from another only by
+        # skipping self-attention from block K on runs blocks [0, K) identically,
+        # so one call also returns its block-K inputs and the other resumes from
+        # them instead of recomputing the prefix. Plain tensors in and out keep
+        # both calls capturable as breakable CUDA graphs.
+        stg_capture_block = kwargs.get("ltx2_stg_capture_block")
+        stg_resume_block = kwargs.get("ltx2_stg_resume_block")
+        stg_captured = None
         for block_pos, block in enumerate(self.transformer_blocks):
+            if stg_resume_block is not None:
+                if block_pos < stg_resume_block:
+                    continue
+                if block_pos == stg_resume_block:
+                    hidden_states = kwargs["ltx2_stg_resume_hidden_states"]
+                    audio_hidden_states = kwargs["ltx2_stg_resume_audio_hidden_states"]
+            if stg_capture_block is not None and block_pos == stg_capture_block:
+                stg_captured = (hidden_states.clone(), audio_hidden_states.clone())
             block_idx = getattr(block, "idx", -1)
             video_self_attn_perturbation_mask = None
             audio_self_attn_perturbation_mask = None
@@ -2467,9 +2499,9 @@ class LTX2VideoTransformer3DModel(CachableDiT, LayerwiseOffloadableModuleMixin):
                 # simple reshape for 1D patch
                 audio_hidden_states = audio_hidden_states.permute(0, 2, 1)  # [B, C, T]
 
+        if stg_captured is not None:
+            return hidden_states, audio_hidden_states, stg_captured
         return hidden_states, audio_hidden_states
 
 
-# Backward-compatible alias (older internal name).
-LTXModel = LTX2VideoTransformer3DModel
 EntryClass = LTX2VideoTransformer3DModel

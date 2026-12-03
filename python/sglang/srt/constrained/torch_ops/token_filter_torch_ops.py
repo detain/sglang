@@ -1,3 +1,4 @@
+# TODO(merge7): entry=312 zone=b4 dropped-fork[_filter_entry] regions=1,2 dossier=replant/python_sglang_srt_constrained_torch_ops_token_filter_torch_ops.py.ours-dropped.txt (5012B)
 # Copyright 2026 SGLang Team
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -22,10 +23,12 @@ numpy in place instead of through tensor indexing.
 """
 
 import ctypes
-from typing import Dict, List, Tuple
+from functools import lru_cache
+from typing import List
 
 import numpy as np
 import torch
+from typing import Dict, Tuple
 
 # (token ids, is_allowed, row length) -> (template row, element indices, bitmasks).
 # The template is the reset+apply result; the indices/bitmasks apply without reset.
@@ -67,6 +70,15 @@ def _filter_entry(token_ids: List[int], is_allowed: bool, row_len: int):
     return entry
 
 
+@lru_cache(maxsize=128)
+def _cached_cpu_filter(width: int, token_ids: tuple[int, ...], is_allowed: bool):
+    mask = torch.full(
+        (1, width), 0 if is_allowed else -1, dtype=torch.int32, device="cpu"
+    )
+    set_token_filter_torch(mask, token_ids, 0, is_allowed, reset_vocab_mask=False)
+    return mask[0]
+
+
 def set_token_filter_torch(
     vocab_mask: torch.Tensor,
     token_ids: List[int],
@@ -74,6 +86,20 @@ def set_token_filter_torch(
     is_allowed: bool = True,
     reset_vocab_mask: bool = True,
 ):
+    if (
+        reset_vocab_mask
+        and vocab_mask.device.type == "cpu"
+        and vocab_mask.dtype == torch.int32
+    ):
+        # Cached rows are only copied out; request masks never alias the cache.
+        vocab_mask[batch_idx].copy_(
+            _cached_cpu_filter(vocab_mask.shape[-1], tuple(token_ids), is_allowed)
+        )
+        return
+
+    if reset_vocab_mask:
+        vocab_mask[batch_idx].fill_(-1 if (not is_allowed) else 0)
+
     if not token_ids:
         if reset_vocab_mask:
             vocab_mask[batch_idx].fill_(-1 if (not is_allowed) else 0)

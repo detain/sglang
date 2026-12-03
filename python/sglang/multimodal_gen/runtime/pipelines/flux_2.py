@@ -1,3 +1,4 @@
+# TODO(merge7): entry=310 zone=b1 dropped-fork[1-hunks] regions=1 dossier=replant/python_sglang_multimodal_gen_runtime_pipelines_flux_2.py.ours-dropped.txt (740B)
 # Copied and adapted from: https://github.com/hao-ai-lab/FastVideo
 # SPDX-License-Identifier: Apache-2.0
 
@@ -54,8 +55,6 @@ class Flux2Pipeline(LoRAPipeline, ComposedPipelineBase):
             include_input_validation=True,
             vae_image_processor=vae_image_processor,
             prompt_encoding="text",
-            image_vae_stage_kwargs={"vae_image_processor": vae_image_processor},
-            overlap_condition_encoders=True,
             prepare_extra_timestep_kwargs=[compute_empirical_mu],
             progressive_denoising_stage_cls=Flux2ProgressiveDenoisingStage,
         )

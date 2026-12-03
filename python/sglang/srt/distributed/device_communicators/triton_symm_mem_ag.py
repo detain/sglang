@@ -1,3 +1,4 @@
+# TODO(merge7): entry=312 zone=b4 dropped-fork[_build_multimem|_build_pcie_ipc] regions=1 dossier=replant/python_sglang_srt_distributed_device_communicators_triton_symm_mem_ag.py.ours-dropped.txt (3691B)
 # SPDX-License-Identifier: Apache-2.0
 """Symmetric-memory ``multimem.st`` all-gather along the hidden (last) dim.
 
@@ -23,9 +24,11 @@ from sglang.srt.distributed.device_communicators.vocab_gather import (
 )
 from sglang.srt.runtime_context import (
     get_parallel,
+    get_platform,
     get_schedule,
     get_spec,
 )
+from sglang.srt.utils import is_cuda, is_gfx95_supported
 
 logger = logging.getLogger(__name__)
 
@@ -358,7 +361,8 @@ def create_state(
 
 def _launch_config(local_numel: int):
     assert local_numel % _NUMEL_PER_THREAD == 0
-    return _MIN_BLOCKS, _BLOCK_THREADS, _BLOCK_THREADS // 32, _NUMEL_PER_THREAD
+    blocks = min(_MAX_BLOCKS, max(_MIN_BLOCKS, local_numel >> 17))
+    return blocks, _BLOCK_THREADS, _BLOCK_THREADS // 32, _NUMEL_PER_THREAD
 
 
 def all_gather_inner(
@@ -476,9 +480,20 @@ class MultimemAllGatherer:
         self._skip_entry_sync = skip_entry_sync
         self._pcie_ipc = pcie_ipc
         # None => always NCCL; _UNINIT => build on first eager call.
-        self._state = self._UNINIT if enabled else None
+        if not get_platform().is_cuda:
+            # Multimem symmetric-memory all-gather is an NVLink/CUDA feature;
+            # other platforms (e.g. NPU) always take the standard gather path.
+            self._state = None
+        elif is_gfx95_supported():
+            # gfx950 has no multicast; the build's symm-mem rendezvous hung MI355X start.
+            self._state = None
+        else:
+            self._state = self._UNINIT if enabled else None
         if self._state is self._UNINIT:
             # Lazy import avoids a module-load dependency on the distributed facade.
+            from sglang.srt.distributed.device_communicators.custom_all_reduce_utils import (
+                is_one_nvlink_clique,
+            )
             from sglang.srt.distributed.parallel_state import (
                 get_tp_group,
                 in_the_same_node_as,
@@ -496,9 +511,14 @@ class MultimemAllGatherer:
                 and get_parallel().nnodes > 1
                 and not all(in_the_same_node_as(tp_group.cpu_group, source_rank=0))
             ):
+                if is_cuda() and is_one_nvlink_clique(
+                    tp_group.cpu_group,
+                    torch.device("cuda", torch.cuda.current_device()),
+                ):
+                    return
                 logger.warning(
                     "multimem all-gather disabled because the TP group spans "
-                    "across nodes."
+                    "nodes outside one NVLink clique."
                 )
                 self._state = None
 
@@ -532,24 +552,31 @@ class MultimemAllGatherer:
 
         return tensor_model_parallel_all_gather(x, dim=-1)
 
+    @property
+    def prebuild_pending(self) -> bool:
+        return self._state is self._UNINIT
+
+    def prebuild(self, *, hidden_size: int, dtype: torch.dtype) -> bool:
+        """Build the bf16 state outside graph capture; True when built.
+        Other dtypes disable it, as ``_build`` does."""
+        if self._state is not self._UNINIT:
+            return False
+        if dtype != torch.bfloat16:
+            self._state = None
+            return False
+        self._state = self._create_state(hidden_size=hidden_size)
+        return self._state is not None
+
     def _build(self, x: torch.Tensor):
         if x.dim() != 2 or x.dtype != torch.bfloat16:
             return None
         if torch.cuda.is_available() and torch.cuda.is_current_stream_capturing():
             # Can't allocate under capture; retry later.
             return self._UNINIT
-        state = self._build_multimem(x)
-        if state is None and self._pcie_ipc:
-            # Multimem is unavailable (e.g. no multicast on a PCIe-only host);
-            # take PCIe-IPC if the operator enabled it for this group, which
-            # make_pcie_ipc_gather decides.
-            from sglang.srt.distributed.parallel_state import get_tp_group
+        return self._create_state(hidden_size=x.shape[-1])
 
-            return self._build_pcie_ipc(x, get_tp_group())
-        return state
-
-    def _build_multimem(self, x: torch.Tensor):
-        if x.shape[-1] % _NUMEL_PER_THREAD != 0:
+    def _create_state(self, *, hidden_size: int):
+        if hidden_size % _NUMEL_PER_THREAD != 0:
             return None
         try:
             from sglang.srt.distributed.parallel_state import get_tp_group
@@ -561,7 +588,7 @@ class MultimemAllGatherer:
                 group=tp_group.device_group,
                 rank_in_group=tp_group.rank_in_group,
                 max_tokens=self._max_tokens,
-                hidden_size=x.shape[-1] * tp_group.world_size,
+                hidden_size=hidden_size * tp_group.world_size,
             )
             if state.symm_mem_hdl.multicast_ptr == 0:
                 # No multicast for this world size / arch; multimem.st would

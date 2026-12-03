@@ -98,9 +98,19 @@ def chunk_gated_delta_rule_fwd(
         return g, o, A, w, h, v_new
 
 
+def _has_packed_slots(state: torch.Tensor) -> bool:
+    # Each slot's [H, V, K] state is contiguous and no two slots overlap; only
+    # the slot stride may exceed a packed pool's.
+    return state.is_contiguous() or (
+        state[0].is_contiguous() and state.stride(0) >= state[0].numel()
+    )
+
+
 class ChunkGatedDeltaRuleFunction(torch.autograd.Function):
     @staticmethod
-    @input_guard
+    # The kernels step initial_state's slots by its stride(0), so a strided
+    # pool is read and updated in place; chunk_gated_delta_rule packs each slot.
+    @input_guard(keep_strides=("initial_state",))
     @autocast_custom_fwd
     def forward(
         ctx,
@@ -215,6 +225,11 @@ def chunk_gated_delta_rule(
             Inference-only contiguous output buffer and one destination per input token.
             The caller supplies unique, in-range destinations and initializes unmapped
             positions. Mapped output is only supported for flattened variable lengths.
+        track_state (Optional[torch.Tensor]):
+            fp32 buffer of shape `[N, H, V, K]` that receives, for each sequence, the state at the
+            chunk boundary given by `track_chunk_idx` (a prefix-cache checkpoint). Default: `None`.
+        track_chunk_idx (Optional[torch.Tensor]):
+            Per-sequence chunk index of that boundary; passed together with `track_state`.
 
     Returns:
         o (torch.Tensor):
@@ -313,6 +328,8 @@ def chunk_gated_delta_rule(
             )
     if scale is None:
         scale = k.shape[-1] ** -0.5
+    if initial_state is not None and not _has_packed_slots(initial_state):
+        initial_state = initial_state.contiguous()
     o, h = ChunkGatedDeltaRuleFunction.apply(
         q,
         k,
@@ -331,6 +348,8 @@ def chunk_gated_delta_rule(
         chunk_offsets,
         out,
         output_indices,
+        track_state,
+        track_chunk_idx,
     )
     if head_first:
         o = rearrange(o, "b t h ... -> b h t ...")

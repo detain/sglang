@@ -9,6 +9,7 @@ from sglang.srt.arg_groups.model_override_base import (
 )
 from sglang.srt.configs.quant_utils import (
     get_mixed_precision_moe_quant_algos,
+    LOADER_RESOLVED_QUANT_METHODS,
     get_quantization_config,
 )
 from sglang.srt.environ import envs
@@ -24,6 +25,9 @@ logger = logging.getLogger(__name__)
     "Qwen3_5MoeForConditionalGeneration",
     "InternS2PreviewForConditionalGeneration",
     "Qwen3_5ForConditionalGeneration",
+    # Include Qwen3_5MoeForCausalLM to cover Qwen3.8-2.4T-A95B
+    "Qwen3_5MoeForCausalLM",
+    "Qwen3_5ForCausalLM",
     "Qwen4ExpForConditionalGeneration",
 )
 def _qwen3_moe_family_overrides(server_args: Any, hf_config: Any) -> dict:
@@ -37,7 +41,8 @@ def _qwen3_moe_family_overrides(server_args: Any, hf_config: Any) -> dict:
             and not server_args._quantization_explicitly_unset
             and quant_method is not None
         ):
-            overrides["quantization"] = quant_method
+            if quant_method not in LOADER_RESOLVED_QUANT_METHODS:
+                overrides["quantization"] = quant_method
             quantization = quant_method
         has_w4a16_moe_layers = (
             quantization == "modelopt_mixed"
