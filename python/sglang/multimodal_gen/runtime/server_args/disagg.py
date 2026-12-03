@@ -116,6 +116,63 @@ class DisaggServerArgsMixin:
             ) from exc
         return format_tcp_endpoint(host, base_port + offset, "pool_result_endpoint")
 
+    def dag_result_endpoint(self, node_index: int) -> str:
+        """Result endpoint for the ``node_index``-th node of a custom DAG.
+
+        Mirrors ``DISAGG_RESULT_PORT_OFFSETS`` for classic roles: node ``i``
+        gets ``base_port + i + 1``, leaving the base port for the frontend.
+
+        Workers learn the base address from ``--disagg-server-addr``; the head
+        node is that address, so it falls back to its own host and scheduler
+        port and both sides derive the same endpoints.
+
+        MERGE-7 B1 re-plant (stack entry 310-B1): merge-#6's take-upstream of
+        this file dropped the method while the callers in
+        ``pipelines_core/composed_pipeline_base.py`` and
+        ``disaggregation/scheduler_mixin.py`` survived -- every real-ServerArgs
+        pipeline build was an AttributeError from the merge-#6 tip on. Restored
+        verbatim from ea475b84e1.
+        """
+        if self.disagg_server_addr:
+            host, base_port = parse_tcp_host_port(
+                self.disagg_server_addr, "disagg_server_addr"
+            )
+        else:
+            host = self.host or "127.0.0.1"
+            base_port = self.scheduler_port
+        return format_tcp_endpoint(
+            host, base_port + node_index + 1, "dag_result_endpoint"
+        )
+
+    def resolve_execution_plan(self):
+        """Compile ``--disagg-dag`` into an ``ExecutionPlan``, or None.
+
+        Returns None for classic three-role deployments, which the runtime
+        treats as an implicit linear DAG.  The compiled plan is cached because
+        both the scheduler and the pipeline builder ask for it.
+        """
+        from sglang.multimodal_gen.runtime.disaggregation.dag import (
+            DagSpec,
+            ExecutionPlan,
+        )
+
+        if not getattr(self, "disagg_dag", None):
+            return None
+
+        cached = getattr(self, "_execution_plan", None)
+        if cached is not None:
+            return cached
+
+        spec = DagSpec.load(self.disagg_dag)
+        for index, role in enumerate(spec.roles):
+            pool = spec.get_pool(role.name)
+            if pool is not None and not pool.result_endpoint:
+                pool.result_endpoint = self.dag_result_endpoint(index)
+
+        plan = ExecutionPlan.compile(spec)
+        self._execution_plan = plan
+        return plan
+
     def derive_pool_work_endpoint(self) -> str:
         return format_tcp_endpoint("0.0.0.0", self.scheduler_port, "pool_work_endpoint")
 

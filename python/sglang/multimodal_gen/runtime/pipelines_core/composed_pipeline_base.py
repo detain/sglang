@@ -1,4 +1,3 @@
-# TODO(merge7): entry=310 zone=b1 dropped-fork[declared_stage_names|dag_claims|validate_dag_stage_coverage|add_parallel_stages|component_name] regions=2 dossier=replant/python_sglang_multimodal_gen_runtime_pipelines_core_composed_pipeline_base.py.ours-dropped.txt (17568B)
 # Copied and adapted from: https://github.com/hao-ai-lab/FastVideo
 
 # SPDX-License-Identifier: Apache-2.0
@@ -822,11 +821,34 @@ class ComposedPipelineBase(ABC):
         role_affinity: RoleType,
         stage_name: str,
     ) -> bool:
+        """Decide whether this process runs a stage.
+
+        Under a declarative stage deployment the placement is authoritative;
+        under a custom DAG the plan is authoritative: a stage belongs to
+        whichever node claims it by name, which is what lets two nodes share a
+        ``role_affinity`` (two denoiser pools, two VAE pools) and still get
+        different stages. Classic deployments keep using ``role_affinity``.
+        """
+        # Record before filtering: coverage validation needs the stages this
+        # pipeline *would* run, not the ones this node kept.
+        self.declared_stage_names[stage_name] = None
+
         if self.deployment_plan is not None:
             return (
                 stage_name
                 in self.deployment_plan.roles[self.server_args.stage_role].stages
             )
+        if self._dag_node is not None:
+            owner = self._dag_plan.stage_owner(stage_name)
+            if owner == self._dag_node:
+                return True
+            logger.info(
+                "DAG node=%s: skipping stage %s (owner=%s)",
+                self._dag_node,
+                stage_name,
+                owner or "<unclaimed>",
+            )
+            return False
         if self._disagg_role.includes_stage(role_affinity):
             return True
 

@@ -1,4 +1,4 @@
-# TODO(merge7): entry=310 zone=b1 dropped-fork[10-hunks] regions=1,2,3,4,5,6,7,8,9,10 dossier=replant/python_sglang_multimodal_gen_runtime_models_dits_ltx_2.py.ours-dropped.txt (5507B)
+# MERGE-7 B1 seam closed (stack entry 310-B1): entry 138's PR #32513 (thread LTX-2 linear prefixes for NVFP4) LANDED UPSTREAM in-window in a richer shape (quant_prefix + _child_prefix); the fork's f-string prefix lines were the superseded twin. Entries 149/153 (SP no-op mask skip, BCG STG mask) verified intact; the pruned LTXModel alias has zero consumers in the tree.
 # Copied and adapted from LTX-2 and WanVideo implementations.
 #
 # SPDX-License-Identifier: Apache-2.0

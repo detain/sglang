@@ -1,4 +1,8 @@
-<!-- TODO(merge7): entry=310 zone=b1 dropped-fork[1-hunks] regions=1 dossier=replant/python_sglang_multimodal_gen_.agents_skills_sglang-diffusion-benchmark-profile_SKILL.md.ours-dropped.txt (2961B) -->
+<!-- MERGE-7 B1 seam closed (stack entry 310-B1): the dropped fork hunk was the
+     entry-142 steady-state clause below (re-planted; the runner's --iterations
+     flag survived upstream #53312's warm-up rewrite of the same bullet). Upstream
+     #53175 landed the fork's keep-the-FlashInfer-version-check-on guidance
+     natively; that hunk is adopted. -->
 ---
 name: sglang-diffusion-benchmark-profile
 description: Use when benchmarking denoise latency or profiling a diffusion bottleneck in SGLang.
@@ -57,7 +61,7 @@ If any benchmark, perf-dump, or `torch.profiler` command prints one of those sig
 - [benchmark-and-profile.md](benchmark-and-profile.md) — canonical denoise benchmark, perf dump, and `torch.profiler` workflow; uses checked-in nightly-aligned presets plus current-source extras such as LongCat image/edit, Qwen base edit/layered, SD3.5, SANA-Video/SANA-WM, LingBot Video/World, Cosmos3 Edge/Super I2V/distilled and the explicit Super TP2 x CFG2 comparator, LTX-2.5 and its diffusion decoder, MiniMax-H3, FLUX.2 Klein, Ideogram4, ERNIE/GLM/SANA image models, FastWan2.1/2.2, the Blackwell-only Wan2.2 NVFP4 comparator, `LTX-2.3`, HunyuanVideo, MOVA, Helios, image edit, Hunyuan3D shape, and a separate Pi0.5 action-policy lane
 - [existing-fast-paths.md](existing-fast-paths.md) — map bottlenecks to existing fused kernels, MoE routing, packed QKV paths, fused `QK norm + RoPE`, distributed overlap patterns, and open optimization PRs before proposing new code
 - [scripts/diffusion_skill_env.py](scripts/diffusion_skill_env.py) — preflight helper: repo root discovery from the skill's owning checkout before falling back to `sglang.__file__`, write-access probe, benchmark/profile output directories, idle GPU selection
-- [scripts/bench_diffusion_denoise.py](scripts/bench_diffusion_denoise.py) — end-to-end denoise benchmark preset runner via `sglang generate`; defaults to eager/lossless, supports explicit quality and BCG comparators plus a same-GPU applicability matrix, warms up each BCG run at its own quality, rejects invalid BCG capture/fallback logs and requests whose quality has no captured graph, forces H3 to its eager consistency mode, enables synchronized stage attribution, validates nightly preset drift, and can clean one isolated model cache after the full matrix in a `finally` block with a JSONL ledger
+- [scripts/bench_diffusion_denoise.py](scripts/bench_diffusion_denoise.py) — end-to-end denoise benchmark preset runner via `sglang generate`; reports steady state by running `--iterations` requests (default 4) in one process and taking the fastest, so `torch.compile` cost stays out of the number; defaults to eager/lossless, supports explicit quality and BCG comparators plus a same-GPU applicability matrix, warms up each BCG run at its own quality, rejects invalid BCG capture/fallback logs and requests whose quality has no captured graph, forces H3 to its eager consistency mode, enables synchronized stage attribution, validates nightly preset drift, and can clean one isolated model cache after the full matrix in a `finally` block with a JSONL ledger
 
 ## Opportunity Discovery Rule
 

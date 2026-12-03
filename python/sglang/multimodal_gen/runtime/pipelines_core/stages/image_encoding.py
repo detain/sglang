@@ -1,4 +1,4 @@
-# TODO(merge7): entry=310 zone=b1 dropped-fork[concurrency_safe|may_use_collectives] regions=1 dossier=replant/python_sglang_multimodal_gen_runtime_pipelines_core_stages_image_encoding.py.ours-dropped.txt (3040B)
+# MERGE-7 B1 seam closed (stack entry 310-B1): the entry-140 contract attrs (concurrency_safe/may_use_collectives) SURVIVE (property overrides + the gated text/VAE pair); the sole dropped line was a class constant with zero readers even at the fork tip (the CRF resolver it documented hardcodes the tuple). All other minus-lines are comment/refactor churn on surviving code.
 # Copied and adapted from: https://github.com/hao-ai-lab/FastVideo
 
 # SPDX-License-Identifier: Apache-2.0

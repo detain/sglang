@@ -1,4 +1,4 @@
-# TODO(merge7): entry=310 zone=b1 dropped-fork[ParallelLinear|__init__|parallel_input|apply_quant_method|collect_output] regions=1 dossier=replant/python_sglang_multimodal_gen_runtime_layers_linear.py.ours-dropped.txt (6259B)
+# MERGE-7 B1 seam closed (stack entry 310-B1): entry 144's PR #37460 LANDED UPSTREAM in-window (diffusion/LoRA: Rework linear and LoRA linear common part) -- the ParallelLinear hooks (parallel_input/apply_quant_method/collect_output) are native now; the dropped hunks were the fork copy of the older flydsl GEMM wrapper (superseded by the TDM dispatch that landed beside it) and a None-output_sizes fallback upstream pruned. Zero fork losses.
 # Copied and adapted from: https://github.com/hao-ai-lab/FastVideo
 
 # SPDX-License-Identifier: Apache-2.0
