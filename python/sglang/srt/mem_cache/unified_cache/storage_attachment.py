@@ -1,4 +1,3 @@
-# TODO(merge7): entry=311 zone=b3 dropped-fork[1-hunks] regions=1 dossier=replant/python_sglang_srt_mem_cache_unified_cache_storage_attachment.py.ours-dropped.txt (1409B)
 """Runtime attach / detach of the HiCache (L3) storage backend.
 
 ``UnifiedRadixCache`` owns the tree; this component owns the lifecycle of the
@@ -296,6 +295,12 @@ class StorageAttachment:
                 )
 
         cache.enable_storage = enable_storage
+        # Attach built fresh storage threads and sync groups. (merge-#7 B3
+        # re-plant, entry-318/320 runtime re-attach: without clearing the
+        # degrade latch here, a re-attached backend stayed voted down by
+        # storage_unavailable forever -- permanent silent L3 loss after a
+        # recoverable failure.)
+        cache.storage_unavailable = False
         # Sharded storage needs a full page to choose and allocate its owner.
         cache.prefetch_threshold = (
             max(prefetch_threshold, cache.page_size)

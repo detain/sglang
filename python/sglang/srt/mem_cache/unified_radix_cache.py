@@ -5173,8 +5173,20 @@ class UnifiedRadixCache(BasePrefixCache):
         The rank that lost one exits loudly in its own tick; the peers follow
         through the engine teardown (the parent's SIGQUIT on this host, the
         NCCL watchdog elsewhere), so the check stays rank-local: no agreed
-        word, no row change, no PP caveat."""
-        dead = self.cache_controller.dead_storage_workers()
+        word, no row change, no PP caveat.
+
+        merge-#7 B3 policy gate (entries 318/320, this stack's live prod
+        premise): under storage_failure_policy="disable" -- the default --
+        a dead worker is ALREADY folded into the rank-agreed health bit
+        below (storage_workers_healthy), and the fork contract is that every
+        rank degrades L3 in the same tick and keeps serving. The rank-local
+        preempt must not short-circuit that agreed degrade; it stays for
+        policy="raise", where this rank exits loudly by contract anyway.
+        """
+        cc = self.cache_controller
+        if getattr(cc, "storage_failure_policy", "disable") != "raise":
+            return
+        dead = cc.dead_storage_workers()
         if dead:
             raise RuntimeError(
                 "HiCache storage worker thread(s) exited on this rank: "

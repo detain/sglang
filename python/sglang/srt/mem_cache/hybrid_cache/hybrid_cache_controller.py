@@ -2647,8 +2647,18 @@ class HybridCacheController(BaseHiCacheController):
             if agreed_groups is groups:
                 return schema
         names = {str(name) for name in self.mem_pool_host.entry_map}
-        for group in groups:
-            names = set().union(*self._all_gather_object(sorted(names), group))
+        try:
+            for group in groups:
+                names = set().union(*self._all_gather_object(sorted(names), group))
+        except Exception as e:
+            # The agreement runs on the same fragile gloo groups as the hit
+            # MIN, from the storage worker threads: a timed-out gather must
+            # degrade like the reduce does, never kill the daemon (entry-318:
+            # a dead worker strands every later prefetch = silent total L3
+            # loss). Record, agree on this rank's own view, and let the
+            # following collective on the closed pair fail fast through the
+            # health wrapper.
+            self._record_storage_sync_failure(e, "host pool schema agreement")
         schema = sorted(names)
         self._host_pool_schemas.append((groups, schema))
         return schema
