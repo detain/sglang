@@ -1,4 +1,3 @@
-# TODO(merge7): entry=311 zone=b3 dropped-fork[_pp_prefetch_tickets_enabled|_storage_worker_threads|_trailing_endpoint_tokens|_report_sidecar|_report_no_restorable_endpoint] regions=2,3,4 dossier=replant/python_sglang_srt_mem_cache_hybrid_cache_hybrid_cache_controller.py.ours-dropped.txt (37819B)
 from __future__ import annotations
 
 import json
@@ -1104,7 +1103,12 @@ class HybridCacheController(BaseHiCacheController):
         )
         shared = uses_shared_host_layout(self.mem_pool_host.anchor_entry.host_pool)
         if host_indices is None and not shared:
-            evict_host(hit_tokens)
+            # Reclaim only the allocation shortfall; evicting the full request
+            # discards prefix entries a smaller evict would have kept
+            # (over-eviction, stack entry 90).
+            shortfall = hit_tokens - self.mem_pool_host.available_size()
+            if shortfall > 0:
+                evict_host(shortfall)
             host_indices = self.alloc_prefetch_host_buffers(
                 operation, hit_tokens, **shard_kwargs
             )
@@ -1125,11 +1129,29 @@ class HybridCacheController(BaseHiCacheController):
         else:
             available = self.mem_pool_host.available_size()
             alloc_len = min(hit_tokens, available - available % self.page_size)
-        if alloc_len >= min_tokens:
-            host_indices = self.alloc_prefetch_host_buffers(
-                operation, alloc_len, **shard_kwargs
-            )
-        return host_indices, alloc_len
+        # Host capacity rarely lands exactly on a page whose trailing sidecar is
+        # stored, and a sidecar read at an unverified interior page always
+        # misses: the all-or-nothing rule in _check_hybrid_prefetch_result then
+        # forfeits a KV prefix that transferred in full. Stop the shortened span
+        # on the deepest endpoint every rank verified instead, and launch nothing
+        # when the allocation cannot reach one (the caller revokes for host
+        # capacity and retries, which is cheap and does not poison the log with
+        # a discard that looks like an IO failure). Entry-209 THE CLAMP,
+        # re-planted over the merge-#7 controllers rewrite on the merge-#5 B3-2
+        # / merge-#6 B3 line (entries 209/218/290/311/325): the resolver's
+        # take-upstream kept #48421's host-shrink tail, whose collapse-to-
+        # deepest return cannot express the decline the prod fix needs. The
+        # re-allocation carries the new start_owner sharding kwargs.
+        endpoint_tokens = self._trailing_endpoint_tokens(operation, alloc_len)
+        if endpoint_tokens < min_tokens:
+            if endpoint_tokens != alloc_len:
+                self._report_no_restorable_endpoint(operation, alloc_len, min_tokens)
+                return None, 0
+            return host_indices, endpoint_tokens
+        host_indices = self.alloc_prefetch_host_buffers(
+            operation, endpoint_tokens, **shard_kwargs
+        )
+        return host_indices, endpoint_tokens
 
     def free_prefetch_host_buffers(
         self, operation: StorageOperation, host_indices: torch.Tensor
@@ -1921,6 +1943,71 @@ class HybridCacheController(BaseHiCacheController):
                 if common
             ]
         return storage_hit_count
+
+    def _trailing_endpoint_tokens(
+        self, operation: StorageOperation, allocatable_tokens: int
+    ) -> int:
+        """Longest prefix that both fits ``allocatable_tokens`` and ends on a
+        page whose trailing sidecars every rank verified, or 0 when the
+        allocation cannot reach one.
+
+        Reading the sidecar at an unverified interior page always misses, and
+        ``_check_hybrid_prefetch_result`` then forfeits the KV prefix it did
+        fetch, so a shortened span has to stop on a verified endpoint instead.
+        ``allocatable_tokens`` comes from this rank's host arena, which is
+        rank-symmetric by construction (identical pools, identical eviction), so
+        every rank picks the same endpoint out of the intersected candidate set.
+        Re-planted at merge-#7 B3 (entries 209/218/290/311/325): the resolver's
+        take-upstream dropped this method while its call sites and the agreed-
+        endpoint SET on the operation stayed, so the clamp had no selector.
+        """
+        has_trailing = any(
+            transfer.hit_policy == PoolHitPolicy.TRAILING_PAGES
+            and transfer.indices_from_pool is None
+            for transfer in operation.pool_transfers or ()
+        )
+        if not has_trailing or operation.restorable_prefix_pages is None:
+            # Nothing to align with: either no pool is tail-anchored, or this
+            # operation never went through the rank-agreed query (buffer-mode
+            # staging), so keep the previous endpoint choice.
+            return allocatable_tokens
+        if operation.sidecar_hash_values is not None:
+            # A head trim already pinned the sidecar endpoint at the untrimmed
+            # query boundary (which the query did verify), and the allocation is
+            # counted in the trimmed domain: leave the endpoint alone.
+            return allocatable_tokens
+        for pages in reversed(operation.restorable_prefix_pages):
+            tokens = pages * self.page_size
+            if tokens <= allocatable_tokens:
+                return tokens
+        return 0
+
+    def _report_sidecar(self, message: str, *args) -> None:
+        if self._sidecar_reports < _SIDECAR_REPORT_WARN_BUDGET:
+            self._sidecar_reports += 1
+            logger.warning(message, *args)
+        else:
+            logger.debug(message, *args)
+
+    def _report_no_restorable_endpoint(
+        self, operation: StorageOperation, allocatable_tokens: int, min_tokens: int
+    ) -> None:
+        self.sidecar_endpoint_clamps += 1
+        endpoints = list(operation.restorable_prefix_pages or ())
+        shown = ", ".join(str(pages) for pages in endpoints[-5:])
+        self._report_sidecar(
+            "HiCache prefetch deferred req=%s reason=no_restorable_endpoint: "
+            "host capacity reaches %d tokens but this span's trailing sidecar is "
+            "only stored at pages [%s%s] (threshold %d tokens); launching the read "
+            "anywhere else would forfeit the KV prefix, so nothing is fetched "
+            "(%d such deferrals so far)",
+            operation.request_id,
+            allocatable_tokens,
+            shown,
+            ", …" if len(endpoints) > 5 else "",
+            min_tokens,
+            self.sidecar_endpoint_clamps,
+        )
 
     def _lease_agreed_prefix(self, *, operation, pages: int) -> None:
         """Re-query an agreed prefix shorter than this rank's longest hit, which its query did not lease."""
