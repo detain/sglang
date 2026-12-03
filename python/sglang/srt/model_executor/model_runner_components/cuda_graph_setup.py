@@ -1,5 +1,4 @@
 # TODO(merge7): entry=314 zone=b2 D-MODIFY/DELETE test_elastic_cuda_graph_setup.py pruned by upstream; fork-only cases [see patch] -> dossier replant/test_registered_unit_model_executor_test_elastic_cuda_graph_setup.py.ours-dropped.txt; re-home in B2
-# TODO(merge7): entry=312 zone=b4 dropped-fork[_prewarm_model_cuda_graphs] regions=1 dossier=replant/python_sglang_srt_model_executor_model_runner_components_cuda_graph_setup.py.ours-dropped.txt (4181B)
 from __future__ import annotations
 
 import gc
@@ -424,6 +423,9 @@ def recapture_elastic_cuda_graph(
     model_runner: ModelRunner,
 ) -> GraphCapture:
     refresh_deep_gemm_layout_memory_budget(model_runner, joined=True)
+    # The decode graphs of this rank were not captured in the first pass, so
+    # the JIT kernels they use still have to be compiled outside capture.
+    _prewarm_model_cuda_graphs(model_runner, capture_decode_cuda_graph=True)
     # Warmup may communicate, so every rank repeats it after the rendezvous.
     model_runner._kernel_warmed_up = False
     capture = capture_decode_graph(model_runner=model_runner)

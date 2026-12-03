@@ -1,4 +1,3 @@
-# TODO(merge7): entry=312 zone=b4 dropped-fork[1-hunks] regions=1 dossier=replant/python_sglang_srt_speculative_eagle_utils.py.ours-dropped.txt (2607B)
 from __future__ import annotations
 
 import copy
@@ -1329,6 +1328,12 @@ def eagle_prepare_for_decode(batch: ScheduleBatch):
     )
     for r in batch.reqs:
         r.decode_batch_idx += 1
+
+    if num_new_tokens == 0:
+        # merge-#7 B4 re-plant (entry 312): a steady round allocates nothing --
+        # return before the host tensors, the H2D copies, and the empty
+        # cur_kv_lens_cpu.max() the mirrorless publish below would hit.
+        return
 
     cur_kv_lens_cpu = torch.tensor(allocated_lens, dtype=torch.int32, device="cpu")
     nxt_kv_lens_cpu = torch.tensor(target_lens, dtype=torch.int32, device="cpu")

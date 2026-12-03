@@ -201,6 +201,12 @@ def _generate_token_bitmask(
     grammar = None
     for i, req_grammar in enumerate(grammars):
         if req_grammar is not None:
+            if not req_grammar.needs_vocab_mask():
+                # merge-#7 B4 re-graft (entry 312): nothing to constrain from
+                # this state (e.g. a strict-thinking wrapper past its think
+                # end with no inner grammar) -- the rows stay all-allowed,
+                # which is what the walk would have produced.
+                continue
             if allocate_token_bitmask is None:
                 allocate_token_bitmask = req_grammar.allocate_vocab_mask(
                     vocab_size=vocab_size,
