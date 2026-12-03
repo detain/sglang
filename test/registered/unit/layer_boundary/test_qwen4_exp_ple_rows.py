@@ -39,6 +39,10 @@ class TestQwen4ExpPleSequenceParallelRows(CustomTestCase):
         layer.ple_embedding.enable_ple_fusion = False
         layer.key_proj = MagicMock(side_effect=lambda value: (value, None))
         layer.value_proj = lambda value: (value, None)
+        # Fork field (merged KV projection is a quant-config alternative the
+        # production __init__ selects); this stub bypasses __init__, so state
+        # the split-projection path the projections below implement.
+        layer.merge_key_value_proj = False
         layer.norm_key = layer.norm_query = layer.norm_conv = None
         layer._apply_ple_norm = lambda norm, value: value
         layer._short_conv = lambda value, forward_batch, batch: torch.zeros_like(value)
