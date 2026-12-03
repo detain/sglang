@@ -1,4 +1,3 @@
-# TODO(merge7): entry=312 zone=b4 dropped-fork[_schema_allows_null|_escape_inner_quotes|_unescape_prequoted|_iter_tool_call_bodies|_strip_complete_tool_calls] regions=1 dossier=replant/python_sglang_srt_function_call_qwen3_coder_detector.py.ours-dropped.txt (16053B)
 import json
 import logging
 import re
@@ -206,7 +205,7 @@ class Qwen3CoderDetector(BaseFormatDetector):
             return param_value
 
         param_type = self._get_param_type(param_config[param_name])
-        if param_type in ["string", "str", "text", "varchar", "char", "enum"]:
+        if param_type in STRING_PARAM_TYPES:
             return convert_string_union_value(
                 value=param_value,
                 schema=param_config[param_name],
