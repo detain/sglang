@@ -1,4 +1,3 @@
-# TODO(merge7): entry=311 zone=b3 dropped-fork all-8-regions (re-resolved take-UPSTREAM after a graft attempt corrupted the file mid-pass; FORK delta fully in dossier replant/python_sglang_srt_mem_cache_kv_cache_configurator.py.ours-dropped.txt -- QSA pool args, 288/289 _adjust_hicache_size_for_draft/_device_pool_size_per_token graft lineage (entry 311); the local get_qsa_cache_sharding_runtime import was RE-ADDED for the surviving fork call site)
 from __future__ import annotations
 
 import gc
@@ -4046,7 +4045,7 @@ class KVCacheConfigurator:
             # and auto-fit a state pool that actually fits.
             state_bytes_per_slot = (
                 stage_per_req
-                + self._spec_intermediate_bytes(1, pp_layer_scale)
+                + self._spec_intermediate_bytes(1, stage_per_req, pp_layer_scale)
                 + extra_per_slot
             )
             required_state_bytes = request_slots * state_bytes_per_slot
@@ -4074,8 +4073,17 @@ class KVCacheConfigurator:
                 )
                 total_rest_memory = total_rest_memory - (intermediate_size / (1 << 30))
         elif (
-            get_memory().disable_radix_cache or get_exec().mamba.decode_state_free_radix
-        ) and get_schedule().max_running_requests is not None:
+            (
+                get_memory().disable_radix_cache
+                or get_exec().mamba.decode_state_free_radix
+            )
+            and get_schedule().max_running_requests is not None
+            # A default request limit whose state cache cannot fit falls
+            # through to the ratio-based auto-fit below (entry-293's
+            # auto_fit_spec_state, re-planted at merge-#7 B3: the setter
+            # survived the take-upstream, its only reader did not).
+            and not auto_fit_spec_state
+        ):
             get_context().override(
                 "mamba_pool.from_max_running_requests",
                 max_mamba_cache_size=max(
