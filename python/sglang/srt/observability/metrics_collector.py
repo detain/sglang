@@ -1,4 +1,3 @@
-# TODO(merge7): entry=219 zone=b3 dropped-fork[storage_unavailable|log_storage_healthy|increment_host_pool_evicted_tokens] regions=1,2 dossier=replant/python_sglang_srt_observability_metrics_collector.py.ours-dropped.txt (8010B)
 # Copyright 2023-2024 SGLang Team
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -2385,6 +2384,8 @@ class StorageMetricsCollector(_StatLoggerDIMixin):
             "cache_admission_shortfall means an L3-loaded L2 span was no longer "
             "reusable when cache-mode admission ran; deadline means the "
             "storage prefetch stop policy ended the read before it completed; "
+            "storage_unavailable means the rank-agreed storage health bit "
+            "dropped and the degraded pipeline cut the read; "
             "already_cached means another request cached the span while the "
             "read was in flight, so the loaded copy was freed as a duplicate.",
             labelnames=list(labels.keys()) + ["reason"],
@@ -2444,6 +2445,16 @@ class StorageMetricsCollector(_StatLoggerDIMixin):
             "prefix. The tail stays un-backed until a later write-through "
             "covers it.",
             labelnames=labels.keys(),
+        )
+
+        self.hicache_storage_healthy = Gauge(
+            name="sglang:hicache_storage_healthy",
+            documentation="1 while the L3 storage workers of every rank are "
+            "alive and their rank-sync collectives complete; 0 once the "
+            "scheduler degraded to no-L3 (storage_failure_policy=disable), "
+            "until the storage backend is re-attached.",
+            labelnames=labels.keys(),
+            multiprocess_mode="mostrecent",
         )
 
         bucket_io = [
