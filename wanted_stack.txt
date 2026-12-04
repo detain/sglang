@@ -42,6 +42,19 @@
 #    '*' = squash/ported marker where applicable), bumping the STACK:/synced:
 #    header lines, in one docs commit.
 # 5. NOTHING is ever pushed. Live only after user-driven restart.
+#    [12-04 STANDING-RULE RIDER -- the merge-#7 close: the era's dedupe audit
+#    PROVED ~12 LEGACY TODO(merge5) markers STILL RIDE in multimodal_gen/**
+#    (MERGE7-DEDUPE-AUDIT §7 -- e.g. launch_server.py:754 "re-plant entry 139
+#    semantics"; the merge-#6 census-zero claim HOLDS -- this is the merge5
+#    B1-diffusion exception entry 315 documented, now COUNTED precisely: 12
+#    ride, entry-315's 15-vs-12 drift unreconciled, stack.txt entry 331).
+#    PROPOSED housekeeping queue item ** S-MERGE5-DIFFUSION-RESIDUE ** so the
+#    NEXT era's marker census starts WITHOUT a surprise and any B1-zone port
+#    work picks it up opportunistically -- OPERATOR-CALL CANDIDATE: per the
+#    docs-wave law it is MARKED HERE, NOT SILENTLY OPENED as an S-section.
+#    Related operator-call candidates filed the same way this wave:
+#    S-WHEEL-OWE-FA3 (at S-FI073-ADOPT's close) and S-VENV-WHEELS (at
+#    S-BLAKE3's dead-note).]
 #
 # State tags: TODO | IN-WT(port-<NAME>) | LANDED(entry-XXX @sha) | BLOCKED(why)
 #
@@ -294,7 +307,9 @@
 #         DMA ring default 256 MB outside KV budget, fused kernel caps at 36
 #         rows vs our 48 graph buckets (top buckets fall back). Package
 #         shared with entry-247 b12x route -- bundle the dependency decision.
-#         State: TODO
+#         State: TODO [12-04 RETIRED: CLOSED-UNMERGED (the 12-03 sweep
+#         RETIRE-ORPHAN list; also dropped from the C12 queue -- see below).
+#         PERMANENT-LOCAL; the PCIe-IPC-gating rationale above is history.]
 # #37106  open STALE (head 939ffe8240) [Feat] vocab-parallel MTP LOCAL ARGMAX
 #         for topk-1 greedy draft (--speculative-draft-local-argmax; packed
 #         fp32-max+global-id candidate per rank, fail-closed gates). The
@@ -302,7 +317,9 @@
 #         PORT-WITH-WORK: capability hook currently only wired for the
 #         DeepSeek NextN draft -> needs qwen4_exp_mtp equivalent (small; we
 #         already touch that file for #44480/entry 239). Rebase vs #44116
-#         territory in logits_processor.py. State: TODO
+#         territory in logits_processor.py. State: TODO [12-04 RETIRED:
+#         CLOSED-UNMERGED -- PERMANENT-LOCAL; #44116 retired in the same sweep,
+#         so even the rebase anchor is moot.]
 #
 # --- FAM-A7  MoE selection / NVFP4 load (after B5 lands -- same files:
 #     modelopt_quant.py, overrides.py, fused_moe layer.py; context entries
@@ -338,13 +355,23 @@
 #         (upstream still reads model_config raw and still leaves `auto`
 #         on unreadable expert lists) -- CAVEATS carries the same rule as
 #         a merge-session rider so B-next sees it without re-deriving
-#         entry 303. State: LANDED(302/303)
+#         entry 303. State: LANDED(302/303) [12-04 ARRIVED: #45520 MERGED
+#         upstream IN THE MERGE-#7 WINDOW as ** 2814704596 ** (reworked title:
+#         per-layer resolve on the worker's GPU); entry-230's fail-safe layer
+#         VERIFIED INTACT post-merge WITHOUT restore (the standard.py =
+#         TOKEN-DISPATCHER path, dedupe §5a); the per-layer RECONCILE LANDED at
+#         B5 (stack.txt entry 332); THE RE-APPLY RULE ABOVE IS MOOT -- RETIRED
+#         WITH THE ARRIVAL. Successor cluster #48107/#52795/#52796/#52799/
+#         #47904 WATCH; #53287 LANDED ports-2A (entry 334). The CAVEATS twin
+#         carries the same bracket.]
 # #35617  open (head b870a0e713) modelopt_mixed MAPPING GAP -- now the ONLY
 #         survivor of the old FAM-A7 opener: #45520's landing makes the
 #         "unset --quantization" half moot, but the bare "modelopt" name
 #         still has to name the runner (entry 303 records the gap).
 #         Reference-only unless an explicit modelopt boot is ever planned.
-#         State: TODO
+#         State: TODO [12-04 RETIRED: CLOSED-UNMERGED -- PERMANENT-LOCAL; FAM-A7's
+#         last carrier retires with the sweep; entry 302/303's landed shape +
+#         2814704596's arrival is the final word on the gap.]
 # #46153  open (head 46da368e4b) [Feat] modelopt: load NVFP4 experts with
 #         CSF-compressed scales (E4M3 fixed/exception pairs; names
 #         Qwen3.8-Flash-Next-FP4-Local as un-loadable; shard-in-subfolder
@@ -384,20 +411,30 @@
 # --- FAM-SWEEP1110-PORT  (the 7 PORT-RECOMMENDs, land on the POST-MERGE6
 #     tree; serial within family -- mqa.py / qsa_indexer.py /
 #     modelopt_quant.py / unified_radix_cache.py are all re-plant zones)
-# #48250  open [TODO] qsa: JIT CUDA indexer-decode scoring (H) | value: bit-exact SM120, 1.6-2.7x on 4-row NEXTN verify | friction: mqa.py/qsa_indexer.py manual merge; subsumes 46631 + most of 48251
-# #48295  open [TODO] modelopt: block-FP8 MTP draft experts -> NVFP4 (H) | value: draft -1GB, +40K KV tokens, accept-length UNCHANGED | friction: B5 NVFP4 zone; draft re-A/B owed; port AFTER 0.7.3 adoption if it re-touches modelopt
+#     [12-04 ERA-CLOSE -- ALL SEVEN DISPOSITIONED, full ledger stack.txt entries
+#     333/334: LANDED ports-1 b1e9479ec2 -- #49516 (26006affc1, test-only),
+#     #50563 (1f30062125), #53059 (cb89ca9a1f -- BOOT-VERIFY the config HIT),
+#     #48274 (7e120a81be+c19a6f50c2 -- TLFIX re-pinned), #54021 (cf79df8a79 --
+#     GPU parity owed); LANDED ports-2A 25eee7dcc7 -- #49518 (209d3c1954/
+#     a5538ab6a2/12c5861678, cargo law DISCHARGED), #45819 (2c32a10a72/
+#     25eee7dcc7, all 7 q-gates); LANDED ports-2B 2861ffb226 -- #48250 (see its
+#     line); DROPPED-AS-CARGO (merged into the #7 window, dedupe §1a) --
+#     #48295 46aa131b7b, #48271 6299ec2608. The RING accessories rode ports-1
+#     per RING-DECISION; the #54413 SIZING hunk stays REJECTED.]
+# #48250  open [TODO] qsa: JIT CUDA indexer-decode scoring (H) | value: bit-exact SM120, 1.6-2.7x on 4-row NEXTN verify | friction: mqa.py/qsa_indexer.py manual merge; subsumes 46631 + most of 48251 | [12-04 LANDED ports-2B: ccd62a7cee+fca02e95d5 (legs 1+3; leg2 53a127834a NO-COMMIT superset) -- rule-greps survived, TLFIX :311; CUDA arm prod-INERT page-16, GPU parity DEBT rides BOOT-DELTA §2.6]
+# #48295  open [TODO] modelopt: block-FP8 MTP draft experts -> NVFP4 (H) | value: draft -1GB, +40K KV tokens, accept-length UNCHANGED | friction: B5 NVFP4 zone; draft re-A/B owed; port AFTER 0.7.3 adoption if it re-touches modelopt | [12-04 DROPPED-AS-CARGO: merged 11-12 @ 46aa131b7b -- arrived with merge #7; the "after 0.7.3 adoption" precondition LANDED too (Dec-1 boot, entry 335); nothing to port]
 # #48274  open [TODO] qsa: fold score scale into prefill-relative kernel (M) | value: 1.26-1.46x, bit-identical | friction: re-pin the entry-320 TLFIX pass key (InvScale)
 # #49518  open [TODO] hicache: Mamba/KDA L3 snapshot interval (M) | value: -67% mamba checkpoint writes to file-L3 | friction: unit-aware vs 217/250/254/290/318; rust rebuild; verify write_through_selective accepted
 # #45819  open [TODO] spec: accept q rounding just above 1 (M) | value: acceptance recovery at T>0, greedy unaffected | friction: trivial; eagle_utils:778 consumer VERIFIED live
-# #48271  open [TODO] qsa: drop per-layer RoPE cache-length check (L) | value: one less D2H sync per QSA layer on eager prefill | friction: adapt-not-apply, small
+# #48271  open [TODO] qsa: drop per-layer RoPE cache-length check (L) | value: one less D2H sync per QSA layer on eager prefill | friction: adapt-not-apply, small | [12-04 DROPPED-AS-CARGO: merged 11-12 @ 6299ec2608 -- arrived with merge #7]
 # #49516  open [TODO] test: mixed-chunk hybrid-radix checkpoint e2e (L) | value: guards landed #45435 on prod's exact combo | friction: test-only; needs Qwen3.5-0.8B + forward-pass-metrics
 #
 # --- FAM-SWEEP1110-WATCH  (the 5 watches -- each line's GATE is binding):
 # #48376-#48379  open [WATCH] QSA K/V host-offload series (H-watch) | value: 2.75-8x KV capacity, RTX PRO 6000 measured | GATE: hook REFUSES HiCache + mixed-chunk, both prod ON -- A/B only as a deliberate OFF-trade (operator call); hand-merge vs the entry-200 zone
-# #49404  open [WATCH] exact rep-penalty per draft position | GATE: the rep-penalty CENSUS first (generation_config + client params): never !=1 -> R; ever !=1 -> PORT (correctness H)
+# #49404  open [WATCH] exact rep-penalty per draft position | GATE: the rep-penalty CENSUS first (generation_config + client params): never !=1 -> R; ever !=1 -> PORT (correctness H) | [12-04 RETIRE: CLOSED-UNMERGED -- the CENSUS gate dies with the PR (TRACKED-REPORT special-check 4); a locally-observed rep-penalty !=1 would be a FORK-LOCAL question from now on]
 # #46211  open [WATCH] EAGLE v2 opt-in step graphs | value: collectives 3->1 on TP4-PCIe | GATE: upstream landing first; 5.1k LOC CONFLICTING, megakernel-contaminated numbers
 # #44482  open [WATCH] --system-prompt fixed prefix | value: 3x mamba concurrency, fixed-prompt bulk | GATE: workload never established; collides the entry-312 admission re-plant
-# #48251  open [WATCH] 64-CTA/row TileLang decode | GATE: REDUNDANT-IF-#48250 taken -- carry only if 48250 declined
+# #48251  open [WATCH] 64-CTA/row TileLang decode | GATE: REDUNDANT-IF-#48250 taken -- carry only if 48250 declined | [12-04: REDUNDANT-IN-FACT -- #48250 LANDED ports-2B (2861ffb226 tip); this watch closes; stack.txt entry 334]
 #
 # =============================================================================
 # SECTION B REMAINDER -- merged accelerators (cherry-pick -x from origin/main;
@@ -590,6 +627,25 @@
 # actionable-now items are DOCS-ONLY (integrator writes them into stack.txt so
 # a future merge does not auto-resolve them wrong). DO NOT port the series.
 # =============================================================================
+# [12-04 MERGE-#7-CLOSE AGGREGATE RE-TRIAGE for every Section-C/C11/C12
+# OPEN-WATCH survivor not individually bracketed: the MASTER disposition list is
+# the "12-03 REFRESH" block in stack.txt's WATCH LIST. Headlines --
+# RETIRE-AS-PERMANENT-LOCAL (closed-unmerged): #32479 #37106 #35617 #49404
+# #34731 #42660 #44116 #42865 + the 31 DIFFUSION SINGLES (#28690 #32513 #32550
+# #33588 #36399 #39212 #40493 #40755 #42928 #43370 #43392 #42767 #43712 #42863
+# #42579 #42448 #42451 #42050 #31503 #43464 #43524 #39209 #37943 #37612 #31652
+# #44222 #42419 #40552 #39845 #39747 #42490) + #39978 CONFIRMED abandoned
+# (entry-38 PERMANENT ORPHAN by law); issue #39685 CLOSED -- the 11-10 bracket
+# that kept #38642's intent alive DIES WITH IT. ARRIVED-IN-#7-WINDOW
+# (present-in-tree retirements; dedupe §1a byte-exact): #45520 2814704596,
+# #48295 46aa131b7b, #48271 6299ec2608, #44195 9461ed1903, #42388 bc557abe8d,
+# #40480 4d86ea2ea5, #46633 34271ca06b, #42566 5d0de926ad, #44861 a187006c24,
+# #37460 2f1d12f842, #46248 dd87c5fd0b, #44115 c8c0941f54. #43703 RESTATED ->
+# SUPERSEDED-BY-#49139 (never re-port). EXCLUDE verdicts SURVIVED 7/7 (dedupe
+# §1b): #49497 #44588 #46185 #46186 #46631 #44194 #37917 stay excluded.
+# #39809's watch transfers to #49875. The queue's LIVE work moved onto the era
+# chain -- stack.txt entries 333/334 carry the landed shas; NOTHING in this
+# aggregate opens a new TODO; these are dispositions only.]
 #
 # NOW-ACTIONABLE (docs):
 #  C0a Record the sweep-gap correction to entry 227: #37625, #37941 (exact-
@@ -701,14 +757,26 @@
 #     178/208/43247; read its load-time scale gate regardless), #32314
 #     (HiSparse V2 = HiCache as logical pool), #43703 (BF16 low-M FlashInfer
 #     CuTe autotune, dep satisfied by 0.7.2 -- draft; removes 6 lines from
-#     qwen4_exp.py -> conflict), #46619 (Triton GDN prefill in breakable
+#     qwen4_exp.py -> conflict) [12-04 RESTATEMENT -- SUPERSEDED-BY-ARRIVAL:
+#     upstream's OWN RE-LAND #49139 (dec8242245, "unquant: Re-land low-M BF16
+#     autotune via FlashInfer CuTe DSL mm_bf16") arrived IN the merge-#7
+#     window, PURE-UPSTREAM provenance (pickaxe proof, MERGE7-DEDUPE-AUDIT §3)
+#     -- the family IS in the tree; the original+revert pair history STANDS;
+#     DO NOT re-port the "missing" feature (warning PERMANENT); NEW BOOT WATCH:
+#     mm_bf16 autotune init vs the HELD 0.7.3 wheel (BOOT-DELTA §2.1; stack.txt
+#     entries 331/335)], #46619 (Triton GDN prefill in breakable
 #     graphs -- the lever we forgo with prefill graphs disabled; also deletes
 #     104 lines KDA graph code), #42790 + #46702 (the post-#42388 landscape
 #     around intermediate_ssm memory; Bole matters only if the draft ever
 #     moves to DFLASH/DSPARK), #40916 (QSA indexer host-pool declaration --
 #     structural, know before the next QSA port), #46248 (Engram store w/
-#     Qwen4Exp first -- PLE-on-L3 future), #42490 (zero-copy backends + PLE
-#     side states -- NIXL future), #46422 (direct linker + PLE slot states),
+#     Qwen4Exp first -- PLE-on-L3 future) [12-04 ARRIVED: MERGED 11-26 @
+#     dd87c5fd0b, in the #7 window -- the standing rule "READ before resolving
+#     qwen4_exp.py" was EXECUTED at B5; #54948 rode it (stack.txt entry 334)],
+#     #42490 (zero-copy backends + PLE
+#     side states -- NIXL future) [12-04 RETIRED: CLOSED-UNMERGED -- on the
+#     12-03 sweep's diffusion-singles retire list; PERMANENT-LOCAL],
+#     #46422 (direct linker + PLE slot states),
 #     #46502 (reap while paused), #38355 -- ** CLOSED 2026-10-29: MOVED TO
 #     SECTION R AS MISDIAGNOSED (verified, not assumed: third-party squashed
 #     base, target file deleted upstream by #40313, insert/free disjointness
@@ -729,11 +797,18 @@
 #     sitting be read as gating the other; see the #32479 record **),
 #     #34731 (APPROVED, 10-14 head
 #     7db8f397f4: SM120 blockwise-FP8 swapAB crossover m<=256 -- cleanest
-#     first-boot A/B for the FP8 arm), #44593 (CLOSED-unmerged, no successor:
+#     first-boot A/B for the FP8 arm) [12-04 DROP: **#34731 CLOSED-UNMERGED** --
+#     the 12-03 sweep RETIRE-ORPHAN list; the sweep's MERGE-#7 PREP item 6 says it
+#     verbatim: "C12 queue: drop 34731" (TRACKED-REPORT L26). The APPROVAL line
+#     above stays readable as history.], #44593 (CLOSED-unmerged, no successor:
 #     FP8 GEMV 4-rows/warp rule -- reference only; Qwen3.8-27B dense sizes,
 #     not our geometry), #43250 (sm_121 GB10 plan table -- port-the-dispatch-
 #     re-tune-the-table project, NOT a clean port; reference). State: TODO
-#     (measurement queue)
+#     (measurement queue) [12-04: the queue is now ** MEASUREMENT-ONLY ** --
+#     #42865 (the register-backed family arm) is ALSO on the 12-03 retire list
+#     (closed-unmerged), so there is NO upstream surface left to reconcile
+#     against; the #45391 RE-CHECK clause above rides UNCHANGED. stack.txt
+#     entries 331/334.]
 #
 # --- MERGE-#5 POST-MERGE RE-TRIAGE (2026-10-29, session 3 / batch B6) ------
 # Every deferred item re-checked against the MERGED tip (main @ 2a6c204570;
@@ -823,6 +898,9 @@
 #           unfounded. Note entry 316's dense b12x route needs NO package
 #           (different thing: flashinfer-internal backend="b12x") -- do not
 #           let one decision be read as gating the other.
+#           [12-04 RETIRED: CLOSED-UNMERGED per the 12-03 sweep -- the whole
+#           gate-rationale above is now PERMANENT-LOCAL history; the #34731 C12
+#           drop and this retirement are the same sweep act.]
 #   #45391  ** LANDED 2026-10-29 AS ENTRY 316 ** (81cb12f2b0 off branch
 #           port-b12xgemm; hand-port via git apply -3 of head fcd0805a03 --
 #           gh STILL OPEN + CONFLICTING, not in origin/main, so the merge
@@ -854,6 +932,9 @@
 #           wired only for the DeepSeek NextN draft and needs a
 #           qwen4_exp_mtp equivalent; rebase vs #44116 territory in
 #           logits_processor.py.
+#           [12-04 RETIRED: CLOSED-UNMERGED -- PERMANENT-LOCAL; the revive
+#           conditions above can no longer fire upstream (#44116 retired by the
+#           same sweep).]
 #   #46153 + #41624  ** STILL-OPEN, AND NOW EXPLICITLY GATED: THESE ARE A
 #           QAD BUNDLE, DO NOT OPEN EITHER WITHOUT AN OPERATOR QAD/FP4-LOCAL
 #           TRIAL SITTING ** (gh re-checked 2026-10-29: #46153 OPEN @
@@ -874,6 +955,9 @@
 #           (the FP4-KV HOLD does NOT gate FP4 WEIGHTS -- but a QAD trial is
 #           the same operator sitting, so decide them together, not twice).
 #   #42660  ** STILL-OPEN ** (gh OPEN, head 511bc4eed9 unchanged).
+#           [12-04 RETIRED: CLOSED-UNMERGED per the 12-03 sweep -- PERMANENT-
+#           LOCAL; the --radix-cache-skip-decode-insert idea survives only as
+#           fork-local lore.]
 #   #42525  ** STILL-OPEN, WATCH-CHEAP, AND ITS TARGET PATH MOVED ** (gh
 #           OPEN @ 7bb6a140d2 unchanged, mergeable UNKNOWN). Dated
 #           correction from entry 316's neighbourhood: the PR's +8/-1 hunk
@@ -899,6 +983,9 @@
 #   #35617  ** STILL-OPEN ** (gh OPEN, head b870a0e713 unchanged; the entry-
 #           302 landing (#45520 port) narrowed its gap -- still the ONLY
 #           mapping-gap carrier for modelopt_mixed auto on SM110/120).
+#           [12-04 RETIRED: CLOSED-UNMERGED -- PERMANENT-LOCAL; the FAM-A7
+#           block above carries the twin note; 2814704596's arrival + B5's
+#           reconcile are the final word.]
 #   #43356  ** HOLD STANDS (operator decision record; nothing changed the
 #           verdict: it is OPEN upstream @ c4ca4dff3c, NOT in range; our
 #           entry-175 port + B5's re-anchor carry the landed half; the step-1
@@ -1030,6 +1117,16 @@
 #         GATE: do this in the SAME sitting as arming the route (i.e. with a
 #         real [x,32]-ue8m0 checkpoint decision), not as standalone cleanup.
 #         State: TODO (when armed)
+#         [12-04 STANDS UNCHANGED + FOLDING NOTE: merge-#7 moved the b12x route's
+#         pins EXACTLY (67P/46sub + 28P/66sub at DONE3/DONE4/DONE5 -- stack.txt
+#         entries 332/334); the COVERAGE DEBT survives; this remains the gate if a
+#         dense-b12x arm is ever armed, still carrying the gate-split check
+#         (torch.version.cuda vs nvcc) as an owed ASSERTION. NEW FOLDING NOTE for
+#         when the contract test is written: the entry-320 TLFIX key + b12x refs
+#         SURVIVED the window (entry 330 trap audit), and #48274/#54021 (ports-1)
+#         + #48250 (ports-2B, LANDED) now ride the SAME mqa.py neighborhood --
+#         cover the MERGED decode-selection shape too, not just entry-316's
+#         resolver.]
 #
 # S-BLAKE3  (ENV, OPERATOR CALL -- added 2026-11-10) -- TODO: install the
 #         blake3 wheel into the prod venv WHEN AND IF booting the merge6
@@ -1039,6 +1136,16 @@
 #         mem_cache/managers/spec at dea2641dc2 -- until it lands, those
 #         numbers MEAN NOTHING. VENV WRITES ARE NEVER AGENT-SIDE (protocol
 #         rule 3 family): operator decides. State: TODO(operator-gated)
+#         [12-04: ** STAYS CLOSED/DEAD ** -- re-confirmed by EVERY 12-03/12-04
+#         battery (ZERO blake3 error lines across DONE/DONE2/DONE3/DONE4/DONE5);
+#         no re-arm. DO NOT conflate this item with the NEW smoke class: the 3/18
+#         diffusers/cache_dit ENV event is stack.txt entry 335's REALITY record,
+#         NOT a blake3 recurrence. If the operator wants that class standing-
+#         tracked, file ** S-VENV-WHEELS ** with the 02:56 note's honesty limits
+#         (author UNKNOWable; control-proven ENV class; .venv2 broken on
+#         init_fs_encoding) -- OPTIONAL, OPERATOR CALL, NOT auto-opened per the
+#         docs-wave law; the new CAVEATS top bullet already carries the
+#         operational reading.]
 # S-FI073-ADOPT  (ENV+repo pairing -- added 2026-11-10) -- TODO-CONDITIONAL:
 #         adopt flashinfer 0.7.3 in the entry-228 order: ** WHEEL TRIO
 #         FIRST (flashinfer-python[cu13] + flashinfer-cubin + flashinfer-
@@ -1054,6 +1161,23 @@
 #         against 0.7.3 headers while the tree pins 0.7.2 -- unresolved
 #         until a GPU boot judges (stack.txt entries 322/323). **
 #         State: TODO-CONDITIONAL(on blake3 + operator boot gate)
+#         [12-04 SUPERSEDED STATE LINE:] ** State: CLOSED 2026-12-04 AS ADOPTED **
+#         -- the wheel trio moved FIRST, the pins followed (fi073-adopt/ artifacts;
+#         the branch ref port-merge6-fi073 == f4d9480df2 == THE ADOPTED STATE), and
+#         PROD BOOTED IT 2026-12-01 (stack.txt entry 335): the sampling.cuh-vs-
+#         wheel tension that made this item CONDITIONAL is ANSWERED -- 0.7.3 IS the
+#         venv truth the merge-#7 cascade then HONORED (entry 330: the C1 revert to
+#         VENV TRUTH, boot-breaking bumps refused). REPLACEMENT WATCH LINE, kept in
+#         its place: the tree now holds ** 0.7.3 against upstream's 0.7.5.post1
+#         window bump -- the C1 CASCADE REVERT, documented in the pyproject note
+#         (dedupe §5h) **; and **#54389 (FI 0.7.6 bump) IS OPEN -- PIN-LAW-FLAG
+#         BOTH, never split wheel/pin** (228/323/327 law, re-enforced this era).
+#         sgl-fa3==0.1.0 + sgl-deepseek-recipe==0.2.2 join the OPERATOR owed-
+#         install list (the b6 WHEEL-OWE markers, entry 330) -- ENV-side
+#         S-CANDIDATE ** S-WHEEL-OWE-FA3 (OPERATOR CALL -- NOT auto-opened; the
+#         detector tests stay ENV-class RED until installed, entry-310 precedent;
+#         kernels 0.14.1 IS present, the flash-attn3 registry reachability
+#         UNVERIFIED, b6 marker) **.]
 # S-REPLANT6  (STACK-OWNED queue pointer -- added 2026-11-10) -- TODO: the
 #         MERGE #6 re-plant queue, merge-#5 shape: 125 TODO(merge6) markers
 #         (b1 12 / b2 23 / b3 18 / b4 39 / b5 17 / b6 16) mapped to the
