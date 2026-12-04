@@ -1,5 +1,4 @@
 # TODO(merge7): entry=314 zone=b2 D-MODIFY/DELETE test_qwen4_exp_ple_table.py pruned by upstream; fork-only cases [test_file_backed_table_has_no_pinned_mapping|test_pinned_table_locks_exactly_its_size|test_triton_gather_reads_pinned_table|_process_rss_bytes] -> dossier replant/test_registered_unit_models_test_qwen4_exp_ple_table.py.ours-dropped.txt; re-home in B2
-# TODO(merge7): entry=313 zone=b5 dropped-fork[PleFilePageHints|__init__|pages_for_rows|advise_rows|close] regions=1,2,4 dossier=replant/python_sglang_srt_models_qwen4_exp_ple_table.py.ours-dropped.txt (8988B)
 """Host storage for offloaded PLE tables.
 
 ``pinned`` (default)
@@ -268,6 +267,18 @@ def allocate_ple_host_table(
             f"unknown PLE offload backend {backend!r}; choose from {PLE_OFFLOAD_BACKENDS}"
         )
     if backend == "pinned":
+        if interleave:
+            # Fork NUMA spread (merge-#6 era): a table this large spreads its
+            # pages over every allowed memory node. The helper degrades to the
+            # fork's exact-size pinned allocation (same rounding guard
+            # upstream's _alloc_cuda_host_table serves) when the interleave
+            # policy cannot be applied; either way the tensor points into the
+            # returned mapping, so the caller has to keep it.
+            table, mapping = allocate_interleaved_pinned_table(
+                tuple(shape), dtype, interleave=True
+            )
+            table._sglang_ple_pinned_mapping = mapping
+            return table
         if torch.version.cuda is not None:
             return _alloc_cuda_host_table(tuple(shape), dtype)
         return torch.empty(tuple(shape), dtype=dtype, device="cpu", pin_memory=True)
@@ -412,7 +423,15 @@ def device_reads_pageable_memory(device_index: int = 0) -> Optional[bool]:
     if device_index in _HOST_PAGE_TABLES:
         return _HOST_PAGE_TABLES[device_index]
     value = _device_attribute(_CUDA_DEV_ATTR_PAGEABLE_MEMORY_ACCESS, device_index)
-    return None if value is None else bool(value)
+    # Fork memoization (re-anchored onto the window's _device_attribute
+    # helper): every caller runs this on backend-selection paths and the
+    # ctypes discovery below dlopens libcudart per call.
+    if value is None:
+        _HOST_PAGE_TABLES[device_index] = None
+        return None
+    result = bool(value)
+    _HOST_PAGE_TABLES[device_index] = result
+    return result
 
 
 def device_faults_pageable_pages(device_index: int = 0) -> bool:
@@ -462,7 +481,6 @@ def _device_attribute(attribute: int, device_index: int) -> Optional[int]:
                 return value.value
         except OSError:
             continue
-    _HOST_PAGE_TABLES[device_index] = None
     return None
 
 

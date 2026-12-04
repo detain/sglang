@@ -1,4 +1,3 @@
-# TODO(merge7): entry=313 zone=b5 dropped-fork[1-hunks] regions=1 dossier=replant/python_sglang_kernels_ops_attention_linear_fused_gdn_gating.py.ours-dropped.txt (1251B)
 import torch
 import triton
 import triton.language as tl
@@ -45,7 +44,9 @@ def fused_gdn_gating_kernel(
         blk_A_log, blk_a, blk_b, blk_bias, beta, threshold
     )
     tl.store(g + off, blk_g.to(g.dtype.element_ty), mask=mask)
-    tl.store(beta_output + off, blk_beta_output.to(b.dtype.element_ty), mask=mask)
+    # Keep beta in fp32 (no bf16 round-trip); beta_output is an fp32 buffer and
+    # this value is applied to the recurrent state every step.
+    tl.store(beta_output + off, blk_beta_output, mask=mask)
 
 
 def fused_gdn_gating(

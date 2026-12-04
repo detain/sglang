@@ -1,4 +1,3 @@
-# TODO(merge7): entry=313 zone=b5 dropped-fork[_mul_rn_f32|_fma_rn_f32|_decay_rank1_update|_recon_kernel|_reconstruct_ssm_from_tuples] regions=1,2 dossier=replant/python_sglang_srt_layers_attention_hybrid_linear_attn_backend.py.ours-dropped.txt (14720B)
 from __future__ import annotations
 
 import logging
@@ -2122,6 +2121,79 @@ def commit_ple_states_after_verify(
         )
 
     ngram_pool = router.part_view(NGRAM_PART)
+    if (
+        ngram_pool is not None
+        and ngram_pool.context is not None
+        and ngram_pool.intermediate_context is not None
+    ):
+        state_pairs.append(
+            (
+                ngram_pool.context.unsqueeze(0),
+                ngram_pool.intermediate_context.unsqueeze(0),
+            )
+        )
+
+    scatter = HybridLinearAttnBackend._scatter_speculative_state_with_mask
+    for state, intermediate_state in state_pairs:
+        scatter(
+            state,
+            intermediate_state,
+            state_indices_tensor,
+            last_correct_step_indices,
+            src_indices_raw,
+        )
+        if mamba_track_indices is not None:
+            scatter(
+                state,
+                intermediate_state,
+                mamba_track_indices,
+                mamba_steps_to_track,
+                src_indices_raw,
+            )
+
+
+def commit_ple_state_after_mtp_verify(
+    req_to_token_pool,
+    state_indices_tensor: torch.Tensor,
+    last_correct_step_indices: torch.Tensor,
+    mamba_track_indices: Optional[torch.Tensor],
+    mamba_steps_to_track: Optional[torch.Tensor],
+    src_indices_raw: Optional[torch.Tensor] = None,
+) -> None:
+    """Roll the accepted per-step PLE side states into their main slots.
+
+    Target verify writes the Qwen4 PLE short-conv and N-gram states only to
+    their per-step intermediate buffers. This copies the last accepted step
+    into the persistent slot (and the interval-crossing step into the track
+    slot). It only needs the request pool, so the ReplaySSM commit paths in
+    spec_utils, which skip update_mamba_state_after_mtp_verify, call it too.
+    No-op for pools without PLE side states.
+
+    Merge-#7 B5 re-graft (dossier ours-dropped hunks 4/5): the MERGED window
+    also grew the plural commit_ple_states_after_verify(router, ...) for the
+    megakernel SupportsRecurrentCommit route -- the pair coexists by design:
+    the request-pool attrs this reads ARE the buffers the router part_views
+    expose (entry-238 re-hom note), so the two entry points scatter the same
+    state through their callers' respective handles.
+    """
+    if mamba_track_indices is not None:
+        assert mamba_steps_to_track is not None
+
+    state_pairs = []
+    short_conv_pool = getattr(req_to_token_pool, "short_conv_pool", None)
+    if (
+        short_conv_pool is not None
+        and short_conv_pool.conv_state is not None
+        and short_conv_pool.intermediate_conv_state is not None
+    ):
+        state_pairs.append(
+            (
+                short_conv_pool.conv_state,
+                short_conv_pool.intermediate_conv_state,
+            )
+        )
+
+    ngram_pool = getattr(req_to_token_pool, "ngram_pool", None)
     if (
         ngram_pool is not None
         and ngram_pool.context is not None

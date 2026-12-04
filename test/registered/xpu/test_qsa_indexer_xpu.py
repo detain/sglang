@@ -49,7 +49,20 @@ class _DispatchIndexer:
         self.selected = "prefill"
         return torch.tensor([1])
 
-    def select_decode_tokens(self, *args, defer_expansion=False, rows_per_request=1):
+    def select_prefill_all_visible_tokens(self, *args, **kwargs):
+        # Mirror of the fork dispatch added in test_qsa.py.
+        self.selected = "all_visible"
+        return torch.tensor([3])
+
+    def select_decode_tokens(
+        self,
+        *args,
+        defer_expansion=False,
+        rows_per_request=1,
+        # Mirror of the fork dispatch pair added in test_qsa.py.
+        logical_block_positions=None,
+        static_buffers=None,
+    ):
         self.selected = "decode"
         return torch.tensor([2])
 

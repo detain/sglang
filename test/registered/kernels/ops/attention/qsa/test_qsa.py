@@ -1145,6 +1145,10 @@ def test_owner_fallback_expands_blocks_and_pending_tail(
         token_to_batch_idx=torch.arange(4, device=device),
         sequence_lengths=lengths,
         is_cuda_graph=is_graph,
+        # Upstream fold: the graph path reads the live request table from
+        # metadata now (QwenSparseAttnMetadata.req_to_token); mirror the
+        # backend-level binding the fixture already installs.
+        req_to_token=slots.flip(0),
         row_req_pool_indices=torch.arange(3, -1, -1, device=device),
         token_slot_table=slots,
         indexer_metadata=SimpleNamespace(
@@ -2312,6 +2316,8 @@ def test_qsa_short_extend_prepares_all_visible_scratch_and_skips_pack():
         seq_lens_cpu=torch.tensor([num_tokens], dtype=torch.int32),
         forward_mode=ForwardMode.EXTEND,
         extend_seq_lens=torch.tensor([num_tokens], dtype=torch.int32),
+        # Upstream fold: the extend mapping consumes the host-side mirror.
+        extend_seq_lens_cpu=torch.tensor([num_tokens], dtype=torch.int32),
         extend_prefix_lens=torch.zeros(1, dtype=torch.int32),
         positions=positions,
         mrope_positions=None,
@@ -2489,7 +2495,21 @@ class _DispatchIndexer:
         self.selected = "prefill"
         return torch.tensor([1])
 
-    def select_decode_tokens(self, *args, defer_expansion=False, rows_per_request=1):
+    def select_prefill_all_visible_tokens(self, *args, **kwargs):
+        # Fork dispatch (all-visible prefill short-circuit ahead of prefill MQA).
+        self.selected = "all_visible"
+        return torch.tensor([3])
+
+    def select_decode_tokens(
+        self,
+        *args,
+        defer_expansion=False,
+        rows_per_request=1,
+        # Fork dispatch pair (QSA cache-sharding), passed by the backend's
+        # select_decode_tokens call in every route.
+        logical_block_positions=None,
+        static_buffers=None,
+    ):
         self.selected = "decode"
         return torch.tensor([2])
 

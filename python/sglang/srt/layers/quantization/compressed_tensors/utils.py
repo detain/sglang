@@ -1,4 +1,3 @@
-# TODO(merge7): entry=313 zone=b5 dropped-fork[is_mtp_layer_name|find_matched_target_by_name] regions=1,2,3,4 dossier=replant/python_sglang_srt_layers_quantization_compressed_tensors_utils.py.ours-dropped.txt (3641B)
 # Adapted from https://github.com/vllm-project/vllm/tree/main/vllm/model_executor/layers/quantization/compressed_tensors
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project

@@ -6,7 +6,7 @@ from unittest import mock
 
 from sglang.srt.layers.attention.qsa import sparse_attn
 from sglang.srt.layers.attention.qsa.sparse_attn import _SM120_PREFILL_CONFIGS
-from sglang.srt.utils import common as utils_common
+from sglang.srt.utils import device as utils_device
 from sglang.test.ci.ci_register import register_cpu_ci
 
 register_cpu_ci(est_time=2, suite="base-a-test-cpu")
@@ -15,7 +15,9 @@ register_cpu_ci(est_time=2, suite="base-a-test-cpu")
 class TestQsaSparsePrefillConfig(unittest.TestCase):
     @staticmethod
     def _clear_arch_caches():
-        utils_common.is_cuda.cache_clear()
+        # The lru-cached is_cuda moved to utils.device (upstream #48781-era
+        # split; a merge-#6-era residual this fixture never re-homed).
+        utils_device.is_cuda.cache_clear()
         sparse_attn.is_sm120_supported.cache_clear()
         sparse_attn.is_sm121.cache_clear()
         sparse_attn._get_prefill_device_configs.cache_clear()

@@ -1,4 +1,3 @@
-# TODO(merge7): entry=230 zone=b5 dropped-fork[can_fuse_shared_expert|shared_expert|_nvfp4_smallm_load_eligible|_prepare_nvfp4_smallm_workspace|_reuse_b12x_scale_storage] regions=1,2,3,4,5,6,7 dossier=replant/python_sglang_srt_layers_quantization_modelopt_quant.py.ours-dropped.txt (33647B)
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 # Adapted from https://github.com/vllm-project/vllm/blob/main/vllm/model_executor/layers/quantization/modelopt.py
@@ -2740,8 +2739,6 @@ def prepare_flashinfer_b12x_w4a16_weights(layer: torch.nn.Module, *, up_first: b
     return replace(prepared, w13_scale=w13_scale, w2_scale=w2_scale)
 
 
-
-
 # --- MERGE #7 cascade graft: fork b12x/smallm helpers whose call sites survived upstream's
 # re-resolve of this file (defs dropped in the collision regions; dossier
 # replant/python_sglang_srt_layers_quantization_modelopt_quant.py.ours-dropped.txt). ---
@@ -2824,6 +2821,16 @@ class ModelOptNvFp4FusedMoEMethod(FusedMoEMethodBase):
                         "--speculative-moe-runner-backend marlin too if it was passed."
                     )
                 backend = MoeRunnerBackend.FLASHINFER_CUTLASS
+            elif not is_cuda() and get_platform().is_sm120:
+                # Fork fail-safe layer (entry-230 doctrine under #45520's
+                # per-layer rework): where the worker GPU capability cannot be
+                # read from this process (CPU builds: CI seats, construction
+                # hosts), resolve auto from the runtime_context platform
+                # instead of falling to the SM100-only TRTLLM default -- the
+                # exact g1_scale_c crash class #45520 exists to close. The
+                # capability route above remains primary everywhere the GPU
+                # answers.
+                backend = MoeRunnerBackend.FLASHINFER_CUTLASS
             logger.info_once(f"ModelOpt NVFP4 MoE: auto uses {backend.value}")
         if self.quant_config.is_w4a16 and not _keeps_w4a16_activations(backend):
             logger.warning_once(
@@ -2838,6 +2845,89 @@ class ModelOptNvFp4FusedMoEMethod(FusedMoEMethodBase):
     def enable_flashinfer_cutlass_moe(self) -> bool:
         """Whether this layer runs FlashInfer CUTLASS (its resolved backend)."""
         return self._moe_runner_backend.is_flashinfer_cutlass()
+
+    @property
+    def _use_flashinfer_b12x_w4a16(self) -> bool:
+        """Whether this layer runs on flashinfer's SM120 b12x W4A16 route.
+
+        Reads the backend ``create_moe_runner()`` resolved for the layer, like
+        :attr:`enable_flashinfer_cutlass_moe` (the #45520-final per-layer form;
+        the fork's global-fallback getattr is obsolete against it). Nothing
+        ever resolves to b12x on its own: ``auto`` keeps resolving to
+        ``flashinfer_cutlass``, so this is true only when the operator named
+        the backend.
+        """
+        return self._moe_runner_backend.is_flashinfer_b12x_w4a16()
+
+    def _b12x_w4a16_contract_violation(self, layer: torch.nn.Module) -> Optional[str]:
+        """Why the selected route cannot take this layer's weights, if so."""
+        if not self.quant_config.is_checkpoint_nvfp4_serialized:
+            return "requires a serialized NVFP4 checkpoint"
+        if not layer.moe_runner_config.is_gated:
+            return "supports gated (SwiGLU) experts only"
+        if layer.moe_runner_config.activation != "silu":
+            return (
+                "supports gated SiLU experts only, got activation="
+                f"{layer.moe_runner_config.activation!r}"
+            )
+        if layer.num_fused_shared_experts:
+            return "cannot fuse shared experts into its packed FP4 weights"
+        group_size = getattr(
+            getattr(self.quant_config, "nvfp4_config", None) or self.quant_config,
+            "group_size",
+            None,
+        )
+        if group_size != 16:
+            return (
+                "consumes the NVFP4 E4M3 K/16 scale grid (source_format "
+                f"'modelopt'), but this checkpoint declares group_size={group_size}"
+            )
+        if layer.w13_weight_scale.shape[-1] * 16 != layer.w13_weight.shape[2] * 2:
+            return (
+                "w13 block scales do not match the K/16 grid: "
+                f"{tuple(layer.w13_weight_scale.shape)} for packed w13 "
+                f"{tuple(layer.w13_weight.shape)}"
+            )
+        if layer.w2_weight_scale.shape[-1] * 16 != layer.w2_weight.shape[2] * 2:
+            return (
+                "w2 block scales do not match the K/16 grid: "
+                f"{tuple(layer.w2_weight_scale.shape)} for packed w2 "
+                f"{tuple(layer.w2_weight.shape)}"
+            )
+        return None
+
+    def b12x_w4a16_warm_payload(self, layer: torch.nn.Module):
+        """(quant_info, runner_config) for the CUDA-graph prewarm.
+
+        The same payload :meth:`apply` builds per forward, exposed so the model
+        hook can drive the real launch on dummy activations. Returns
+        ``(None, None)`` when the route is not selected or the layer was never
+        prepared.
+        """
+        if not self._use_flashinfer_b12x_w4a16:
+            return None, None
+        prepared = getattr(layer, "_flashinfer_b12x_w4a16_prepared_weights", None)
+        if prepared is None:
+            return None, None
+        from sglang.srt.layers.moe.moe_runner.flashinfer_cutlass import (
+            FlashInferCutlassMoeQuantInfo,
+        )
+
+        quant_info = FlashInferCutlassMoeQuantInfo(
+            quant_type="w4a16_b12x",
+            w13_weight=layer.w13_weight,
+            w2_weight=layer.w2_weight,
+            output_dtype=torch.bfloat16,
+            quant_scales=[
+                prepared.w13_scale,
+                prepared.w13_global_scale,
+                prepared.w2_scale,
+                prepared.w2_global_scale,
+            ],
+            apply_routed_scaling_factor=False,
+            prepared_weights=prepared,
+        )
+        return quant_info, self.moe_runner_config
 
     @property
     def enable_flashinfer_cutedsl_moe(self) -> bool:
@@ -3009,6 +3099,10 @@ class ModelOptNvFp4FusedMoEMethod(FusedMoEMethodBase):
             or moe_runner_backend.is_flashinfer_cutedsl()
             or moe_runner_backend.is_marlin()
             or moe_runner_backend.is_lora_marlin()
+            # Fork route: b12x defers its layouts to the post-load pass like
+            # TRTLLM/MegaMoE; swizzling uninitialized scales here doubles scale
+            # storage during construction.
+            or moe_runner_backend.is_flashinfer_b12x_w4a16()
         )
         if skip_swizzled_blockscales:
             layer.w13_blockscale_swizzled = None
@@ -3258,7 +3352,15 @@ class ModelOptNvFp4FusedMoEMethod(FusedMoEMethodBase):
                 w2_input_scale = _slice_scale(w2_input_scale)
 
         use_w4a16 = _keeps_w4a16_activations(moe_runner_backend)
-        if self.quant_config.use_per_token_activation or use_w4a16:
+        if (
+            self.quant_config.use_per_token_activation
+            or use_w4a16
+            # b12x W4A16: the activations reach the kernel in BF16, so there is
+            # no activation quantization step for the checkpoint's calibrated
+            # input scale to describe. Folding it into g1_alphas/g2_alphas would
+            # multiply it in a second time on top of the raw BF16 activations.
+            or self._use_flashinfer_b12x_w4a16
+        ):
             # FlashInfer computes activation scales dynamically per token, so
             # the static checkpoint activation scale is intentionally neutral.
             # CuTe DSL W4A16 keeps activations in BF16, so its GEMM alphas must
