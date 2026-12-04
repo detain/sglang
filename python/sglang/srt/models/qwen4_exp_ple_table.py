@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 D-MODIFY/DELETE test_qwen4_exp_ple_table.py pruned by upstream; fork-only cases [test_file_backed_table_has_no_pinned_mapping|test_pinned_table_locks_exactly_its_size|test_triton_gather_reads_pinned_table|_process_rss_bytes] -> dossier replant/test_registered_unit_models_test_qwen4_exp_ple_table.py.ours-dropped.txt; re-home in B2
 """Host storage for offloaded PLE tables.
 
 ``pinned`` (default)
