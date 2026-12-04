@@ -1613,25 +1613,6 @@ class Envs:
     SGLANG_FLASHINFER_PREFILL_SPLIT_TILE_SIZE = EnvInt(4096)
     SGLANG_FLASHINFER_DECODE_SPLIT_TILE_SIZE = EnvInt(2048)
     SGLANG_FLASHINFER_AUTOTUNE_CACHE = EnvBool(True)
-    # Also autotune one EXTEND-shaped dummy at max_prefill_tokens during
-    # warmup. Opt-in: the extra forward needs transient activation headroom
-    # that small-VRAM or tightly-packed configs may not have.
-    # MERGE-#7 B6 AUTOTUNE tier decision (entry 176 / S-EXT1 entry 304 lineage).
-    # The fork made this pass RUN BY DEFAULT (entry 176 "prefill-sized FlashInfer
-    # autotune by DEFAULT"): the fork build gated the EXTEND dummy only on
-    # --disable-flashinfer-autotune and moved this env to the deprecated map. The
-    # merge took upstream's OPT-IN design (this live line + a
-    # `if not envs.SGLANG_FLASHINFER_AUTOTUNE_EXTEND.get()` gate at
-    # flashinfer_autotune.py:747), silently reverting the fork default to OFF.
-    # Restored to True HERE, kept LIVE (not deprecated/removed): the only correct
-    # tier in this seat, because the env can move to _DEPRECATED_ENVS ONLY once the
-    # CONSUMER stops reading envs.X.get() -- flashinfer_autotune.py is zone=b4 (its
-    # own re-plant marker, always-run fork build) -- and deprecating/removing it now
-    # would AttributeError at warmup on any boot where that consumer has not landed
-    # (the merge-#6 entry-325 catch-#2 class). Follow-up after b4 lands: move the
-    # vestige to _DEPRECATED_ENVS. Opt out of the extra warmup forward with
-    # --disable-flashinfer-autotune or SGLANG_FLASHINFER_AUTOTUNE_EXTEND=0.
-    SGLANG_FLASHINFER_AUTOTUNE_EXTEND = EnvBool(True)
     # Opt-in BF16 GEMM dispatch for measured Cosmos3 GEN shapes on RTX PRO 6000.
     SGLANG_OPT_COSMOS3_SM120_GEMM = EnvBool(False)
     SGLANG_ENABLE_FLUX3_PRIMS_TS_AUTOTUNE = EnvBool(False)
@@ -3051,6 +3032,18 @@ _DEPRECATED_ENVS: Dict[str, _DeprecatedEnv] = {
     "SGLANG_GRPC_WORKER_THREADS": _DeprecatedEnv(
         note="The Python gRPC bridge was removed; the Rust server sizes its own "
         "thread pools."
+    ),
+    # Provenance: entry 176 (fork default-ON EXTEND autotune) / entry 304 (S-EXT1
+    # lineage) / entry 320. The MERGE-#7 B6 ruling kept the descriptor LIVE only
+    # while the zone=b4 consumer still read envs.X.get() (deprecating early was
+    # the merge-#6 entry-325 catch-#2 AttributeError class); the B4 re-plant made
+    # the EXTEND pass ALWAYS-RUN (flashinfer_autotune.py "ALWAYS-RUN" posture
+    # comment), retiring the read, so the recorded handoff directive says: move
+    # the vestige to _DEPRECATED_ENVS once b4 lands. It landed 2026-12-03.
+    "SGLANG_FLASHINFER_AUTOTUNE_EXTEND": _DeprecatedEnv(
+        note="The EXTEND-shaped FlashInfer autotune pass is always-run in this "
+        "build since the merge-#7 B4 re-plant; the flag no longer gates it. "
+        "Use --disable-flashinfer-autotune to skip the whole pass."
     ),
 }
 
