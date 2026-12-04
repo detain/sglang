@@ -319,7 +319,10 @@ def _split_chain_walk(
             + draft_token * stride_dp_v
         )
         coin = tl.load(uni_ptr_base + (step - 1) * stride_uni_s)
-        q_is_prob = (q > 0.0) & (q <= 1.0)
+        # PORTS2A #45819x: same tolerance as the classic chain -- #51961's
+        # split walk must decide acceptance identically on both launcher paths.
+        q_is_prob = (q > 0.0) & (q <= _MAX_DRAFT_PROB)
+        q = tl.minimum(q, 1.0)
         if q_is_prob & (coin * q < p):
             num_accept += 1
             cur_prob_row = step
@@ -368,7 +371,14 @@ def _split_residual_tile(
         q_val = tl.load(
             dp_base_ptr_safe + v_offsets * stride_dp_v, mask=mask, other=0.0
         )
-        q_val = tl.where((q_val >= 0.0) & (q_val <= 1.0), q_val, 0.0)
+        # PORTS2A #45819x: same residual guard as the classic passes
+        # (tolerance + clamp); the tiled final-token path settles the same
+        # distribution.
+        q_val = tl.where(
+            (q_val >= 0.0) & (q_val <= _MAX_DRAFT_PROB),
+            tl.minimum(q_val, 1.0),
+            0.0,
+        )
         diff = residual_scale * p_val - q_val
         val = tl.where(diff > 0.0, diff, 0.0)
     return val
@@ -710,7 +720,11 @@ def _block_prefix_prob(
         + (STEP - 1) * stride_dp_s
         + draft_token * stride_dp_v
     )
-    q_is_prob = (q > 0.0) & (q <= 1.0)
+    # PORTS2A #45819x: same tolerance as the classic prefix chain -- block
+    # verification and its tiled twin both call here and must accept the same
+    # rounding.
+    q_is_prob = (q > 0.0) & (q <= _MAX_DRAFT_PROB)
+    q = tl.minimum(q, 1.0)
     return tl.where(q_is_prob, tl.minimum(prefix_prob * p / q, 1.0), 0.0)
 
 
