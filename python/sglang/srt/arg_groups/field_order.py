@@ -358,7 +358,6 @@ POSITIONAL_FIELD_ORDER = (
     "hicache_io_backend",
     "hicache_mem_layout",
     "hicache_storage_backend",
-    "hicache_mamba_l3_snapshot_interval",
     "hicache_storage_prefetch_policy",
     "hicache_storage_backend_extra_config",
     "hicache_storage_prefetch_retry_poll_interval",
@@ -623,5 +622,12 @@ POSITIONAL_FIELD_ORDER = (
     "prefill_delayer_kv_high_watermark",
     "disable_mamba_decode_tracking",
     "allowed_local_media_paths",
+    # Fork built-ins (merge-#7 ports-2A re-pin): ports commit 209d3c1954 inserted
+    # this hicache field into the tuple's MIDDLE, shifting the fork's pinned tail
+    # slots (524-528 in test_server_args.py) by one. Promoted to a true tail slot
+    # per this file's append rule -- the field's type, default (0), its Arg(help=)
+    # in fields/memory.py and the hicache_hook validator are all UNTOUCHED; only
+    # its positional slot moved, so existing positional constructor calls hold.
+    "hicache_mamba_l3_snapshot_interval",
 )
 # fmt: on
