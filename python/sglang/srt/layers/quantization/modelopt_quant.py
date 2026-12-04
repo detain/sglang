@@ -3345,11 +3345,24 @@ class ModelOptNvFp4FusedMoEMethod(FusedMoEMethodBase):
                 assert torch.all(w13_input_scale == w13_input_scale[0])
                 w13_input_scale = w13_input_scale[0]
         else:
-            w13_input_scale = layer.w13_input_scale.max(dim=-1).values.to(torch.float32)
-            w2_input_scale = layer.w2_input_scale
-            if layer.moe_ep_size > 1:
-                w13_input_scale = _slice_scale(w13_input_scale)
-                w2_input_scale = _slice_scale(w2_input_scale)
+            # create_weights registers both input scales at the global expert
+            # count, while g1_alphas / g2_alphas are read per local expert.
+            # Entry-205's guarded _slice_scale fold is SUPERSEDED here: the
+            # module-level helper is the same range slice, additionally
+            # tolerant of scalar and already-local checkpoints, and is the
+            # dedupe the PR was written for (successor of #31503).
+            w13_input_scale = _input_scale_to_local_experts(
+                layer.w13_input_scale.max(dim=-1).values,
+                layer.num_local_experts,
+                layer.num_experts,
+                layer.moe_ep_rank,
+            )
+            w2_input_scale = _input_scale_to_local_experts(
+                layer.w2_input_scale,
+                layer.num_local_experts,
+                layer.num_experts,
+                layer.moe_ep_rank,
+            )
 
         use_w4a16 = _keeps_w4a16_activations(moe_runner_backend)
         if (

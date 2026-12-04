@@ -32,6 +32,9 @@ def make_model(ple_dtype=None):
             torch.zeros(4, 2, dtype=ple_dtype), requires_grad=False
         )
         ple.ngram_embedding.org_vocab_size = 4
+        # The real Qwen4ExpNGramEmbedding.__init__ registers this buffer
+        # (ones(1, bf16)); the PR #52505 loader writes per-shard scales into it.
+        ple.ngram_embedding.weight_scale = torch.ones(1, dtype=torch.bfloat16)
         ple.ngram_embedding.shard_indices = SimpleNamespace(
             org_vocab_start_index=0, org_vocab_end_index=4
         )
@@ -80,12 +83,21 @@ class TestQwen4LoaderLifetime(unittest.TestCase):
                     {"ple.ngram_embedding.weight"},
                 )
                 self.assertEqual(warning.call_count, load_index + 1)
-                self.assertIn("downcasting is lossy", warning.call_args.args[0])
+                # PR #52505 replaced the lossy-cast warning with per-shard
+                # quantization; the once-per-load contract is unchanged.
+                self.assertIn(
+                    "quantizing with a scale per checkpoint shard",
+                    warning.call_args.args[0],
+                )
                 self.assertEqual(warning.call_args.args[1], torch.bfloat16)
+                # Storage now holds quantized units: preserve means the
+                # per-shard scale dequantizes back to the checkpoint values.
+                emb = model.ple.ngram_embedding
+                scales = emb.weight_scale.reshape(-1, 1).to(torch.float32)
                 torch.testing.assert_close(
-                    model.ple.ngram_embedding.weight.float(),
+                    emb.weight.float() * scales.repeat_interleave(2, dim=0),
                     torch.tensor([[1.0, 1.0], [1.0, 1.0], [2.0, 2.0], [2.0, 2.0]]),
-                    rtol=0,
+                    rtol=0.02,
                     atol=0,
                 )
 
