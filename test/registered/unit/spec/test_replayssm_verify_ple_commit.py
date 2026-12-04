@@ -5,11 +5,12 @@ intermediate buffers; `commit_mamba_states_after_verify` returns early on the
 ReplaySSM branch, before `update_mamba_state_after_mtp_verify` (the regular PLE
 commit site), so that branch has to commit them itself.
 
-MERGE-#7 B2 ANNOTATION -- DO NOT GREEN THIS FILE FROM A TEST WAVE: the module
-it imports its subject from, hybrid_linear_attn_backend.commit_ple_state_after_mtp_verify,
-is FENCED to the b5 wave (B5 re-grafts the ReplaySSM/PLE backend; the B4 routing
-item for it stays open). The collection ImportError at the four-wave tip RIDES
-THE B5 MERGE + that named integration item -- it is not a test-side re-home.
+MERGE-#7 lineage (era entries 102/120; B4-4 re-plant, B5-C4 re-graft): the
+branch must reach this commit BEFORE the megakernel route is constructed or
+consumed, and it commits through the request-pool SINGULAR entry point that
+B5 re-grafted for exactly this consumer. The fixture rides the merged-world
+seam (#49309): the commit writes the state slots the verify forward resolved,
+so `forward_state_slots` -- not the live request table -- is the stubbed seam.
 """
 
 import unittest
@@ -18,10 +19,10 @@ from unittest.mock import MagicMock, patch
 
 import torch
 
-from sglang.srt.mem_cache.kv.alloc.id_space import IdSpace
 from sglang.srt.layers.attention.hybrid_linear_attn_backend import (
     commit_ple_state_after_mtp_verify,
 )
+from sglang.srt.layers.attention.mamba.mamba2_metadata import ForwardStateSlots
 from sglang.test.ci.ci_register import register_cpu_ci
 from sglang.test.test_utils import CustomTestCase
 
@@ -121,17 +122,18 @@ class TestReplaySSMVerifyCommitsPle(CustomTestCase):
             intermediate_conv_window=[None],
         )
         req_pool = SimpleNamespace(
-            mamba_pool=mamba_pool,
             short_conv_pool=short_conv_pool,
             ngram_pool=ngram_pool,
-            get_mamba_indices=lambda req_pool_indices: slots,
-            # merge-#6 B2 stub re-home: the commit path resolves state slot
-            # ids through the runner's id spaces (#48012); the scheduler
-            # keeps virtual ids, so the real seam for this fixture is the
-            # identity space state_id_space({}, ...) yields.
-            state_sub_pool="mamba",
         )
         attn_backend = MagicMock()
+        # The merged-world commit seam (#49309): the verify forward resolved
+        # slots [3, 1] for rows [0, 1]; on the static-pool shape the GDN ring
+        # rides the request rows. The commit looks the live table up never.
+        attn_backend.forward_state_slots.return_value = ForwardStateSlots(
+            working=slots,
+            track=None,
+            ring=torch.tensor([0, 1]),
+        )
         # #46980: the commit path reaches the state part through the KV
         # pool's layer router, not the request pool.
         layer_router = SimpleNamespace(part_view=lambda part: mamba_pool)
@@ -141,12 +143,6 @@ class TestReplaySSMVerifyCommitsPle(CustomTestCase):
                 req_to_token_pool=req_pool,
                 attn_backend=attn_backend,
                 token_to_kv_pool=SimpleNamespace(layer_router=layer_router),
-                # #48012: virtual state ids stay virtual without a
-                # relocation table -- the identity IdSpace is prod's default
-                # for an allocator reporting no state spaces.
-                runner_ids=SimpleNamespace(
-                    state_ids=lambda sub_pool: IdSpace(key=(sub_pool, None))
-                ),
             )
         )
         batch = MagicMock()
