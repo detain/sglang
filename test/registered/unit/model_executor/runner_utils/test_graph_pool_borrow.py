@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[1-hunks] regions=1 dossier=replant/test_registered_unit_model_executor_runner_utils_test_graph_pool_borrow.py.ours-dropped.txt (1096B)
 """CUDA graph-pool borrowing allocator and lifetime regression tests."""
 
 import contextlib
@@ -84,6 +83,12 @@ class TestGraphPoolBorrow(CustomTestCase):
             self.assertEqual(pool.graph_pool_borrow_largest_run(), 0)
             self.assertEqual(snapshot.call_count, 3)
 
+    # merge-#7 B2 re-home of the merge-#5 B6 closeout gate: this case needs a
+    # REAL is_cuda() True inside graph_pool_borrow_enabled() (borrow_graph_pool
+    # no-ops on CPU, so the scope clash never forms) -- upstream gated its
+    # device-dependent cases at :242/:344/:456-:671 and simply missed this one;
+    # the file is CUDA-CI registered and CPU seats skip it honestly now.
+    @unittest.skipUnless(torch.cuda.is_available(), "requires CUDA")
     def test_graph_replay_fails_during_active_pool_borrow(self):
         graph = Mock()
         backend = object.__new__(FullCudaGraphBackend)

@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[test_sm1xx_modelopt_nvfp4_moe_auto_avoids_trtllm_gen|quant_method|quant_algo|quantized_layers|group_size] regions=1,2 dossier=replant/test_registered_unit_test_model_overrides.py.ours-dropped.txt (6354B)
 """Unit tests for the model-override machinery: whitelist metadata, registry,
 gate, publish wiring, and the per-arch golden diffs for migrated families."""
 
@@ -924,6 +923,176 @@ class TestGoldenModelOverrides(_IsolatedPublish):
                 )["mamba_radix_cache_strategy"],
                 "extra_buffer",
             )
+
+    def test_sm1xx_modelopt_nvfp4_moe_auto_avoids_trtllm_gen(self):
+        """On SM110/SM120, auto must not leave an auto-detected ModelOpt NVFP4
+        MoE checkpoint to trtllm-gen, whose MoE kernels are SM100-only."""
+        mixed_w4a16 = {
+            "quant_method": "modelopt",
+            "quant_algo": "MIXED_PRECISION",
+            "quantized_layers": {
+                "model.layers.0.mlp.experts": {
+                    "quant_algo": "W4A16_NVFP4",
+                    "group_size": 16,
+                },
+                "model.layers.0.self_attn.qkv_proj": {"quant_algo": "FP8"},
+            },
+        }
+        mixed_nvfp4 = {
+            "quant_method": "modelopt",
+            "quant_algo": "MIXED_PRECISION",
+            "quantized_layers": {
+                "model.layers.0.mlp.experts": {"quant_algo": "NVFP4", "group_size": 16},
+                "model.layers.0.self_attn.qkv_proj": {"quant_algo": "FP8"},
+            },
+        }
+        nvfp4 = {"quant_method": "modelopt", "quant_algo": "NVFP4", "group_size": 16}
+        for platform in (
+            {"is_sm120": True, "is_sm110": False},
+            {"is_sm120": False, "is_sm110": True},
+        ):
+            with self.subTest(**platform):
+                with override_platform(is_sm100=False, **platform):
+                    mixed = self._construct(
+                        "Qwen3MoeForCausalLM",
+                        "llama",
+                        config_extra={"quantization_config": mixed_w4a16},
+                    )
+                    mixed_fp4 = self._construct(
+                        "Qwen3MoeForCausalLM",
+                        "llama",
+                        config_extra={"quantization_config": mixed_nvfp4},
+                    )
+                    plain = self._construct(
+                        "Qwen3MoeForCausalLM",
+                        "llama",
+                        config_extra={"quantization_config": nvfp4},
+                    )
+                self.assertEqual(self._resolved(mixed, "moe_runner_backend"), "marlin")
+                self.assertEqual(
+                    self._resolved(mixed_fp4, "moe_runner_backend"),
+                    "flashinfer_cutlass",
+                )
+                self.assertEqual(
+                    self._resolved(plain, "moe_runner_backend"), "flashinfer_cutlass"
+                )
+
+    def test_moe_runner_quant_constraint_pass(self):
+        from sglang.srt.arg_groups.model_override_base import ResolvedView
+        from sglang.srt.arg_groups.overrides import (
+            _moe_runner_backend_quant_constraints,
+        )
+
+        def _view(**kw):
+            defaults = dict(
+                quantization=None,
+                moe_runner_backend="auto",
+                moe_a2a_backend="none",
+            )
+            defaults.update(kw)
+            return ResolvedView(SimpleNamespace(**defaults))
+
+        with override_platform(is_sm100=True):
+            self.assertEqual(
+                _moe_runner_backend_quant_constraints(
+                    _view(quantization="nvfp4_online")
+                ),
+                {"moe_runner_backend": "flashinfer_trtllm"},
+            )
+            with self.assertRaises(ValueError):  # incompatible explicit backend
+                _moe_runner_backend_quant_constraints(
+                    _view(quantization="nvfp4_online", moe_runner_backend="triton")
+                )
+        self.assertEqual(
+            _moe_runner_backend_quant_constraints(_view(quantization="mxfp8")),
+            {"moe_runner_backend": "flashinfer_trtllm"},
+        )
+        # gfx950 accepts --moe-runner-backend aiter for MXFP8 only with aiter enabled
+        with (
+            override_platform(is_hip=True),
+            patch(
+                "sglang.srt.arg_groups.overrides.is_gfx95_supported",
+                return_value=True,
+            ),
+        ):
+            aiter_view = dict(quantization="mxfp8", moe_runner_backend="aiter")
+            with envs.SGLANG_USE_AITER.override(True):
+                self.assertEqual(
+                    _moe_runner_backend_quant_constraints(_view(**aiter_view)), {}
+                )
+            with envs.SGLANG_USE_AITER.override(False):
+                self.assertEqual(
+                    _moe_runner_backend_quant_constraints(_view(**aiter_view)),
+                    {"moe_runner_backend": "triton"},
+                )
+        with override_platform(is_sm120=True):
+            self.assertEqual(
+                _moe_runner_backend_quant_constraints(
+                    _view(quantization="modelopt_fp4")
+                ),
+                {"moe_runner_backend": "flashinfer_cutlass"},
+            )
+            # The nvidia NVFP4 exports carry this name (ModelConfig derives it
+            # from quant_method when --quantization is omitted), and their MoE
+            # layers build the flashinfer_cutlass runner per layer on these
+            # parts, so the published global has to match or the dispatcher
+            # hands that runner local expert ids.
+            self.assertEqual(
+                _moe_runner_backend_quant_constraints(
+                    _view(quantization="modelopt_mixed")
+                ),
+                {"moe_runner_backend": "flashinfer_cutlass"},
+            )
+            # Flagless checkpoint: the answer is in the config, not the CLI.
+            with patch(
+                "sglang.srt.arg_groups.overrides.model_config_of",
+                return_value=SimpleNamespace(quantization="modelopt_mixed"),
+            ):
+                self.assertEqual(
+                    _moe_runner_backend_quant_constraints(_view()),
+                    {"moe_runner_backend": "flashinfer_cutlass"},
+                )
+                # A declared value still wins over the config.
+                self.assertEqual(
+                    _moe_runner_backend_quant_constraints(
+                        _view(quantization="modelopt_fp8")
+                    ),
+                    {},
+                )
+                # An explicit runner pin is never rewritten, whatever the config
+                # says: the fp8 prod arm boots --moe-runner-backend triton.
+                self.assertEqual(
+                    _moe_runner_backend_quant_constraints(
+                        _view(moe_runner_backend="triton")
+                    ),
+                    {},
+                )
+            # A pure-FP8 checkpoint must stay out of this branch.
+            for declared in ("fp8", "modelopt_fp8", "w4afp8", None):
+                with self.subTest(quantization=declared):
+                    with patch(
+                        "sglang.srt.arg_groups.overrides.model_config_of",
+                        return_value=SimpleNamespace(quantization=declared),
+                    ):
+                        self.assertEqual(
+                            _moe_runner_backend_quant_constraints(_view()), {}
+                        )
+            # Fail-safe: an unreadable config behaves exactly as before, i.e.
+            # `auto` is left for create_moe_runner and nothing is published.
+            with patch(
+                "sglang.srt.arg_groups.overrides.model_config_of",
+                side_effect=RuntimeError("no config here"),
+            ):
+                self.assertEqual(_moe_runner_backend_quant_constraints(_view()), {})
+        with override_platform(is_sm100=True):
+            # SM100 keeps the trtllm-gen kernels, so `auto` must not be
+            # republished as cutlass there.
+            with patch(
+                "sglang.srt.arg_groups.overrides.model_config_of",
+                return_value=SimpleNamespace(quantization="modelopt_mixed"),
+            ):
+                self.assertEqual(_moe_runner_backend_quant_constraints(_view()), {})
+        self.assertEqual(_moe_runner_backend_quant_constraints(_view()), {})
 
 
 class TestDeclarationValidation(CustomTestCase):

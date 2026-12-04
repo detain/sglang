@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[TestHiCacheHostPoolStats|_pool|_reporter|test_model_without_a_host_mamba_pool_exports_no_mamba_series|test_sidecar_pool_publishes_no_placeholder_series] regions=1 dossier=replant/test_registered_unit_observability_test_stat_loggers_di.py.ours-dropped.txt (10099B)
 """Pure-CPU unit tests for ``ServerArgs.stat_loggers`` DI plumbing.
 
 These tests cover the small, in-process pieces of the ``stat_loggers``
