@@ -2722,6 +2722,7 @@ def test_qsa_extend_rows_take_the_host_lens_without_a_sync():
     assert torch.equal(short, want)
 
 
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs CUDA")
 def test_qsa_mtp_extend_capture_seeds_last_rows_without_a_sync():
     from sglang.srt.layers.attention.qwen_sparse_attn_backend import (
         QSAMTPSharedSparseIndices,
