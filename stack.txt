@@ -13437,6 +13437,117 @@ NEW-INTERESTING:
       #     that 336 reserved for LANDED in this same docs wave and rides entry 334 (shape
       #     decision note THERE); 337 was never opened. Entry count stands at 335, which
       #     is what the qwennext-stack-335-2026-12-04 epoch segment claims.
+      #   [12-04 BOOT-FIX WAVE: the reserved slots OPENED BELOW -- 336 (async-ready
+      #    default flip), 337 (EXTEND row_width) and 338 (chunk-extend arity) -- three
+      #    POST-BOOT code commits; entry count now 338. The MERGE-#7 ERA CHAIN GOT ITS
+      #    FIRST BOOT ON 2026-12-04 (9d) and died THREE STAGES DEEPER than the era
+      #    assumed, twice in a row: boot-#2 at the autotune EXTEND dummy (337), boot-#3
+      #    one stage inside the dummy forward_extend (338). Both closed CPU-RED/GREEN;
+      #    the boot arbiter keeps the numerics. The main checkout rode the operator's
+      #    crash-revert back to detached f4d9480df2 and is switched ONTO the branch tip
+      #    by THIS wave (fast-forward landing, era law entry-328 accepted mixed-state
+      #    caveat: 9b keeps serving from RAM off the rewritten import path).]
+
+        336. (b9b7e91e4b)  HICACHE ASYNC-READY-SYNC DEFAULT FLIP -- ** BEHAVIOR CHANGE
+      # AT BOOT ** (feat(hicache): flip --hicache-async-ready-sync DEFAULT TO ON).
+      #   OPERATOR DECISION 2026-12-04 ("unless a good reason not to"): the default moves
+      #   OFF -> ON at the argparse layer via BooleanOptionalAction, so the rollback knob
+      #   is literally --no-hicache-async-ready-sync, no code change. The de-risk reads
+      #   (commit body, full text on the branch): entry 294 shipped the flag DEFAULT-OFF
+      #   purely for A/B safety; entry 318 (#44342 liveness law) made the ready-count
+      #   sync family recoverable (every worker collective wrapped, rank-agreed health
+      #   bit, storage_sync_timeout-bounded degrade, 9-word shm row); B3 fixed the TWO
+      #   PROD-CLASS liveness bugs ON THIS PATH (the _host_pool_schema gather can no
+      #   longer take a storage worker down; a run that LOSES a storage worker DEGRADES
+      #   in-tick under policy 'disable' instead of crashing -- both test-pinned).
+      #   Upstream's own #45795 flipped the same way. The FILE-L3 reality stays stated
+      #   as-is: a file-backend config gets the REFUSAL LINE at boot (async-ready-sync
+      #   does not engage L3/file mode) -- expected needle, not a failure; prod arms run
+      #   the nixl sidecar form. Batteries re-run AGAINST the flip (commit body): async
+      #   ready 7P, sync_recovery 4P/5sub, storage_prefetch_lifecycle 26P/31sub,
+      #   trailing_endpoint 17P/0F, server_args dir 490P/0F/375sub, mem_cache dir
+      #   2811P/13F/1751S/3029sub EXACT, managers dir 1295P/17F EXACT.
+
+        337. (139f5d2722)  EXTEND AUTOTUNE ROW_WIDTH FIX -- ** BOOT-#2 (2026-12-04 9d,
+      # BOTH schedulers, CUDA-graph warmup) ** (fix(autotune): EXTEND pass sizes its
+      # dummy from the pool's row_width).
+      #   FlashInfer's autotune EXTEND leg (the fork's entry-176/S-EXT1 pass, re-planted
+      #   ALWAYS-RUN by B4) read pool.max_context_len; upstream #53249 (62891face2)
+      #   renamed that ctor param to row_width AND DELETED the stored attribute -- the
+      #   width survives only as the row_width property reading req_to_token.shape[1].
+      #   VERDICT: the DEVICE-side twin of B2's OWN named CPU-side residual (the
+      #   mixed_mamba_track 7F max_context_len->row_width drift, 0aa50b3427) -- same rename,
+      #   consumer re-planted from the ours-dropped dossier. SEMANTICS: row_width is the
+      #   value-preserving read (old attr == table width == property, one number sizes
+      #   the same table; the model_config.context_len alternative REJECTED as dropping
+      #   the over-allocation columns). RED/GREEN CPU: a dummy-pool harness drives
+      #   maybe_flashinfer_autotune_extend to the AttributeError verbatim, green pins the
+      #   width read + dummy shape (test_flashinfer_autotune_extend_pool_width.py, rides
+      #   the unit/model_executor/runner dir -- 76P/0F/19S/65sub at this commit).
+      #   FAMILY SCAN (commit body): the max_context_len reader census across srt --
+      #   every surviving read now goes through the property or the tensor shape.
+      #   ** STILL OPEN: the B2 mixed_mamba_track CPU-side sibling (test_
+      #   schedule_batch_mixed_mamba_track) -- a named 17F rider in the managers pin,
+      #   NOT boot-blocking (its consumer sits behind the EXTEND path this wave unblocks).]
+
+        338. (d5ad221a6c)  GDN CHUNK-EXTEND ARITY -- ** BOOT-#3 (2026-12-04 9d, BOTH
+      # schedulers, INSIDE the EXTEND dummy forward -- the stage 337 opened) ** (fix(gdn):
+      # EXTEND/VERIFY binding unions at merge-#7's chunk.py + gdn_triton.py).
+      #   ROOT: merge-#7's own commit (5cea4cdd61 -- NOTHING touched the file after)
+      #   re-anchored ChunkGatedDeltaRuleFunction/forward/chunk_gated_delta_rule PUBLIC
+      #   signatures to the FORK's MIDDLE placement of the tracked-prefill pair while
+      #   the .apply() CALL LIST became the UNION of fork-middle + upstream-tail arms
+      #   of the SAME #44195 feature -> 19 user args, 20 after ctx, against a max-18
+      #   forward: "takes from 9 to 18 positional arguments but 20 were given" (docstring
+      #   carried the twin fingerprint: the track_state doc block appears TWICE). No
+      #   old-location death to find -- the kernels RFC move PREDATES merge-#7; the
+      #   f4d9480df2 pair was SELF-CONSISTENT AND BOOT-PROVEN (Dec-1 prod). THE CLASS
+      #   is exactly the one B2-C6 caught at gdn_triton.extend ("upstream arm kept"),
+      #   and it was blind to both survivors of the same union:
+      #     (1) chunk.py's apply list        -- FIX: whole-file UPSTREAM PARITY, proof
+      #         `git diff c36527af51 -- file` == 0 lines. Upstream already PROVIDES the
+      #         feature (tail slots); all external callers bind by KEYWORD (verified),
+      #         so slot order is values-free. fork feature: nothing restored, nothing
+      #         dropped -- dedupe only.
+      #     (2) gdn_triton.target_verify     -- the fork passed u/k/g_states_buffer
+      #         explicitly AND via upstream's gated **tuple_args (same keys): "got
+      #         multiple values" on EVERY lossless verify -- CERTAIN boot-#4 under the
+      #         prod spec config (enable_linear_replayssm_spec, EAGLE 3/4, verify=Triton);
+      #         fork arm removed, upstream dict kept, callee None defaults byte-equivalent.
+      #   3-TUPLE CONTRACT (gdn_backend:1804 unpacks core_attn_out,last_recurrent_state,h):
+      #   common to fork/upstream/merged (`o, None, h`; state lands in the pool IN PLACE
+      #   via initial_state_indices; h feeds _track_mamba_state_extend) -- ZERO return
+      #   drift, pinned by test anyway. No backward on the Function -- arity-vs-backward
+      #   symmetry moot.
+      #   RED/GREEN (CPU-CVD=9 -- raises at BINDING, pre-launch; only the test-host
+      #   torch.cpu.device gap shimmed): test_gdn_triton_extend_chunk_arity.py drives the
+      #   REAL TritonGDNKernel.extend/target_verify boundaries; RED 5F/3P with the boot
+      #   message BYTE-EXACT incl. the autocast_mode.py:481 frame; GREEN 8P. Pins: apply
+      #   list == forward params, duplicate-free, ORDER-AGNOSTIC (the AST check is the
+      #   class guard for merge-#8); track pair reaches chunk_gated_delta_rule_fwd_h BY
+      #   IDENTITY; graph-table + mapped-output arms bind; round_beta_to_input_dtype binds.
+      #   FAMILY SCAN (1493 files, ~1800 kernels-ops callsites, inspect.signature binds;
+      #   table in the commit body): the flag list beyond the two fixed sites is ALL
+      #   resolver artifacts or gated/foreign-callee siblings -- every flagged caller file
+      #   VERIFIED BYTE-IDENTICAL to upstream (self-consistent by construction: vision
+      #   sm_scale=sgl_kernel FA3, hash_topk/awq/mhc conditional imports, rocm file),
+      #   mem_cache/pool_host/mamba.py:630 is the XPU-gated sibling arm (CUDA passes
+      #   src_ptrs, sig-matched), mega_moe's callee is the deep_gemm WHEEL behind the
+      #   guarded wrapper; gdn_backend 91 + gdn_triton 20 + kda_triton 13 + gdn_flashinfer
+      #   14 REAL callsites bind CHECK CLEAN (0 problems); ChunkGatedDeltaRuleFunction has
+      #   no backward; chunk_delta_h's Tuple[3] RETURN ANNOTATION against its 2-tuple
+      #   return is UPSTREAM's OWN annotation sloppiness (file byte-identical -- report
+      #   only, never touch an upstream-parity file for annotation cosmetics).
+      #   BATTERIES: new 8P; gdn/linear-attn/fla named family 58P/0F/64sub; runner dir
+      #   76P EXACT; spec 385P/0F EXACT; managers 1295P/17F EXACT; the 6 attention-dir
+      #   failing files NAMED 25F/18P/1S IDENTICAL on base (pre-existing env class);
+      #   ruff ruleset+format clean; the five check_* gates rc=0.
+      #   BOOT-#4 NOTE: what 9d exercises FIRST on this fix (honest first-touch list):
+      #   the REAL fwd_h/chunk_fwd_o/chunk_fwd_intra triton launches under
+      #   mamba_ssm_dtype=bfloat16 + extra_buffer_lazy, the fp32 track-snapshot WRITE
+      #   into track_state, the replayssm fold in forward_extend, then the now-fixed
+      #   lossless target_verify, then decode/verify graph capture. Arity/shape proven
+      #   by construction; the boot is the numerics arbiter.
 
 ==============================================================================
 WATCH LIST (re-evaluate before next sync)
@@ -13699,6 +13810,33 @@ WATCH LIST (re-evaluate before next sync)
       TODO(merge5) markers still ride in multimodal_gen/** (dedupe §7) --
       wanted_stack carries it as a PREAMBLE RIDER so the merge-#8 census starts
       without a surprise. **
+
+  * 12-04 BOOT-FIX WAVE ADDS (entries 336-338):
+    ** NVIDIA-CUDA-TOOLCHAIN uv-install window STILL OWED ** -- the watch rides
+      from the 12-03 refresh unchanged (operator lane; no venv touched by this
+      wave -- era law: fix the tree, never the venv).
+    ** 9b RESTART OWED ** -- the main checkout is now ON the qwennext-stack
+      branch tip (this wave's landing), so 9b's worker import path reads the
+      MERGE-#7 era chain; per the entry-328 mechanism (worker-respawn re-imports
+      changed code) a RESTART of 9b is owed in the operator's window to run the
+      new tree deterministically instead of Dec-1 code in RAM. Until then the
+      documented MIXED STATE stands: 9b = old code from RAM, 9d restart = the
+      fixed branch tip.
+    ** GPU ARBITER LIST, EXTEND PATH (what the NEXT boot proves that CPU cannot,
+      in stage order) **: (1) the REAL fwd_h/chunk_fwd_o/chunk_fwd_intra triton
+      launches under mamba_ssm_dtype=bfloat16 + mamba_radix_cache_strategy=
+      extra_buffer_lazy + mamba_track_interval=256; (2) the fp32 TRACK-SNAPSHOT
+      WRITE into track_state at chunk boundaries (B2-C6's feature, first device
+      touch EVER) feeding _track_mamba_state_extend + resume-from-snapshot
+      equality (the device twin of test_resume_from_track_snapshot_matches_
+      full_prefill); (3) the now-fixed LOSSLESS GDN VERIFY tuple path (EAGLE
+      3-steps/4-tokens, topk 1) under enable_linear_replayssm_spec, and the
+      replayssm fold in forward_extend; (4) ONE REAL PREFILL REQUEST right after
+      ready -- every prefill/extend takes the fixed path, it is the functional
+      gdn-extend proof; (5) the 336 async-ready-sync ON behavior incl. the
+      file-L3 REFUSAL line as an EXPECTED needle and the hicache_storage_healthy
+      gauge. Bindings/shapes/arities are proven by construction (338 tests);
+      numbers are the boot's verdict.
 
 
 ==============================================================================
