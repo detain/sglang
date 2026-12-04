@@ -282,17 +282,14 @@ class TritonGDNKernel(LinearAttnKernelBase):
             # control. Its existing behavior is equivalent to True.
             inplace_update_args = {}
 
-        # The radix track path asks for an fp32 snapshot of the state at a
-        # chunk boundary that is not the request's last position. Forward it so
-        # the chunk kernel writes the buffer in fp32 instead of snapping the
-        # bf16 ``h`` output (which silently rounds the cached state).
-        track_kwargs = {}
-        if kwargs.get("track_state") is not None:
-            track_kwargs = {
-                "track_state": kwargs["track_state"],
-                "track_chunk_idx": kwargs.get("track_chunk_idx"),
-            }
-
+        # MERGE-#7 B2 CATCH: this second forwarding arm is the fork hunk of
+        # the window's union -- upstream's supports_track_state_snapshot-gated
+        # `track_args` above forwards the very same pair, and unpacking both
+        # raised "got multiple values for keyword argument 'track_state'" on
+        # EVERY tracked GDN prefill (dead-on-arrival write path; same-kwarg
+        # double-append class the py_compile sweep cannot see).
+        # The None-defaulted chunk kwargs are equivalent, so the upstream arm
+        # is kept and this one removed.
         return chunk_gated_delta_rule(
             q=q,
             k=k,
@@ -305,7 +302,6 @@ class TritonGDNKernel(LinearAttnKernelBase):
             use_qk_l2norm_in_kernel=use_qk_l2norm_in_kernel,
             **recurrent_state_indices_args,
             **inplace_update_args,
-            **track_kwargs,
             **track_args,
             **graph_table_args,
             **output_args,
