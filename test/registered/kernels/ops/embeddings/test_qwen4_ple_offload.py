@@ -356,6 +356,16 @@ def test_qwen4_ple_fp8_shard_loading(
         weights.append((f"{prefix}.shard_{i}.weight", values))
     if native_fp8:
         weights.append((f"{prefix}.weight_scale", torch.tensor([0.125])))
+    if offload and not native_fp8:
+        # Fork adaptation (#52505 at merge-#7 ports-2A): this tree's host-
+        # staged PLE tables stage rows WITHOUT an id mapping (B5's
+        # gather_staged arm), so the loader refuses the per-shard scale
+        # expansion there instead of silently dequantizing with one scale.
+        # Upstream's id-keyed gather path (offload=False below, and the
+        # staged arm on a direct-UVA platform) keeps full per-shard support.
+        with pytest.raises(ValueError, match="host-staged"):
+            model.load_weights(iter(reversed(weights) if reverse else weights))
+        return
     model.load_weights(iter(reversed(weights) if reverse else weights))
     expected = torch.cat(rows).to(DEVICE)
     ids = torch.arange(emb.org_vocab_size, device=DEVICE).reshape(-1, ngram.ngram_heads)

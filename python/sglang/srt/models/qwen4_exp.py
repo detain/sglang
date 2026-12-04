@@ -3635,6 +3635,13 @@ class Qwen4ExpForConditionalGeneration(Qwen3VLForConditionalGeneration):
                 # Each streamed checkpoint shard has its own range; retaining
                 # its scale avoids staging the entire BF16 table or requantizing.
                 if emb.weight_scale.numel() == 1 and ple_num_sync_shards > 1:
+                    if getattr(emb, "host_staging", None) is not None:
+                        raise ValueError(
+                            f"{name}: per-shard FP8 PLE scales are not "
+                            "supported on a host-staged table -- staged rows "
+                            "carry no id mapping, so only a single "
+                            "checkpoint scale can dequantize on read"
+                        )
                     emb.weight_scale = emb.weight_scale.expand(
                         ple_num_sync_shards
                     ).clone()
