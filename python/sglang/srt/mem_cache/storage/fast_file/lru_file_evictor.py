@@ -460,8 +460,9 @@ class LRUFileEvictor:
         free = fs[1]
         before_entries = len(self._lru)
         self._evict_while(
-            lambda reclaimed: (free + reclaimed) - pending - value_bytes
-            < self.min_free_bytes
+            lambda reclaimed: (
+                (free + reclaimed) - pending - value_bytes < self.min_free_bytes
+            )
         )
         self._foreground_evicted_entries += before_entries - len(self._lru)
         fs = self._fs_stats()

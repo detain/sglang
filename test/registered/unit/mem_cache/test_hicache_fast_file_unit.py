@@ -751,7 +751,6 @@ class TestMinFreeSpace(FastFileTestBase):
             self.assertFalse(b.set("nope", _t(100)))
         self.assertFalse(b.exists("nope"))
 
-
     def test_pending_reservation_does_not_reuse_free_space_budget(self):
         """Issue #50535: reserve() must charge pending writes against the floor.
 

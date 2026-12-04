@@ -47,9 +47,7 @@ class TestMoriQsaPendingGate(unittest.TestCase):
             with self.subTest(src_rows=src_rows, dst_rows=dst_rows):
                 src_lens = [src_rows * 2, src_rows * 24]
                 dst_lens = [dst_rows * 2, dst_rows * 24]
-                sources = [
-                    bytearray((i % 251 for i in range(6 * n))) for n in src_lens
-                ]
+                sources = [bytearray((i % 251 for i in range(6 * n))) for n in src_lens]
                 destinations = [bytearray([255] * (6 * n)) for n in dst_lens]
                 expected = [bytearray(x) for x in destinations]
                 manager = object.__new__(MoriKVManager)
@@ -58,9 +56,9 @@ class TestMoriQsaPendingGate(unittest.TestCase):
 
                 def write(*, remote, src, dst, plan):
                     for begin, end, count in plan.tolist():
-                        memoryview(destinations[dst])[
-                            end : end + count
-                        ] = sources[src][begin : begin + count]
+                        memoryview(destinations[dst])[end : end + count] = sources[src][
+                            begin : begin + count
+                        ]
                     return []
 
                 manager._submit_batch_transfer_plan = write
