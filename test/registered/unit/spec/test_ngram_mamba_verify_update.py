@@ -175,7 +175,7 @@ class TestPPReplaySSMVerifySourceRows(CustomTestCase):
             ) as scatter,
             patch(
                 "sglang.srt.layers.attention.hybrid_linear_attn_backend."
-                "commit_ple_states_after_verify"
+                "commit_ple_state_after_mtp_verify"
             ),
         ):
             commit_mamba_states_after_verify(

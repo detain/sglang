@@ -268,11 +268,11 @@ def _match_fused_layer(
     return unfused_matches[0]
 
 
-# --- MERGE #7 cascade graft (entry-313/b5 lineage): fork helpers whose callers survived in
-# compressed_tensors.py; dropped by the take-upstream resolution of this file (see the
-# TODO(merge7) header marker; dossier replant/...compressed_tensors_utils.py.ours-dropped.txt).
-# Both are name-only matchers layered on upstream's _find_first_match/_match_fused_layer,
-# which this file kept. ---
+# MERGE-#7 CASCADE-2 graft (entry-313/b5 lineage), CONSUMED by B5 C7: the
+# fork-only name-only matchers ride upstream's _find_first_match /
+# _match_fused_layer, and their consumer is the MTP/NEXTN draft-head
+# scheme branch in compressed_tensors.py (:1382/:1388) -- no open marker
+# remains; provenance: the dossier replant ours-dropped hunk of this file.
 def is_mtp_layer_name(layer_name: str | None) -> bool:
     """Return True if layer_name belongs to an MTP/NEXTN speculative draft head."""
     if not layer_name:

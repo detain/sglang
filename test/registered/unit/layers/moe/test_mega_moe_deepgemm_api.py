@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[1-hunks] regions=1 dossier=replant/test_registered_unit_layers_moe_test_mega_moe_deepgemm_api.py.ours-dropped.txt (1470B)
 """Unit tests for the DeepGEMM MegaMoE interface."""
 
 import sys
@@ -71,6 +70,62 @@ class TestDeepGemmMegaMoeApi(CustomTestCase):
         self.assertEqual(deep_gemm.get_num_sms(), 132)
         self.assertEqual(deep_gemm.set_num_sms.call_args_list, [call(130), call(132)])
         self.assertEqual(mega_moe._MEGA_MOE_SYMM_BUFFER, {})
+
+    # MERGE-#7 re-home (entry=314 zone=b2 marker, consumed here; B5-C7's mxfp4
+    # ruling is authority: transform_sf_into_required_layout lives on the
+    # fork-owned deep_gemm_wrapper -- #39684's from_blob ownership guard is the
+    # reason the direct deep_gemm import is NOT the seam). The wrapper
+    # re-exports the name only under an ENABLE_JIT_DEEPGEMM config
+    # (entrypoint.py guards the def), so CPU seats take the fork's documented
+    # honest skip -- the pre-merge 1F env class -- instead of a false green.
+    @unittest.skipUnless(
+        hasattr(deep_gemm_wrapper, "transform_sf_into_required_layout"),
+        "mxfp4.process_weights_after_loading imports the layout transform "
+        "through the deep_gemm_wrapper, which re-exports the name only under "
+        "an enabled JIT-deep_gemm configuration; CPU seats (the pre-merge "
+        "documented 1F env class) skip honestly instead.",
+    )
+    def test_mxf4_weight_transform_uses_matching_mma_type(self):
+        from sglang.srt.layers.quantization.mxfp4 import Mxfp4MoEMethod
+
+        deep_gemm = ModuleType("deep_gemm")
+        deep_gemm.transform_sf_into_required_layout = MagicMock(
+            side_effect=lambda _sf, mn, k, recipe, num_groups, disable_ue8m0_cast: (
+                torch.zeros((num_groups, mn, max(1, k // 32)), dtype=torch.int32)
+            )
+        )
+        deep_gemm.transform_weights_for_mega_moe = MagicMock(
+            side_effect=lambda l1, l2, **_kwargs: (l1, l2)
+        )
+        method = object.__new__(Mxfp4MoEMethod)
+        method.use_marlin = False
+        method.use_deep_gemm = False
+        method.use_mega_moe = True
+        layer = SimpleNamespace(
+            w13_weight=torch.nn.Parameter(
+                torch.zeros((1, 32, 16), dtype=torch.uint8), requires_grad=False
+            ),
+            w13_weight_scale=torch.nn.Parameter(
+                torch.zeros((1, 32, 1), dtype=torch.uint8), requires_grad=False
+            ),
+            w2_weight=torch.nn.Parameter(
+                torch.zeros((1, 32, 16), dtype=torch.uint8), requires_grad=False
+            ),
+            w2_weight_scale=torch.nn.Parameter(
+                torch.zeros((1, 32, 1), dtype=torch.uint8), requires_grad=False
+            ),
+        )
+
+        with (
+            patch.dict(sys.modules, {"deep_gemm": deep_gemm}),
+            patch.object(mega_moe, "_mega_moe_mma_type", return_value="mxf4xmxf4"),
+            # Toy shapes.
+            patch.object(mega_moe, "check_mega_moe_shapes"),
+        ):
+            method.process_weights_after_loading(layer)
+
+        call = deep_gemm.transform_weights_for_mega_moe.call_args
+        self.assertEqual(call.kwargs.get("mma_type"), "mxf4xmxf4")
 
     def test_v41_megamoe_selects_image_bias_on_local_rows(self):
         """Image rows must retain their router bias after attention-TP sharding.

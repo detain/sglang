@@ -1126,6 +1126,99 @@ def commit_mamba_states_after_verify(
     else:
         last_correct_step_indices, mamba_steps_to_track = prepared_step_indices
 
+    # The GDN ReplaySSM branches commit AHEAD of the megakernel route
+    # (merge-#7 B4's routing, entries 102 and 120; the B5-C4 handoff). Under
+    # these protocols the ring owns the SSM state, so the megakernel's
+    # recurrent-commit view of the same slots must not be constructed, let
+    # alone consumed: the ring cursors, not the kernel, advance it. And the
+    # early return skips update_mamba_state_after_mtp_verify -- the regular
+    # PLE side commit site -- so each branch commits the Qwen4 PLE short-conv
+    # and N-gram states itself through the request-pool SINGULAR entry point
+    # that B5's re-graft restored for exactly this consumer. KDA keeps the
+    # megakernel-first order below: its verify kernel owns the output and it
+    # grew no PLE side states.
+    if (
+        mamba_pool is not None
+        and (
+            mamba_pool.replayssm_spec_fold
+            or mamba_pool.replayssm_cache_base is not None
+        )
+        and not mamba_pool.replayssm_is_kda
+    ):
+        # Persistent destinations are state slots; a request-scoped ring is
+        # indexed by the rows the forward resolved (`ForwardStateSlots.ring`).
+        if state_slots is None:
+            state_slots = model_runner.attn_backend.forward_state_slots(
+                bs, batch.mamba_track_indices
+            )
+        replay_state_indices = state_slots.working[:bs]
+        replay_track_indices = (
+            None if batch.mamba_track_indices is None else state_slots.track[:bs]
+        )
+
+        # Fold-every-commit: replay the accepted prefix from the ring into
+        # `temporal`; the same fold stores the interval-crossing state to the
+        # track slot, so no SSM scatter or force-flush is needed here.
+        if mamba_pool.replayssm_spec_fold:
+            from sglang.kernels.ops.attention.linear.gdn_replayssm_spec_fold import (
+                commit_gdn_replayssm_fold_after_verify,
+            )
+
+            spec_state = mamba_pool.get_speculative_mamba2_params_all_layers()
+            commit_gdn_replayssm_fold_after_verify(
+                spec_state=spec_state,
+                state_batch_indices=replay_state_indices,
+                accept_lens=accept_lens,
+                last_correct_step_indices=last_correct_step_indices,
+                mamba_track_indices=replay_track_indices,
+                mamba_steps_to_track=mamba_steps_to_track,
+                src_indices_raw=src_indices_raw,
+                null_block_id=-1,
+            )
+            _commit_ple_state_after_replayssm_verify(
+                model_runner.req_to_token_pool,
+                replay_state_indices,
+                last_correct_step_indices,
+                replay_track_indices,
+                mamba_steps_to_track,
+            )
+            return
+
+        # Circular ReplaySSM (GDN, topk <= 1): the ring owns the SSM state.
+        from sglang.kernels.ops.attention.linear.gdn_replayssm_spec_decode import (
+            commit_gdn_replayssm_after_verify,
+        )
+
+        spec_state = mamba_pool.get_speculative_mamba2_params_all_layers()
+        assert state_slots.ring is not None, "the GDN ring is indexed per request"
+        replay_indices = state_slots.ring[:bs]
+        # Advance the request cursors by the accepted count (incl. the bonus
+        # token), fold capacity rows into `temporal`, and roll back conv.
+        commit_gdn_replayssm_after_verify(
+            spec_state=spec_state,
+            write_pos=mamba_pool.replayssm_spec_write_pos,
+            cache_base=mamba_pool.replayssm_cache_base,
+            is_flush=mamba_pool.replayssm_is_flush,
+            state_batch_indices=replay_state_indices,
+            replay_indices=replay_indices,
+            accept_lens=accept_lens,
+            last_correct_step_indices=last_correct_step_indices,
+            max_spec_len=draft_token_num,
+            fold_every_commit=spec_state.temporal.dtype != torch.float32,
+            mamba_track_indices=replay_track_indices,
+            mamba_steps_to_track=mamba_steps_to_track,
+            src_indices_raw=src_indices_raw,
+            null_block_id=-1,  # SGLang: valid slots >= 0, padding == -1
+        )
+        _commit_ple_state_after_replayssm_verify(
+            model_runner.req_to_token_pool,
+            replay_state_indices,
+            last_correct_step_indices,
+            replay_track_indices,
+            mamba_steps_to_track,
+        )
+        return
+
     built = built_megakernel(model_runner.model)
     if isinstance(built, SupportsRecurrentCommit):
         from sglang.srt.layers.attention.hybrid_linear_attn_backend import (
@@ -1159,14 +1252,12 @@ def commit_mamba_states_after_verify(
             )
             return
 
+    # Only KDA protocols reach this resolution: the GDN ring branches above
+    # committed and returned.
     replay_state_indices = replay_track_indices = None
     if mamba_pool is not None and (
         mamba_pool.replayssm_spec_fold or mamba_pool.replayssm_cache_base is not None
     ):
-        from sglang.srt.layers.attention.hybrid_linear_attn_backend import (
-            commit_ple_states_after_verify,
-        )
-
         # Persistent destinations are state slots; a request-scoped ring is
         # indexed by the rows the forward resolved (`ForwardStateSlots.ring`).
         if state_slots is None:
@@ -1176,80 +1267,6 @@ def commit_mamba_states_after_verify(
         replay_state_indices = state_slots.working[:bs]
         if batch.mamba_track_indices is not None:
             replay_track_indices = state_slots.track[:bs]
-
-    # Fold-every-commit: replay the accepted prefix from the ring into
-    # `temporal`; the same fold stores the interval-crossing state to the
-    # track slot, so no SSM scatter or force-flush is needed here.
-    if (
-        mamba_pool is not None
-        and mamba_pool.replayssm_spec_fold
-        and not mamba_pool.replayssm_is_kda
-    ):
-        from sglang.kernels.ops.attention.linear.gdn_replayssm_spec_fold import (
-            commit_gdn_replayssm_fold_after_verify,
-        )
-
-        spec_state = mamba_pool.get_speculative_mamba2_params_all_layers()
-        commit_gdn_replayssm_fold_after_verify(
-            spec_state=spec_state,
-            state_batch_indices=replay_state_indices,
-            accept_lens=accept_lens,
-            last_correct_step_indices=last_correct_step_indices,
-            mamba_track_indices=replay_track_indices,
-            mamba_steps_to_track=mamba_steps_to_track,
-            src_indices_raw=src_indices_raw,
-            null_block_id=-1,
-        )
-        commit_ple_states_after_verify(
-            model_runner.token_to_kv_pool.layer_router,
-            replay_state_indices,
-            last_correct_step_indices,
-            replay_track_indices,
-            mamba_steps_to_track,
-            src_indices_raw,
-        )
-        return
-
-    # Circular ReplaySSM (GDN, topk <= 1): the ring owns the SSM state.
-    if (
-        mamba_pool is not None
-        and mamba_pool.replayssm_cache_base is not None
-        and not mamba_pool.replayssm_is_kda
-    ):
-        from sglang.kernels.ops.attention.linear.gdn_replayssm_spec_decode import (
-            commit_gdn_replayssm_after_verify,
-        )
-
-        spec_state = mamba_pool.get_speculative_mamba2_params_all_layers()
-        assert state_slots.ring is not None, "the GDN ring is indexed per request"
-        replay_indices = state_slots.ring[:bs]
-        # Advance the request cursors by the accepted count (incl. the bonus
-        # token), fold capacity rows into `temporal`, and roll back conv.
-        commit_gdn_replayssm_after_verify(
-            spec_state=spec_state,
-            write_pos=mamba_pool.replayssm_spec_write_pos,
-            cache_base=mamba_pool.replayssm_cache_base,
-            is_flush=mamba_pool.replayssm_is_flush,
-            state_batch_indices=replay_state_indices,
-            replay_indices=replay_indices,
-            accept_lens=accept_lens,
-            last_correct_step_indices=last_correct_step_indices,
-            max_spec_len=draft_token_num,
-            fold_every_commit=spec_state.temporal.dtype != torch.float32,
-            mamba_track_indices=replay_track_indices,
-            mamba_steps_to_track=mamba_steps_to_track,
-            src_indices_raw=src_indices_raw,
-            null_block_id=-1,  # SGLang: valid slots >= 0, padding == -1
-        )
-        commit_ple_states_after_verify(
-            model_runner.token_to_kv_pool.layer_router,
-            replay_state_indices,
-            last_correct_step_indices,
-            replay_track_indices,
-            mamba_steps_to_track,
-            src_indices_raw,
-        )
-        return
 
     # KDA ReplaySSM (fold-every-commit): KDA keeps its own recurrent verify kernel
     # for the OUTPUT, so we replay the accepted window into the fp32 checkpoint
