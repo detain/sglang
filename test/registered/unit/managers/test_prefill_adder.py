@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[test_default_policy_rejects_second_unfinished_chunk|test_hybrid_mamba_continuation_ends_on_full_kv_page|test_hybrid_mamba_ignore_eos_prime_ends_on_full_kv_page|test_hybrid_mamba_continuation_defers_without_full_page|test_hybrid_mamba_continuation_keeps_untruncated_tail] regions=1 dossier=replant/test_registered_unit_managers_test_prefill_adder.py.ours-dropped.txt (19688B)
 import os
 import unittest
 from array import array
@@ -2649,6 +2648,66 @@ class TestPrefillAdder(CustomTestCase):
                 self.assertEqual(first.prefix_len, loaded)
                 self.assertEqual(adder.can_run_list, [first])
                 self.assertIs(adder.new_chunked_req, first)
+
+    # merge-#7 B2 re-home (dossier test_prefill_adder.py fork block @2475):
+    # exact-fill admission must keep the ABSOLUTE prefill_chunk_alignment grid
+    # (entry-177 floor->page->cache composition; live at schedule_policy.py:1461).
+
+    def test_exact_fill_respects_cache_alignment_for_new_chunks(self):
+        # A short completion leaves a non-page-aligned budget for the next req.
+        # Check both normal admission and the no-prefix-cache ignore-EOS path.
+        for ignore_eos in (False, True):
+            for tail in (101, 102, 103):
+                with self.subTest(ignore_eos=ignore_eos, tail=tail):
+                    adder = self._create_delayer_adder(
+                        available_tokens=1_000_000,
+                        delayer=None,
+                        page_size=64,
+                        rem_input_tokens=16384,
+                        rem_chunk_tokens=16384,
+                        prefill_chunk_alignment=64,
+                    )
+                    adder.exact_chunk_fill = True
+                    self.mock_tree_cache.disable = ignore_eos
+                    first = self._create_delayer_req(tail)
+                    second = self._create_delayer_req(32769)
+                    for req in (first, second):
+                        req.sampling_params.ignore_eos = ignore_eos
+                        req.origin_input_ids = req.full_untruncated_fill_ids
+                        adder.add_one_req(req, False, None)
+                    self.assertEqual((first.prefix_len, first.extend_end), (0, tail))
+                    self.assertEqual((second.prefix_len, second.extend_end), (0, 16256))
+                    self.assertIs(adder.new_chunked_req, second)
+                    self.assertEqual(adder.rem_chunk_tokens, 128 - tail)
+                    # KV is still billed in pages, independently of compute.
+                    self.assertEqual(adder.memory_budget.current_offset, 16512)
+
+    def test_cache_alignment_continuation_and_final_chunk(self):
+        # An arbitrary continuation budget must preserve the absolute boundary.
+        # Final chunks may be shorter than alignment; defer if an unfinished
+        # chunk cannot reach even the next boundary.
+        for budget, remaining, expected in ((101, 200, 64), (63, 200, 0), (63, 3, 3)):
+            with self.subTest(budget=budget, remaining=remaining):
+                adder = self._create_delayer_adder(
+                    available_tokens=1_000_000,
+                    delayer=None,
+                    page_size=64,
+                    rem_chunk_tokens=budget,
+                    prefill_chunk_alignment=64,
+                )
+                adder.exact_chunk_fill = True
+                req = self._create_delayer_req(128 + remaining)
+                req.prefix_len = 128
+                result = adder.add_chunked_req(req)
+                if expected:
+                    self.assertEqual(
+                        (req.prefix_len, req.extend_end), (128, 128 + expected)
+                    )
+                    self.assertEqual(adder.rem_chunk_tokens, budget - expected)
+                else:
+                    self.assertEqual(adder.can_run_list, [])
+                    self.assertEqual(adder.rem_chunk_tokens, budget)
+                self.assertIs(result, None if expected == remaining else req)
 
     def test_continuation_fork_split_respects_truncation_alignment(self):
         for align, fork, expected_extend in ((4096, 6208, 4096), (1024, 5120, 1024)):

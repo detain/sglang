@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[1-hunks] regions=1 dossier=replant/test_registered_unit_entrypoints_openai_test_serving_chat.py.ours-dropped.txt (1136B)
 """
 Unit-tests for OpenAIServingChat -- rewritten to use only the std-lib 'unittest'.
 Run with either:
@@ -175,6 +174,10 @@ class _MockTokenizerManager:
     """Minimal mock that satisfies OpenAIServingChat."""
 
     def __init__(self):
+        # merge-#7 B2 re-home (dropped fork line): serving_base offloads
+        # _convert_to_internal_request through the tokenizer manager's
+        # preprocessor executor.
+        self.preprocess_executor = PreprocessExecutor()
         self.model_config = Mock(is_multimodal=False, vocab_size=32000)
         self.server_args = Mock(
             model_path="deepseek-ai/DeepSeek-V4-Flash",

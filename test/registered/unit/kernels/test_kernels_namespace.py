@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[test_fp8_store_registry_requires_native_e4m3] regions=1 dossier=replant/test_registered_unit_kernels_test_kernels_namespace.py.ours-dropped.txt (1207B)
 """GPU-free import / registry / selector tests for ``sglang.kernels`` (RFC #29630)."""
 
 import ast
@@ -85,6 +84,24 @@ def test_capabilities_or_semantics():
     assert K.capabilities_satisfied(both, _HIP)
     assert not K.capabilities_satisfied(both, _CPU)
     assert K.capabilities_satisfied((), _CPU)  # empty = unrestricted
+
+
+@pytest.mark.parametrize(
+    "platform, eligible",
+    [
+        (_CPU, False),
+        (_HIP, False),
+        (PlatformInfo(device_type="cuda", cuda_arch_major=8, cuda_arch_minor=0), False),
+        (PlatformInfo(device_type="cuda", cuda_arch_major=8, cuda_arch_minor=9), True),
+        (_SM90, True),
+        (PlatformInfo(device_type="cuda", cuda_arch_major=12, cuda_arch_minor=0), True),
+    ],
+)
+def test_fp8_store_registry_requires_native_e4m3(platform, eligible):
+    # merge-#7 B2 re-home (dropped fork case): Triton's CUDA compiler admits
+    # native E4M3 only from SM89 onward.
+    spec = K.select_kernel("kvcache.store_cache_fp8")
+    assert K.capabilities_satisfied(spec.capabilities, platform) is eligible
 
 
 def test_import_stays_metadata_only():
