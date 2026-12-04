@@ -219,7 +219,13 @@ class TestQwen4ExpAbortedForward(CustomTestCase):
         model = qwen4_exp.Qwen4ExpModel.__new__(qwen4_exp.Qwen4ExpModel)
         torch.nn.Module.__init__(model)
         model.layers = [_FailingLayer(), SimpleNamespace(ple=ple)]
+        # Fork forward-shape reads the PR-base fixture predates (B5 fold): the
+        # packed-ngram flag and the prepare_ple_rows prewarm hook. start_layer/
+        # end_layer stay underscored: qwen3_5.py exposes them as properties
+        # over _start_layer/_end_layer from make_pp_layers.
         model._start_layer, model._end_layer = 0, 2
+        model.use_packed_ple_ngram = False
+        model.prepare_ple_rows = lambda *args, **kwargs: None
         model.has_ple = True
         model.ple_ngram_size = model.ple_ngram_eos_token_id = None
         model.pp_group = SimpleNamespace(is_first_rank=True, is_last_rank=True)
