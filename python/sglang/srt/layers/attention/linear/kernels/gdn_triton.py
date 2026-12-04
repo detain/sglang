@@ -344,6 +344,12 @@ class TritonGDNKernel(LinearAttnKernelBase):
                 "k_states_buffer": k_states_buffer,
                 "g_states_buffer": g_states_buffer,
             }
+        # MERGE-#7 B2 CLASS, boot-#3 fix: the fork passed the three lossless
+        # tuples explicitly AND upstream gates the same keys behind tuple_args;
+        # unpacking both raised "got multiple values for keyword argument
+        # 'u_states_buffer'" on every verify with the buffers live
+        # (--enable-linear-replayssm-spec). The upstream arm is kept; when all
+        # three are None the callee's None defaults take over unchanged.
         return fused_sigmoid_gating_delta_rule_update(
             A_log=A_log,
             dt_bias=dt_bias,
@@ -366,8 +372,5 @@ class TritonGDNKernel(LinearAttnKernelBase):
             intermediate_state_indices=intermediate_state_indices,
             cache_steps=cache_steps,
             retrieve_parent_token=retrieve_parent_token,
-            u_states_buffer=u_states_buffer,
-            k_states_buffer=k_states_buffer,
-            g_states_buffer=g_states_buffer,
             **tuple_args,
         )
