@@ -83,6 +83,13 @@ def _cache(backend, interval=16, page_size=1, bigram=False):
         )
     cache.tree_core = core
     cache.enable_storage = True
+    # Entry-318 storage-liveness attributes: write_backup_storage consults the
+    # availability flag before issuing, and the warn-throttle needs its clock.
+    cache.storage_unavailable = False
+    cache._storage_unavailable_warned_at = 0.0
+    # Fork-side backup ledger written by write_backup_storage (live-L3 staging
+    # lineage); the ack drain reads it back through _backup_requested_tokens_of.
+    cache._backup_requested_tokens = {}
     # Donated indices refer to no real pool. Consume release intents, not backups.
     cache._apply_cache_actions = lambda actions: actions.clear()
     return cache
