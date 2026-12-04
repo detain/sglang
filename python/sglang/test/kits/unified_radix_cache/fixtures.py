@@ -150,9 +150,17 @@ def build_fixture(
     # accelerator on a CPU runner; the split's topic files are CUDA/AMD
     # CI-registered upstream, so a CPU run must SKIP, not fail, everything
     # built here -- while the kit's device-free surfaces keep running.
-    if not torch.cuda.is_available():
+    # Merge-#7 B2 amendment: the gate ASKS get_device() rather than
+    # pre-judging CUDA visibility, so a caller that PINS the kit's device
+    # (upstream's CPU-only fixtures mock get_device -> "cpu" and keep host
+    # pools pageable) keeps running on a CPU seat -- including inside
+    # fork_ranks children, where a raised Skipped exits the child nonzero
+    # and the parent FAILS. The 1209F->storm-collapse stands unchanged:
+    # unpinned resolutions raise "No accelerator" and skip exactly as before.
+    try:
+        device = get_device()
+    except RuntimeError:
         pytest.skip("CUDA is required for the unified-radix-cache kits")
-    device = get_device()
 
     mamba2_cache_params = None
     if cfg.has_mamba:

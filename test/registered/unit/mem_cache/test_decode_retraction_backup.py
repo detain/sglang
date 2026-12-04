@@ -309,6 +309,7 @@ class TestDecodeRetractionBackup(CustomTestCase):
         # A restore returns its host slots once its host-to-device copy has finished.
         cache._discard_restore_backups()
 
+    @_requires_cuda_pool  # merge-#7 B2: the fork's gate line this file lost
     def test_restores_target_and_draft_kv(self):
         env = self._build_cache(hicache_ratio=1.0)
         req_to_token_pool = env.req_to_token_pool
@@ -604,6 +605,7 @@ class TestDecodeRetractionBackup(CustomTestCase):
         for buffer, values in sent:
             self.assertTrue(torch.equal(buffer[swa_indices].cpu(), values))
 
+    @_requires_cuda_pool  # merge-#7 B2: same un-gated device fixture class
     @patch("torch.distributed.get_world_size", return_value=1)
     def test_host_receive_threshold_controls_device_allocation(self, _world_size):
         """Zero always stages, one disables, and intermediate values gate on usage."""
@@ -900,6 +902,7 @@ class TestDecodeRetractionBackup(CustomTestCase):
         for values in resume_behind_forward(forward_cycles=1 << 30):
             self.assertTrue(torch.all(values == 7))
 
+    @_requires_cuda_pool  # merge-#7 B2: the fork's gate line this file lost
     @patch("torch.distributed.get_world_size", return_value=1)
     def test_host_receive_merges_existing_radix_prefix_after_restore(self, _world_size):
         """Receiving a cached prefix must not lock it or leak duplicate KV."""

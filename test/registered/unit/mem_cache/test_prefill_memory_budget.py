@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[TestContinuingChunkCap|_budget|test_chunk_leaves_the_page_alloc_extend_over_asks|test_chunk_is_deferred_without_free_kv|test_tri_chain_gets_the_fixed_admission_chain_budget] regions=1,2 dossier=replant/test_registered_unit_mem_cache_test_prefill_memory_budget.py.ours-dropped.txt (3049B)
 """CPU regressions for allocator-owned prefill admission and pending demand."""
 
 import contextlib
@@ -29,7 +28,7 @@ from sglang.srt.mem_cache.kv.alloc.demand import (
 from sglang.srt.mem_cache.radix_cache import RadixCache
 from sglang.srt.runtime_context import get_parallel
 from sglang.srt.sampling.sampling_params import SamplingParams
-from sglang.srt.mem_cache.prefill_budget import PrefillBudget
+from sglang.srt.mem_cache.prefill_budget import ChainPrefillBudget, PrefillBudget
 from sglang.test.ci.ci_register import register_cpu_ci
 from sglang.test.test_utils import CustomTestCase, published_topology
 from sglang.test.token_demand import demand_windows
@@ -667,6 +666,32 @@ class TestFixedPrefillMemoryBudget(unittest.TestCase):
         allocator.full_available_size = lambda: 128
         allocator.swa_available_size = lambda: 64
         return allocator
+
+    def test_tri_chain_gets_the_fixed_admission_chain_budget(self):
+        """merge-#6 B2 re-home of the fork's tri-pool fixed-admission pin
+        (merge-#7 B2 re-plant: the window's rewrite of this class dropped it
+        again, so every named seam is re-verified live).
+
+        Two of the fork's pins retired with the code it probed: the
+        two-pool `can_reserve` it fenced off is gone from the tree, and
+        `rules.window == "split"` became the `retirement` object every
+        ChainPrefillBudget computes. The live contract -- the unified
+        chain allocator is priced by ChainPrefillBudget, which admits
+        whole requests over real capacity -- is pinned here.
+        """
+        from sglang.srt.runtime_context import reset_context
+        from sglang.test.unified_allocator_fixtures import (
+            build_tri_cache,
+            setup_allocator_context,
+        )
+
+        setup_allocator_context()
+        self.addCleanup(reset_context)
+        _, allocator, cache = build_tri_cache(state_cache=False)
+        budget = create_prefill_budget(allocator, cache)
+        self.assertIs(type(budget), ChainPrefillBudget)
+        self.assertTrue(budget.admits_whole_requests)
+        self.assertTrue(budget.has_capacity())
 
     def test_ring_slot_reserved_once_and_evictable_tokens_give_no_credit(self):
         allocator = self._allocator()

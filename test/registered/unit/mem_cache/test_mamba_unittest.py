@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[_fixture_device] regions=1 dossier=replant/test_registered_unit_mem_cache_test_mamba_unittest.py.ours-dropped.txt (2816B)
 import unittest
 from array import array
 from types import SimpleNamespace
@@ -203,7 +202,7 @@ class TestMamba(unittest.TestCase):
         common = dict(
             size=4,
             row_width=128,
-            device=get_device(),
+            device=_fixture_device(),
             enable_memory_saver=False,
             cache_params=cache_params,
             mamba_layer_ids=[0, 1],

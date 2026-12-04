@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[test_decode_preserves_int32_location_dtype_when_drawing_page|test_decode_reuses_current_page_and_draws_next_owner_class|test_decode_allocation_is_atomic_when_next_owner_class_is_empty|test_decode_helper_forwards_request_rotation_bases|test_qsa_compressed_page_ownership_mapping] regions=1,2 dossier=replant/test_registered_unit_mem_cache_test_page_interleave_shard.py.ours-dropped.txt (10517B)
 # Copyright 2023-2026 SGLang Team
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -603,6 +602,95 @@ class TestClassedAllocator(CustomTestCase):
         )
         self.assertIsNone(out)
         self.assertEqual(alloc.class_free_page_counts(), counts_before)
+
+    # merge-#7 B2 re-home of the fork's decode family (dossier
+    # test_page_interleave_shard.py block @987; entry-314 recovered these once,
+    # this window's rewrite dropped them again). The rotation-base contract
+    # these pin -- alloc_decode taking one base per request and the decode
+    # helper forwarding req.kv_rotation_base through the storage seam -- is the
+    # production arm re-planted by merge-#6 B3 (take_decode) and pinned by the
+    # missing-base AssertionError guard above.
+
+    def test_decode_preserves_int32_location_dtype_when_drawing_page(self):
+        alloc = _make_allocator(pages_per_rank=4)
+        chain = _alloc_extend(alloc, 0, PS, rotation_base=0)
+        seq_lens = torch.tensor([PS + 1], dtype=torch.int32)
+        last_loc = torch.tensor([chain[-1]], dtype=torch.int32)
+
+        out = alloc.alloc_decode(seq_lens, seq_lens, last_loc, rotation_bases=[0])
+
+        self.assertEqual(out.dtype, torch.int32)
+        self.assertEqual(int(out[0] // PS % N), 1)
+        self.assertEqual(int(out[0] % PS), 0)
+
+    def test_decode_reuses_current_page_and_draws_next_owner_class(self):
+        alloc = _make_allocator(pages_per_rank=4)
+        chain = _alloc_extend(alloc, 0, 2 * PS, rotation_base=2)
+        before = alloc.class_free_page_counts()
+        seq_lens = torch.tensor([PS, 2 * PS + 1], dtype=torch.int64)
+        last_loc = torch.tensor([chain[PS - 2], chain[-1]], dtype=torch.int64)
+
+        out = alloc.alloc_decode(seq_lens, seq_lens, last_loc, rotation_bases=[2, 2])
+
+        self.assertEqual(int(out[0]), int(last_loc[0]) + 1)
+        self.assertEqual(int(out[1] // PS % N), 0)
+        self.assertEqual(int(out[1] % PS), 0)
+        after = alloc.class_free_page_counts()
+        self.assertEqual(
+            [a - b for a, b in zip(after, before)],
+            [-1, 0, 0, 0],
+        )
+
+    def test_decode_allocation_is_atomic_when_next_owner_class_is_empty(self):
+        alloc = _make_allocator(pages_per_rank=1)
+        _alloc_extend(alloc, 0, PS, rotation_base=0)
+        counts_before = alloc.class_free_page_counts()
+        seq_lens = torch.tensor([PS + 1, PS], dtype=torch.int64)
+        last_loc = torch.tensor([(N + 4) * PS - 1, 2 * PS - 2], dtype=torch.int64)
+
+        out = alloc.alloc_decode(seq_lens, seq_lens, last_loc, rotation_bases=[3, 0])
+
+        self.assertIsNone(out)
+        self.assertEqual(alloc.class_free_page_counts(), counts_before)
+
+    def test_decode_helper_forwards_request_rotation_bases(self):
+        from sglang.srt.mem_cache import allocation
+
+        alloc = _make_allocator()
+        alloc.alloc_decode = unittest.mock.MagicMock(
+            return_value=torch.tensor([PS, 2 * PS])
+        )
+        # Post-#46970x: the storage seam reads both pools off the tree stub.
+        tree_cache = SimpleNamespace(
+            req_to_token_pool=SimpleNamespace(),
+            token_to_kv_pool_allocator=alloc,
+        )
+        batch = SimpleNamespace(
+            reqs=[
+                SimpleNamespace(kv_rotation_base=1),
+                SimpleNamespace(kv_rotation_base=3),
+            ]
+        )
+        seq_lens = torch.tensor([PS + 1, 2 * PS + 1], dtype=torch.int64)
+        last_loc = torch.tensor([PS - 1, 2 * PS - 1], dtype=torch.int64)
+
+        with unittest.mock.patch.object(
+            allocation, "evict_from_tree_cache", return_value=None
+        ):
+            allocation.alloc_paged_token_slots_decode(
+                tree_cache,
+                seq_lens,
+                seq_lens,
+                last_loc,
+                batch=batch,
+            )
+
+        alloc.alloc_decode.assert_called_once_with(
+            seq_lens,
+            seq_lens,
+            last_loc,
+            rotation_bases=[1, 3],
+        )
 
     def test_batch_alloc_matches_sequential_requests(self):
         """The batched commit pops each class once for the whole batch; it

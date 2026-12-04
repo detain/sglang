@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[1-hunks] regions=1 dossier=replant/test_registered_unit_mem_cache_test_buffer_mode_sidecar.py.ours-dropped.txt (2557B)
 """Unit coverage for sidecar pools in HiCache buffer-only mode."""
 
 import unittest
@@ -63,6 +62,13 @@ def _hit_query_controller(*, entry_map=(PoolName.KV,), **fields):
     )
     controller._host_pool_schema = MethodType(
         HybridCacheController._host_pool_schema, controller
+    )
+    # merge-#7 B2 re-home (dossier hunk; originally merge-#6 B2): the fork stated
+    # this binding at every construction site; the take-upstream resolution
+    # dropped it and the named-window site never got it (this file's 2 base F +
+    # the cancelled-query subfails). One binding at the helper covers every site.
+    controller._storage_sync_all_reduce = MethodType(
+        HybridCacheController._storage_sync_all_reduce, controller
     )
     controller._lease_agreed_prefix = MethodType(
         HybridCacheController._lease_agreed_prefix, controller

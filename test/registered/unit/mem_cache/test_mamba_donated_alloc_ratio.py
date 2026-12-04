@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[available_size|test_lazy_in_place_tracking_does_not_donate_the_old_checkpoint|test_exhausted_pool_skips_chunk_boundary_donation|quantizes_checkpoints] regions=1,2 dossier=replant/test_registered_unit_mem_cache_test_mamba_donated_alloc_ratio.py.ours-dropped.txt (11827B)
 """CPU-only unit tests for the mamba pool ratio vs the prefill->decode peak.
 
 Pins the sizing invariant behind MAMBA_CACHE_SIZE_MAX_RUNNING_REQUESTS_RATIO:
@@ -68,6 +67,15 @@ class _BoundedMambaAllocator:
     def available_size(self) -> int:
         return len(self.free_ids)
 
+    # def-surface mirror (merge-#7 B2): alloc_tracking_slots prices the take
+    # through slots_fit now (allocator/mamba.py); the static double views it as
+    # the raw free list, like a static pool's schedulable size.
+    def schedulable_available_size(self) -> int:
+        return self.available_size()
+
+    def slots_fit(self, count: int) -> bool:
+        return self.schedulable_available_size() >= count
+
 
 class _RatioCache:
     tree_components = (ComponentType.FULL, ComponentType.MAMBA)
@@ -92,7 +100,12 @@ class _RatioCache:
             # static pools have no ckpt pool.
             state=SimpleNamespace(
                 slots=SimpleNamespace(
-                    schedulable_available_size=self.allocator.available_size
+                    schedulable_available_size=self.allocator.available_size,
+                    # merge-#7 B2 def-surface: alloc_tracking_slots now asks
+                    # slots_fit directly (allocation.py:332).
+                    slots_fit=lambda count: (
+                        self.allocator.available_size() >= count
+                    ),
                 ),
                 ckpt_pool=None,
             ),
@@ -187,6 +200,79 @@ class TestMambaRatioEnvGate(CustomTestCase):
                 enable_hierarchical_cache=host_only,
             ):
                 return KVCacheConfigurator._calculate_mamba_ratio(fake)
+
+    def test_lazy_in_place_tracking_does_not_donate_the_old_checkpoint(self):
+        """merge-#6 B2 re-home onto #45472's API (merge-#7 B2 re-plant: the
+        window's take-upstream dropped this pin again); the boundary prealloc
+        consumes a caller-built track mask and takes tracking slots through
+        alloc_tracking_slots (batch-level tree eviction included). The pin is
+        unchanged: with the pool pinned, the crossing gets no slot (mask
+        cleared / spec position -1), the checkpoint is skipped, and the
+        in-flight ping-pong pair is never donated."""
+        from sglang.srt.managers.schedule_batch import ScheduleBatch
+        from sglang.srt.mem_cache.base_prefix_cache import InsertParams
+
+        for speculative in (False, True):
+            with self.subTest(speculative=speculative):
+                component, cache, _ = _build_peak(2 * N, lock_prefixes=True)
+                cache.enable_mamba_extra_buffer = True
+                cache.supports_mamba = lambda: True
+                cache.req_to_token_pool.donate_mamba_ping_pong_slot = lambda *_: (
+                    self.fail("Cannot donate an in-flight checkpoint")
+                )
+                req = SimpleNamespace(
+                    rid="r0",
+                    kv=SimpleNamespace(
+                        mamba_ping_pong_track_buffer=torch.tensor([0, -1]),
+                        # #45472 host mirror of the buffer (-1 entries empty).
+                        mamba_ping_pong_empty=[False, True],
+                        mamba_next_track_idx=0,
+                        mamba_last_track_seqlen=192,
+                        kv_committed_len=255,
+                    ),
+                )
+                batch = SimpleNamespace(
+                    reqs=[req],
+                    req_to_token_pool=cache.req_to_token_pool,
+                    # Post-merge mamba_lazy_* builds the storage from both
+                    # pools (schedule_batch.py), and the tracking take evicts
+                    # through the batch's tree cache once on shortfall.
+                    token_to_kv_pool_allocator=cache.token_to_kv_pool_allocator,
+                    tree_cache=cache,
+                    seq_lens_cpu=torch.tensor([256]),
+                )
+                batch._alloc_tracking_slots = MethodType(
+                    ScheduleBatch._alloc_tracking_slots, batch
+                )
+                if speculative:
+                    ScheduleBatch.mamba_lazy_spec_prepare(batch, 128, 8)
+                    self.assertEqual(batch.mamba_lazy_spec_track_positions_cpu, [-1])
+                else:
+                    mask = ScheduleBatch.mamba_lazy_prealloc_at_boundary(
+                        batch, torch.tensor([True])
+                    )
+                    self.assertEqual(mask.tolist(), [False])
+                # The pinned pair is untouched: no donation, no advance.
+                self.assertEqual(req.kv.mamba_ping_pong_track_buffer.tolist(), [0, -1])
+                self.assertEqual(req.kv.mamba_next_track_idx, 0)
+                params = InsertParams()
+
+                with patch(
+                    "sglang.srt.mem_cache.unified_cache.components.mamba.get_exec",
+                    return_value=SimpleNamespace(
+                        mamba=SimpleNamespace(enable_mamba_extra_buffer_lazy=False)
+                    ),
+                ):
+                    self.assertEqual(
+                        component.prepare_for_caching_req(req, params, 255, False), 0
+                    )
+
+                self.assertIsNone(params.mamba_value)
+                # One tree eviction attempt from the batch take, one from the
+                # component's own slot try; both find every slot pinned.
+                self.assertEqual(
+                    cache.alloc_evict_params, [KVDemand(state_slots=1)] * 2
+                )
 
     def test_lazy_donation_releases_only_its_prefix_state(self):
         from sglang.srt import runtime_context as rc

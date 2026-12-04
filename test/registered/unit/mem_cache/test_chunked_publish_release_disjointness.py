@@ -96,6 +96,10 @@ class _Harness:
 def _make_tree_cache(harness: _Harness):
     tc = SimpleNamespace()
     tc.token_to_kv_pool_allocator = harness.alloc
+    # merge-#7 B2 harness sync: release_kv_cache's overalloc path prices by the
+    # cache's logical page width (common.py _release_overallocated_kv_indices;
+    # the CP-group arm is inert in this single-rank harness).
+    tc.logical_page_size = harness.alloc.page_size
     tc.claim_kv_row = lambda req: False
     tc.unlock = lambda lock: None
     tc.on_release = lambda req, checkpointed: None
