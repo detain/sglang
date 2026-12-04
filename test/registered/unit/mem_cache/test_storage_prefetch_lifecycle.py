@@ -246,6 +246,16 @@ def _arm_tick(cache, sync_counts=False):
     live-prefetch digest check runs."""
     cache.pp_size = 1
     cache.enable_storage = True
+    # Entry-294 stub contract (same adaptation test_hicache_pp_sync_drain
+    # carries): pre-memoize the deferred ready-sync gate's settled state to
+    # False -- with a storage backend the gate REFUSES async and a complete
+    # cache settles to exactly this, so the synchronous ready-count path the
+    # tick exercises below is also what production semantics take here.
+    # Without it, once the flag defaults ON, a memory-namespace publication
+    # left published by an earlier file in a DIR run would let the forked
+    # child's gate walk past the namespace check into attribute reads this
+    # __new__-built stub never sets (attn_cp_group).
+    cache._hcs_state = False
     cache._bound_async_work = Mock()
     cache.flush_pending_backups = Mock()
     if sync_counts:

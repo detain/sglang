@@ -3,14 +3,19 @@
 MERGE-#7 B6 (entry 315 lineage): the dropped-fork hunk re-plant was VERIFIED
 present -- hicache_mamba_size_gb / hicache_async_ready_sync /
 hicache_storage_prefetch_host_capacity_wait_ms are declared here with their fork
-defaults (None / False / 0.0) and are pinned to explicit TAIL slots in
+defaults (None / True / 0.0) and are pinned to explicit TAIL slots in
 arg_groups/field_order.py (append rule), so upstream's 532-536 tail block was not
 displaced; the storage-backend descriptor enrichment below matches the rendered
 doc. Fork defaults verified intact, not re-pinned blindly.
+[2026-12-04 OPERATOR FLIP: hicache_async_ready_sync shipped default-OFF at entry
+294 (556aea047b) for A/B safety; the operator switched the DEFAULT TO ON --
+hicache_mamba_size_gb and hicache_storage_prefetch_host_capacity_wait_ms keep
+their B6-verified defaults (None / 0.0).]
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 from typing import (
     Any,
@@ -179,12 +184,17 @@ class Memory(msgspec.Struct):
     ] = "page_first"
     hicache_async_ready_sync: A[
         bool,
-        "Run the per-step HiCache ready-count sync across attention TP ranks "
-        "asynchronously on its own gloo group and consume its result one "
-        "scheduler step later, instead of a blocking all-reduce in every step. "
-        "Applies to the host-cache path without a storage backend, pipeline "
-        "parallelism or attention context parallelism.",
-    ] = False
+        Arg(
+            help="Run the per-step HiCache ready-count sync across attention TP "
+            "ranks asynchronously on its own gloo group and consume its result "
+            "one scheduler step later, instead of a blocking all-reduce in "
+            "every step. Applies to the host-cache path without a storage "
+            "backend, pipeline parallelism or attention context parallelism. "
+            "Enabled by default; use --no-hicache-async-ready-sync to keep the "
+            "synchronous per-step sync.",
+            action=argparse.BooleanOptionalAction,
+        ),
+    ] = True
     hicache_storage_backend: A[
         Optional[str],
         Arg(
