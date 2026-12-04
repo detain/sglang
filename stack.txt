@@ -1,6 +1,16 @@
 # stack.txt -- sglang stack for Qwen3.8-Flash-Next on 4x RTX PRO 6000 Blackwell Max-Q
 #
-# STACK: qwennext-stack-329-2026-11-10(MERGE #6 + re-plant era COMPLETE -- 125/125 markers; entries 322-329; LIVE TREE PARKED at 2d87757bb1 for prod; era branch NOT BOOTED -- operator gate) +merge6-2026-11-10(MERGE #6 @ eb73a50b1d -- 950 commits, 110-file conflict census, 125 TODO(merge6) markers PLANTED, RE-PLANT ERA OPEN; entries 322-323) (main @ 2a6c204570, MERGE #5 TAKEN + ALL RE-PLANT BATCHES LANDED -- entries 310-315; post-merge port queue 316-318; MERGE-5 CARGO REPAIR 319 (** true rust pin 943P/0F/1-ignored **); TLFIX 320; ** 321 = FIRST POST-MERGE PROD BOOT RECORD (9d, ready 14:23:10) -- LLGUARD needle + armed PCIe-IPC + cold-autotune bargain + L3 survival all OBSERVED, forced-retune lever RETIRED **)
+# STACK: qwennext-stack-335-2026-12-04(MERGE #7 SIX-WAVE RE-PLANT ERA CLOSED -- 132 markers planted, 3 fenced at the B2 landing, 1 survivor at closeout, 0 TREE-WIDE at the integrated tip; entries 330-335; CPU-GREEN on the full chain: waves to 2285171c39 + closeout fca46a815e + ports wave-1 b1e9479ec2 + ports-2A 25eee7dcc7 + ports-2B 2861ffb226, integrated 1d8b317b48/3d3b3cb23e/2cf4ba4380 + vestige 6d6007c7f6 + re-pin ERA CODE TIP 912feef543; ERA CHAIN NOT BOOTED -- operator gate. [12-03 REALITY CORRECTION to the parked-at line: ** prod booted the era branch (f4d9480df2, S-FI073 FI-0.7.3 wheel-first adoption) on Dec 1; 9b/9d have run THAT tree since; the main checkout is now detached at f4d9480df2 (zero-byte detach Dec 3, md5-proven) -- "LIVE TREE PARKED at 2d87757bb1" is STALE, see entry 335 **]) +merge7-2026-12-03(MERGE #7 @ c36527af51 -- 1,864 commits, 157-file conflict census, 354 regions, 132 TODO(merge7) markers PLANTED, six-wave re-plant B1..B6 + closeout + ports; entry 330) +merge6-2026-11-10(MERGE #6 @ eb73a50b1d -- 950 commits, 110-file conflict census, 125 TODO(merge6) markers PLANTED, era CLOSED 11-10; entries 322-329 stand as history; the 125/125 + S-FI073 tail is the bridge) (main @ f4d9480df2 == the Dec-1 prod boot (merge-#6-era tail + S-FI073); MERGE #7 absorbed on top via 5cea4cdd61 + cascades b841a7d4ae/068ac0abb8/a3d82a9675; re-plant waves b1 6eea02a4a7, b6 c2b946bafc, b3 6bbd3d3745, b4 e34993492b, b5 0975a53cf6, b2 2285171c39 -- FIRST-PARENT ORDER, see branch line; closeout 5266eec595 + fca46a815e; ports wave-1 b1e9479ec2, wave-2A 25eee7dcc7 + wave-2B 2861ffb226 LANDED; final integration 1d8b317b48 + 3d3b3cb23e + 2cf4ba4380 + vestige 6d6007c7f6 + re-pin 1291593198/912feef543)
+#   [12-03 ERA STATE, applied at the 12-04 close: the leading epoch segment moved
+#   329-2026-11-10 -> 335-2026-12-04 (the name was drafted 335-2026-12-03 mid-ports; the
+#   era CLOSES on 12-04 -- the [11-10 ERA CLOSE] block below is the naming precedent);
+#   the superseded 329 name stays readable inside the +merge6 tag. Unlike merge #5/#6,
+#   THIS era's re-plant completed inside ONE session-day -- all six waves + closeout
+#   landed 2026-12-03; ports wave-2A/2B + the two-lineage integration + the vestige
+#   retirement + the server_args re-pin landed 2026-12-03..04 (era CODE TIP 912feef543).
+#   Integration batteries DONE/DONE2/DONE3/DONE4 pre-ports + DONE5/FINAL at the era tip
+#   (/tmp/opencode/m7-integrate-batteries/). The operator gate remains the only boot
+#   authority.]
 #   [11-10 ERA CLOSE: the leading epoch segment moved 321-2026-10-30 -> 329-2026-11-10; the
 #   superseded 321 name stays readable inside the +merge6 tag and the boot-record
 #   parenthetical, which carry the era-OPEN state this closeout supersedes.]
@@ -73,7 +83,50 @@ current-state bullet + entry 315). **
 #    B1-B6 re-plant table 125/125 + ERA CATCHES (325); battery re-pin + path-to-
 #    bootable (326); wheels & venv record (327); INCIDENT record + NEW ERA LAW (328);
 #    backfill audit universe 2714 (329) -- no code, see entries 324-329)
-#   (entries 1-329; *=squash/ported, see commit messages. 10-10 added
+#   +merge7-replant-2026-12-03(six wave-landing merges, FIRST-PARENT ORDER: B1 6eea02a4a7
+#    (24 markers: diffusion/docs folds -- resolve_execution_plan wall repaired (pre-
+#    merge#6 damage); LoRA-wrap chimera; decoding_av stub; jsx rtx6000->rtxpro6000 dead-
+#    key) -> B6 c2b946bafc (5: server_args 14F->0F mm-transport re-home; AUTOTUNE env kept
+#    LIVE default-True AT THE WAVE -- retired to _DEPRECATED_ENVS at era close, 6d6007c7f6,
+#    see entry 334); REMOVED_ENVS audit + BOOT_DELTA halt-table; kernels/flash-attn3
+#    lazy mechanism + sgl-fa3/deepseek-recipe wheel-owe) -> B3 6bbd3d3745 (11: trailing_
+#    endpoint 7F->17P; mem_cache 768F->30F; TWO REAL PROD BUGS -- the _host_pool_schema
+#    gather daemon-killer + the dead-worker preempt breaking the degrade contract) -> B4
+#    e34993492b (23: managers 137F->35F; distributed->env class; init-order VERIFIED 2/2
+#    (entry-324 class); #46643 decision; EXTEND-autotune always-run + env-drop directive;
+#    boot-class unbound-res-on-hicache-off fix) -> B5 0975a53cf6 (23: three flip-file
+#    FOLDS (qsa_indexer 13 / qwen4_exp 11 / qsa_backend 21 regions) catching THREE silent
+#    git misfolds; #45520 per-layer ruling + CPU-seat fallback; b12x 67P/46sub + smallm
+#    28P/66sub EXACT) -> B2 2285171c39 (46->3 fenced: gdn_triton PRODUCTION CATCH --
+#    double track-kwargs unpack TypeError on EVERY tracked GDN prefill; kits gate
+#    amendment (pinned-cpu kits run, fork-child skip crash fixed); managers C8 pair
+#    rejoined; D-MODIFY/DELETE 2 recovered/1 handoff/1 split-retired) -- see entry 332)
+#   +merge7-closeout-2026-12-03(5266eec595 + fca46a815e: ple-commit era item FIXED RED/
+#    GREEN (spec 380P/0F); ple_table cases recovered VERBATIM; mega-moe per the B5 ruling;
+#    marker census->1 -- the ONE survivor is test/registered/kernels/ops/attention/qsa/
+#    test_qsa.py:1, the fenced zone=b2 header HANDED TO ports wave-2B (the compressed_tensors
+#    note was REWRITTEN marker-free at CLOSEOUT-2 -- ":274"/dedupe §7 was the e34993492b-era
+#    reading; RETRACTED here); wave-2B CONSUMED that header at a8dda263ca, driving the
+#    integrated-tip census to ** ZERO ** -- see entry 333)
+#   +merge7-ports-2026-12-03(wave-1 LANDED b1e9479ec2: #49516 #50563 #53059 #48274 #54021
+#    + the RING-DECISION accessories (conn.py QSA_PENDING item-length gate, draft_utils
+#    draft-extend width guard); #54413 ring SIZING REJECTED per /tmp/opencode/ring-audit-
+#    2026-12-03/RING-DECISION.md §5; wave-2A (#49518 #39765-delta #54948 #52505 #53287
+#    #45819) LANDED 25eee7dcc7 (13 commits) + wave-2B (test_qsa stale-marker delete,
+#    skipif guard, #48250, #42488) LANDED 2861ffb226 (5 commits) -- [12-04 ERA-CLOSE FILL:
+#    ALL PORTS LANDED; FINAL TIP BATTERY + VESTIGE RETIREMENT in entry 334], see entry 334)
+#   +merge7-docs-2026-12-04(THIS wave: header re-pin through MERGE #7 + the six waves +
+#    closeout + ports + the final integration, entries 330-335, CAVEATS battery-re-pin top
+#    bullet (pre-ports DONE4 table + the post-ports DONE5/FINAL re-pin), WATCH LIST 12-03
+#    refresh, BOOT-DELTA era draft (/tmp/opencode/next-boot/), wanted_stack triage --
+#    no code)
+#   (entries 1-335; *=squash/ported, see commit messages. 12-04 added entries 330-335:
+#   the MERGE #7 era -- 330 merge ledger, 331 the four sweeps/audits, 332 the six-wave
+#   re-plant table, 333 closeout+ports-1, 334 ports-2A/2B + the FINAL TIP BATTERY + the
+#   vestige retirement (the reserved 336 re-pin slot folded HERE -- finals landed in this
+#   docs wave), 335 REALITY RE-PIN (the Dec-1 prod boot of f4d9480df2 -- every PARKED-at-
+#   2d87757bb1 line above and below is STALE history and carries the bracketed correction;
+#   read it AS history). 10-10 added
 #   entries 157-161: parser batch A (Qwen3-Coder tool-call fixes + sampling
 #   upper bounds), on top of upstream merge #3 (see synced). 10-10b added
 #   entries 162-166: SM120 batch B (#42863 PCIe-IPC vocab gathers, #42566
@@ -311,52 +364,141 @@ current-state bullet + entry 315). **
 #   make --enable-mixed-chunk safe and fix the QSA verify ring collision.
 #   * = picked with local modifications, see the entries)
 # branch : qwennext-stack
-# tip    : b86b7c9230   (MERGE-6 ERA CODE TIP -- B6 C4 "budget contract RESTORED via
-#          UNION-RE-ANCHOR": the LAST code commit of the re-plant era, 125/125
-#          TODO(merge6) markers consumed (grep census ZERO at this tree). Sits on the
-#          full wave chain, era order: B1 1d5e062698 -> IMPORTS 1dcc2d6848 -> B3
-#          ad0b50f71a..a7a8d7c19c (5 commits) -> B4 90c173bde3..ec927cad0b (4) -> B5
-#          3ac9f421c7..b069e6a5ef (3) -> BOOTFIX 10a1c08975 -> B2 7ccf76a38e (WIP
-#          freeze, author 16:55) + b29a45b0c7..1fc11b299c (C1..C8) -> B6 f922068330..
-#          C4. Above MERGE #6 cff688b39e (main @ eb73a50b1d, +950 commits since
-#          2a6c204570; its own message is the merge ledger) + cascade dea2641dc2,
-#          landed into qwennext-stack --ff-only 2026-11-10; the re-plant waves and this
-#          docs wave integrate by BRANCH REF-MOVE only (era law, entry 328) -- the
-#          live tree never saw a commit. Superseded values in this line's history:
-#          dea2641dc2 (MERGE-6 cascade, the entries-322/323 turn -- era-OPEN tip,
-#          absorbed as ancestor), e9f0ae1838 (TLFIX, entry 320 -- qsa/mqa.py
-#          pass-config key, absorbed as ancestor), 065fdcdf33 (repair), b7c656f69f
-#          (pass-4), 5cde7a5ede (merge era) -- read the synced block for merge history.)
-#          The DOCS TIP is this wave itself -- the stack.txt era-closeout commit (this
-#          text) + the CALIBER copy commit on top; after integration both ride at the
-#          end of the chain above and `git rev-parse qwennext-stack` reads the final one.
-#          Cargo note carried from the cascade tip: the commit in the merge era VERIFIED
-#          by an actual cargo build -- check/clippy/fmt/test + the operator's release
-#          cdylib command all green; the rust pin at the ERA tip re-read 966P/0F/1-
-#          ignored (entry 326).
-# HEAD   : ** DOCS MOVED AT HEAD -- MERGE-6 ERA CLOSEOUT wave (entries 324-329 +
-#          header/tip/live-state re-pins + EVALUATED backfill block + era watch
-#          lines) on code tip b86b7c9230 ** -- docs-only: NO .py touched. Entry count
-#          329; the stack name carries the qwennext-stack-329-2026-11-10 epoch.
-#          Superseded HEAD notes: "CODE MOVED AT HEAD -- dea2641dc2" (the
-#          entries-322/323 turn, whose sweep/merge records STAND as the era's
-#          damage BASELINE) and "CODE UNCHANGED AT 065fdcdf33" (the entry-320/321
-#          docs turns; the 2535P/23F/0err mem_cache pin and the DEVICE-class survivor
-#          census therein are the pre-merge6 baselines entry 326 supersedes).
+# tip    : 912feef543   (MERGE-7 ERA CODE TIP -- [12-04 ERA-CLOSE RE-PIN: this line was
+#          drafted at 2285171c39, "the LAST of the six waves", with closeout and ports
+#          described as sibling branches; the integration has LANDED and the chain below
+#          is FIRST-PARENT TRUE -- B2 2285171c39 stays named as the last RE-PLANT wave.]
+#          First-parent chain through the era: f4d9480df2 -> 5cea4cdd61 (MERGE #7; parents
+#          VERIFIED parent1=f4d9480df2 parent2=c36527af51, MERGE7-DEDUPE-AUDIT §0) ->
+#          b841a7d4ae (C1: wheel-pairing revert to VENV TRUTH + amd-stage repair + format
+#          sweep) -> 068ac0abb8 (C2: compressed_tensors fork-helper GRAFT -- the one
+#          import-cascade root) -> a3d82a9675 (C3: config.py scope shadow 74F->0 + pyo3
+#          signature reorder + 4 test re-adaptations) -> B1 6eea02a4a7 <- m7-b1-replant@
+#          0f303bba4d -> B6 c2b946bafc <- m7-b6-replant@f83cec0ed9 -> B3 6bbd3d3745 <-
+#          m7-b3-replant@4aaceeeb06 -> B4 e34993492b <- m7-b4-replant@18dcee73e5 -> B5
+#          0975a53cf6 <- m7-b5-replant@18f24e8845 -> B2 2285171c39 <- m7-b2-replant@
+#          cba0c2c8b4 (first four wave second-parents git-verified, dedupe audit §0 line
+#          27; B5/B2 pairs per the loose branch refs + DONE3/DONE4 battery tips) ->
+#          1d8b317b48 (THE TWO-LINEAGE FUSION -- merge m7-closeout: fca46a815e's closeout
+#          lineage over the B2 tip; reflog-verified at era close) -> 3d3b3cb23e (merge
+#          m7-ports-2 -- wave-2A 25eee7dcc7, born off the closeout tip, landing on the
+#          fused chain) -> 2cf4ba4380 (merge m7-ports-2b -- wave-2B 2861ffb226 carrying
+#          the ports-1 b1e9479ec2 lineage; ** ZERO conflicts; the two-lineage surprise-law
+#          never fired **) -> 6d6007c7f6 (VESTIGE RETIREMENT -- AUTOTUNE_EXTEND ->
+#          _DEPRECATED_ENVS; TODO(merge7) census reads ZERO from here on) -> 1291593198 +
+#          912feef543 (server_args RE-PIN ff: the hicache snapshot-interval field to the
+#          field_order tail + the server_arguments.mdx mirror). [12-03 CORRECTION kept AS
+#          HISTORY: this draft first put closeout AND ports-1 both "above" the B2 tip;
+#          ports-1 was BORN at the B5 tip (git merge-base b1e9479ec2 fca46a815e =
+#          0975a53cf6; a8dda263ca's body: "forked at the B5 wave, BEFORE the B2 re-plant")
+#          -- which is exactly WHY the final move was a TWO-LINEAGE MERGE (closeout/2A
+#          lineage + ports-1/2B lineage), executed 1d8b317b48 + 3d3b3cb23e + 2cf4ba4380.
+#          Era law kept: BRANCH REF-MOVE ONLY (entry 328) -- the live tree never saw a
+#          commit.] Superseded tip spellings in line order: a3d82a9675 (cascade tip, the
+#          entry-330 turn), 6eea02a4a7, c2b946bafc, 6bbd3d3745, e34993492b, 0975a53cf6,
+#          2285171c39 (the six-wave era), 2cf4ba4380/6d6007c7f6 (pre-re-pin reads --
+#          DONE5's battery ran at 6d6007c7f6, FINAL.txt's re-pin at 912feef543).
+#          git cherry vs origin/main @ e34993492b: ** 579 '+' / 0 '-' ** (MERGE7-DEDUPE-
+#          AUDIT §6; 556+/0- at the cascade tip per LEDGER-DRAFT -- the +60 delta is the
+#          landed waves' fork content; ZERO '-' = dedupe hygiene held, no fork commit is
+#          patch-identical to upstream; fact-check bonus read: 594+/0- at 2285171c39).
+#          Cargo: ** 985P/0F/1-ignored + check --features python-extension rc=0** at every
+#          integration battery (DONE2/DONE3/DONE4 + DONE5 -- across ALL FIVE rust merges
+#          of the era) -- +19 upstream growth over the merge-#6-era 966P pin; RUN INSIDE
+#          THE CRATE DIR (the entry-323 pin rule survives both eras).
+#          The DOCS TIP is this wave itself -- the stack.txt era-closeout commit on top of
+#          912feef543 + the wanted_stack triage commit riding above it; `git rev-parse
+#          qwennext-stack` reads the final one after integration.)
+# HEAD   : ** DOCS MOVED AT HEAD -- MERGE-#7 ERA CLOSEOUT wave (entries 330-335 +
+#          header/tip/live-state re-pins + CAVEATS battery re-pin + WATCH refresh +
+#          BOOT-DELTA era draft + wanted_stack triage) ** -- docs-only: NO .py touched in
+#          THIS wave. Entry count 335 (336/337 are RESERVED slots, UNUSED -- the post-ports
+#          finals landed IN THIS wave and ride entry 334); the stack name carries the
+#          qwennext-stack-335-2026-12-04 epoch. Superseded HEAD notes: "DOCS MOVED AT HEAD
+#          -- MERGE-6 ERA CLOSEOUT wave (entries 324-329)" (absorbed as ancestor by the
+#          S-FI073 tail f4d9480df2 -- the state PROD BOOTED Dec 1, entry 335) and the
+#          CODE-MOVED notes therein.
 # ** LIVE/BOOT STATE **: the MAIN CHECKOUT /home/my/sglang/sglang sits DETACHED at
-#          2d87757bb1 -- the ONLY boot-validated state (9b booted from it 16:58:52,
-#          warm, ALL needles hit -- /tmp/opencode/prod-health-2026-11-10.txt; 9d never
-#          dropped since Nov 3). The ERA BRANCH (qwennext-stack @ b86b7c9230 + this
-#          docs wave) is CPU-GREEN but NOT BOOTED. Switching prod to the era =
-#          `git checkout qwennext-stack` at an OPERATOR-CHOSEN window; the FIRST boot
-#          pays the era boot-watch (entry 326). LIVE TREE LAW: the working tree is
-#          the prod import path -- integration by branch ref-move ONLY (entry 328).
+#          ** f4d9480df2 ** -- the era-branch tail state PROD BOOTED ON 2026-12-01 (it
+#          INCLUDES the S-FI073 FI-0.7.3 WHEEL-FIRST-THEN-PIN adoption); 9b AND 9d have run
+#          this tree since Dec 1 (PIDs 1672654/1678298, up UNTOUCHED the ENTIRE era) and
+#          were NEVER touched by this work: the merge + six waves + closeout + ports +
+#          integration ALL happened in /home/my/sglang/wt-m7-* worktrees, batteries on
+#          CVD=9 worktree-PYTHONPATH -- LIVE TREE LAW (entry 328) HELD; the Dec-3 detach
+#          onto f4d9480df2 was md5- AND mtime-proven ZERO-BYTE (no working file changed;
+#          no running server could observe a thing). [12-03 CORRECTION: the Nov-10 line
+#          "the MAIN CHECKOUT sits DETACHED at 2d87757bb1 -- the ONLY boot-validated state"
+#          above is STALE HISTORY -- prod moved forward on Dec 1; 2d87757bb1 stays
+#          preserved at backup/live-2d87757bb1 and was the 9b boot base only UNTIL then.]
+#          THE MERGE-#7 ERA CHAIN (merge + waves + closeout + ports + integration) is
+#          CPU-GREEN but NOT BOOTED; switching prod to it = OPERATOR-CHOSEN window + the
+#          ERA BOOT WATCH (/tmp/opencode/next-boot/BOOT_DELTA.md -- REMOVED_ENVS
+#          halt-table FIRST).
+#          BACKUP SET (refs verified by read 2026-12-03): branch backup/qwennext-stack-
+#          2026-12-03 @ f4d9480df2, branch backup/live-2d87757bb1 @ 2d87757bb1, TAG pre-
+#          merge7-2026-12-03 @ f4d9480df2, bundle /tmp/opencode/backup-stack-2026-12-03.
+#          bundle (304,962,947 B = 290.8 MiB -- `git bundle verify` OK, 3 refs; the
+#          12-03 fact-check UPGRADES the orchestrator's "291 MB" digest to this count).
+# [12-04 ERA CLOSE: the MERGE-#6-era branch/tip/HEAD/LIVE-STATE block that rode here
+#  since the 11-10 closeout is SUPERSEDED IN FULL by the re-pinned block above; its
+#  content lives on as history in entries 322-329 (tip chain: b86b7c9230 absorbing
+#  cff688b39e + dea2641dc2, wave chain B1 1d5e062698 -> B2 7ccf76a38e/b29a45b0c7..
+#  1fc11b299c -> B3 ad0b50f71a..a7a8d7c19c -> B4 90c173bde3..ec927cad0b -> B5
+#  3ac9f421c7..b069e6a5ef -> BOOTFIX 10a1c08975 -> B6 f922068330..C4; the 66P/0F-era
+#  cargo 966P pin -- entry 326; LIVE detached 2d87757bb1 -- corrected by entry 335:
+#  prod MOVED to f4d9480df2 on Dec 1). Read those as history, not as live state.]
 # base   : upstream sgl-project/sglang main @ 7ad55e4386 ([HiCache] TMA-staged
 #          host<->device KV transfer kernel (sm_90+) (#40278), 2026-09-21)
 # synced : upstream main @ f209e67767 (#39643, 2026-09-28) MERGED IN as
 #          2e228b5ce5 on top of entry 95 (second merge; the first was
 #          d34f7b2326 as a87ae32c42 after entry 91). See the UPSTREAM MERGE
 #          sections. Entry shas below stay valid.
+#          FIFTH merge 10-29: main @ 2a6c204570 merged as ae6ee527ba; SIXTH merge 11-10:
+#          main @ eb73a50b1d merged as cff688b39e + cascade dea2641dc2 -- full records
+#          entries 310/323; the FIFTH/SIXTH paragraphs below stay as the history text.
+#          SEVENTH MERGE TAKEN (2026-12-03): main @ ** c36527af51 ** (2026-12-02) merged as
+#          ** 5cea4cdd61 ** (+1,864 commits since eb73a50b1d; merge-base VERIFIED; the
+#          commit message IS the per-file ledger -- the merge-#5/#6/#7 law) + cascades
+#          ** b841a7d4ae / 068ac0abb8 / a3d82a9675 **. Census 157 files / 354 regions /
+#          classes A3 B24 C122 D8 / 132 TODO(merge7) markers planted, ALL SIX ZONES RE-
+#          PLANTED IN-DAY. Full ledger: entry 330. Dossier /tmp/opencode/merge7-dossier/.
+#          [12-03 MERGE-HISTORY CORRECTIONS -- THE TWO STANDING TRAP LINES, RESTATED:
+#          (1) **#45520 FINAL DISPOSITION: ARRIVED.** Merged upstream IN THE #7 WINDOW as
+#          ** 2814704596 ** ("[Fix] [NVIDIA] modelopt-nvfp4: Resolve the MoE runner once
+#          per layer, on the worker's GPU" -- REWORKED title). Entry-230's FAIL-SAFE LAYER
+#          SURVIVED the merge VERIFIED-INTACT WITHOUT restore (overrides.py:1835 + the
+#          algo-unknown mixed->cutlass publish :2005-2013 + shim :1882 + standard.py once-
+#          per-pair warning :44-183 -- CENSUS.md trap list; MERGE7-DEDUPE-AUDIT §5a
+#          corrects the file path: the standard.py that matters is layers/moe/
+#          token_dispatcher/standard.py -- layers/quantization/standard.py NEVER EXISTED on
+#          the branch). The 10-29 CAVEATS "re-apply rule ARMED for the next merge" is
+#          therefore ** MOOT -- retired with the arrival; the per-layer RECONCILE LANDED at
+#          B5 (per-layer ruling + CPU-seat fallback; entry 332) **. Successor cluster ALL
+#          STILL OPEN (#48107 #52795 #52796 #52799 #47904 #53287 -- TRACKED-REPORT special
+#          check 1): #53287 LANDED as a ports-2A pick (entry 334), the rest WATCH.
+#          (2) **#43703 NET-ZERO -> SUPERSEDED-BY-ARRIVAL #49139.** The pair (original
+#          19cee50c29 + revert 78a9fa1bba/#49118) both arrived via merge #6 and the fork
+#          KEPT net-zero through f4d9480df2 (git grep _bf16_low_m_autotune rc=1 there --
+#          audit §3). But the #7 window carried upstream's OWN RE-LAND **#49139
+#          (dec8242245**, "[Perf] [NVIDIA] unquant: Re-land low-M BF16 autotune via
+#          FlashInfer CuTe DSL mm_bf16")**, so the FEATURE IS PRESENT IN THE TREE AT EVERY
+#          MERGE-#7 TIP (unquant.py _bf16_low_m_autotune + flashinfer_autotune.py
+#          bf16_gemm_needs_autotune + glm4_moe.py precompile_sm107_splitk_tactics). The
+#          DO-NOT-RE-PORT warning STANDS (pair history intact, nothing missing to fill);
+#          what CHANGED is the tree-state claim -- "feature absent" is now FALSE, and the
+#          re-landed mm_bf16 autotune path executes against the HELD 0.7.3 wheel: a BOOT
+#          WATCH (BOOT-DELTA §2.1), classified BENIGN, no fork smuggling (audit §3
+#          proves pure upstream provenance via the f4d9480df2->5cea4cdd61 diff).]
+#          [12-03 STATE, HONEST, re-confirmed at the 12-04 close: ** NOTHING PUSHED **
+#          all era -- the sentence has NEVER needed an exception; main checkout UNMOVED
+#          past its Dec-1 detach; the outside ~02:56 Dec-3 venv activity (diffusers/
+#          cache_dit UNINSTALLED, .venv2 broken on init_fs_encoding -- AUTHOR UNKNOWN,
+#          transient left scratch files 502.sh/9b.sh/9d.sh/qwen3*.py that NEVER
+#          REAPPEARED; operator told) is recorded in entry 335; it is what drops the
+#          18-probe import smoke to ** 3/18 ** (15 multimodal_gen probes failing) --
+#          ENV-class, CONTROL-PROVEN via the battery pairing's base-vs-after smoke runs
+#          (counts stamped at DONE2/DONE3/DONE4/DONE5; DONE.txt's smoke-base/smoke-after
+#          lines carry rc=0 without counts).]
 #          THIRD merge 10-09: main @ 87845cda2b (#43301, 699 commits) merged
 #          as c0ace50b68 on top of the entry-156 header sync c4925776ae,
 #          follow-up b5f59fda03 (stale-test/dead-code fallout); resolutions
@@ -12588,6 +12730,714 @@ NEW-INTERESTING:
       #41511/#41087/#41575/#41206/#41205/#41116/#41115/#41113/#40904/#41522
       (not our parser/flags, cosmetic or perf-noise), #39575 (now gfx95-only).
 
+        330. 5cea4cdd61 + b841a7d4ae + 068ac0abb8 + a3d82a9675  MERGE #7 -- upstream main @ c36527af51 absorbed (+1,864 commits since eb73a50b1d @ merge-#6; merge-base VERIFIED) -- 157-file conflict census, 354 regions, 132 TODO(merge7) markers PLANTED, RE-PLANT ERA (closed IN-DAY by entries 332-333)
+      # THE MERGE: main @ ** c36527af51 ** (2026-12-02; CENSUS.md L5) merged as
+      # ** 5cea4cdd61 ** (parents VERIFIED parent1=f4d9480df2 parent2=c36527af51; its own
+      # message IS the per-file ledger -- the merge-#5/#6 law) + cascade ** b841a7d4ae **
+      # (C1: wheel pairing revert to VENV TRUTH + fork CI-registration grafts + the amd
+      # base-a-jit-kernel-unit stage repair + format sweep) + ** 068ac0abb8 ** (C2:
+      # compressed_tensors fork-helper GRAFT -- the ONE import-cascade root, smoke 6/18 ->
+      # 18/18 at the time [CENSUS appendix L42]) + ** a3d82a9675 ** (C3: measurement-
+      # unblocking -- config.py scope shadow 74F->0, the mamba_value_seqlen/track_adopted_
+      # ranges pyo3 SIGNATURE REORDER (the era's named footgun, entry-319 lineage, now
+      # machine-gated by cargo check --features python-extension rc=0), + 4 test re-
+      # adaptations) [LEDGER-DRAFT lines 5-8, CENSUS appendix]. Worktree /home/my/sglang/
+      # wt-merge7-2026-12-03, branch merge7-2026-12-03 BORN at stack tip f4d9480df2 (main
+      # checkout UNMOVED, LIVE TREES 9b/9d UNTOUCHED -- they were booting THAT commit
+      # since Dec 1, entry 335 -- NOTHING PUSHED). Baseline scratch worktree /home/my/
+      # sglang/wt-m7-baseline @ f4d9480df2 (detached; kept for baseline comparison; operator
+      # may prune after era close). Window: git rev-list eb73a50b1d..c36527af51 = ** 1,864
+      # ** [CENSUS.md L6; MERGE7-DEDUPE-AUDIT §0 re-counts it independent]. git cherry vs
+      # origin/main: ** 556 '+' / 0 '-' at the cascade tip [LEDGER-DRAFT L12], 579 '+' /
+      # 0 '-' at e34993492b [dedupe §6] ** -- the +60 delta is the landed waves' fork
+      # content; ZERO '-' lines BOTH times = no fork commit is patch-identical to upstream
+      # = re-plant dedupe hygiene HELD. [REFINED-vs-DRAFT: LEDGER-DRAFT L41's sglang-kernel
+      # 0.4.9 -- this tag's FIRST cut called it WRONG; ** RETRACTED **: 0.4.9 is the
+      # engine.py assert FLOOR and CORRECT at every merge-#7 tip (engine.py:1981-1984
+      # assert_pkg_version("sglang-kernel","0.4.9",…) at BOTH 2285171c39 and fca46a815e;
+      # C1 b841a7d4ae reverted upstream's 0.4.11 floor to the FORK'S OWN 0.4.9 -- also the
+      # floor pre-merge at f4d9480df2:2052). Floor-vs-pin are DIFFERENT quantities, both
+      # true: ** 0.4.10 ** is the pyproject PIN + Dockerfile ARG
+      # SGL_KERNEL_VERSION=0.4.10 + venv truth (pyproject.toml:104; docker/
+      # Dockerfile:19). Venv truth at the revert was FI ** 0.7.3 / sgl-kernel
+      # 0.4.10 ** [CENSUS.md WHEEL-FIRST section L39; dedupe §5g/h reads the
+      # four-way pin at the tip: Dockerfile 0.7.3 x2 + pyproject
+      # flashinfer_python[cu13]==0.7.3 WITH the fork note "MERGE-7 CASCADE
+      # REVERTED TO VENV TRUTH -- upstream's
+      # window bump was 0.7.5.post1" + engine.py floor 0.7.3; sgl-kernel 0.4.10 stands from
+      # entry 327's zero-drift proof. Nothing else in the draft's wheel list moved.]
+      # CENSUS (recorded BEFORE resolution -- /tmp/opencode/merge7-dossier/CENSUS.md):
+      # ** 157 conflicted files ** (148 UU / 4 AA / 5 UD modify-delete, 0 DU; ** 354 diff3
+      # regions **; 152 files carried markers -- the 5 UD files left HEAD's version with no
+      # region [CENSUS §Headline]). Analyzer kinds: collision 135 / both-append 101 /
+      # ours-append-theirs-mod 69 / theirs-append-ours-mod 41 / both-touched 6 / trivial 2.
+      # Classes ** A 3 / B 24 / C 122 / D 8 ** (D = 5 modify/delete + ** 3 FORK-OWNED
+      # whole-file flips: qwen_sparse_attn_backend.py 3658L / qwen4_exp.py 3660L /
+      # qsa_indexer.py 1290L ** -- the entry-313 keep-ours+fold-delta pattern; these three
+      # carry fork deltas +1416/+848/+451 and BOOT PRODUCTION TODAY [MSG-MERGE.txt L10-12;
+      # the +442/+193/+95 upstream-delta sizes are the B5 fold inputs, LEDGER-DRAFT L113]).
+      # Resolutions ** 45 union / 252 take-upstream / 46 keep-fork / 5 custom (+4 AA
+      # whole-file adjudications +5 D removals) **. Markers ** 132 TODO(merge7) planted
+      # (b1 24 / b2 46 / b3 11 / b4 23 / b5 23 / b6 5), recounted IN-TREE by grep
+      # 'TODO(merge7): entry=' -- matches; the merge-tip recount ALSO saw ** 2 zone-less
+      # bare markers ** beyond the 132 (one is the C2 compressed_tensors graft's permanent
+      # header note; the dedupe audit at e34993492b counts only ** 1 ** survivor -> the
+      # other was consumed by the b3/b4 waves [dedupe §7's own conjecture, recorded as
+      # conjecture]). Trajectory at the integration batteries: entry/bare counts 92/94
+      # (battery-DONE @ B3 tip by count-match) -> 69/70 (DONE2 @ B4) -> 46/47 (DONE3 @ B5)
+      # -> 3/4 (DONE4 @ B2) -> ** 1 ** at closeout (digest CLOSEOUT; see entry 333) ** ->
+      # 0 TREE-WIDE from the integrated tip on (entry 334's CENSUS, grep-proved at
+      # 6d6007c7f6 AND 912feef543).
+      # Re-plant stock = dossier replant/ ** 301 artifacts ** (153 ours-dropped = THE
+      # RE-PLANT SOURCE + 148 theirs = THE FOLD SOURCE) + MANIFEST.tsv (artifact/file/zone/
+      # entry_ref/kind/patch_lines) + ** 157 raw CONFLICT snapshots ** (raw/conflicts/ --
+      # the B5 fold-risk re-diff target, entry 332) + REPLANT-QUEUE.tsv (zone-sorted
+      # worklist) [CENSUS §Headline/§appendix].
+      # 18 union/keep-fork regions SPLIT CODE (same-kwarg double appends; region boundaries
+      # bisecting if/elif chains + docstrings) were RE-RESOLVED to pure stage-3 + marker --
+      # an honest take-upstream, NEVER a wrong union (decoding_av 13-reg, ltx_2 10,
+      # orchestrator 13, parallel_executor, test_disagg_server 11, modelopt_quant 7,
+      # unified_radix_cache 5, memory_pool 3, fused_moe, cosmos3video, denoising,
+      # metrics_collector 2, kv_cache_configurator 8 [re-resolved after a graft mishap], + 5
+      # test files) [LEDGER-DRAFT L22-29; MSG-MERGE L28-33]. THREE silent-auto-merge
+      # duplicate-arg files fixed (fla/chunk.py x10, disaggregation/decode.py x2,
+      # fused_moe/memory_pool call-sites): git merged fork+upstream IDENTICAL lines twice --
+      # the entry-324 class AGAIN, invisible to regions, caught by py_compile [MSG-MERGE
+      # L89-94]. The full silent-repair list (modelopt_quant FIVE-DEF graft-back,
+      # schedule_policy kwarg chain, flashinfer_autotune imports, deep_gemm alias, +12 more)
+      # is IN THE MERGE COMMIT MESSAGE -- read it; it is the ledger.
+      # #45520 RULE ACTIVATED + SATISFIED: merged in-window as ** 2814704596 ** (title
+      # REWORKED: "Resolve the MoE runner once per layer, on the worker's GPU"). Entry-230's
+      # FAIL-SAFE LAYER VERIFIED INTACT post-merge WITHOUT restore: overrides.py
+      # _model_config_or_none :1835 + algo-unknown mixed->cutlass publish :2005-2013 + shim
+      # :1882; standard.py once-per-(published,built) mismatch warning :44-183 [LEDGER-DRAFT
+      # L31-34; CENSUS §trap L36; ** path correction from dedupe §5a: that standard.py is
+      # layers/moe/token_dispatcher/standard.py -- layers/quantization/standard.py NEVER
+      # EXISTED on the branch **]. Pin-measure: test_standard_dispatcher_runner_backend
+      # ** 16P/0F **; test_model_overrides 9F/25P/16sub AT DAMAGE (failures = the GOLDEN-
+      # OVERRIDE machinery re-home, upstream growth, NOT the entry-230 arms) -> ** 34P/0F/
+      # 16sub GREEN after the C3 config.py cascade **[LEDGER-DRAFT L36/L78]. RECONCILE OWED
+      # -> LANDED AT B5: upstream's per-layer resolution vs entry-302's ported global-
+      # publish shape (entry 332 B5 row; the a7ad684c22-era comment "arch-keyed table would
+      # unify all three" was retired by the merge itself). THE 10-29 CAVEATS RE-APPLY RULE:
+      # MOOT -- retired with the arrival (header correction + CAVEATS bracket).
+      # WHEEL-FIRST-THEN-PIN (228/323/327) ENFORCED IN C1: the auto-merged flashinfer
+      # 0.7.5.post1 / sgl-kernel 0.4.11 / deep-ep 0.1.3 bumps were ** BOOT-BREAKING **
+      # (assert_pkg_version raises against the live 0.7.3 venv) -- the revert is CASCADE-
+      # MANDATORY, not cosmetic; check_dockerfile_wheel_pins rc=0 after [LEDGER-DRAFT L40-
+      # 44]. sgl-deep-gemm 0.2.3.post2 / sgl-flash-mla 1.0.0 / deep-ep 0.1.2.post1 held at
+      # venv truth [CENSUS WHEEL-FIRST]. WHEEL-OWE recorded in the b6 pyproject marker:
+      # ** sgl-fa3==0.1.0 + sgl-deepseek-recipe==0.2.2 ABSENT from venv ** (entry-310 ENV-
+      # class precedent -- the detector tests are ENV-class RED until the operator installs)
+      # ; kernels 0.14.1 PRESENT, the [tool.kernels.dependencies] sgl-flash-attn3=1 delivery
+      # mechanism ADOPTED, registry reachability UNVERIFIED (b6 marker) [MSG-MERGE L72-79].
+      # smg-grpc-servicer: upstream DROPPED the Python gRPC bridge -- adoption rode the
+      # merge [MSG-MERGE L80-81]. sampling.cuh-vs-wheel arbitration rides to first boot
+      # EXACTLY as the merge-#6 era left it (no 0.7.5-ONLY source found at resolution; none
+      # adopted boot-side); the FI-0.7.3 adoption CONTRACT itself was SATED on Dec 1 (wheel
+      # first, pin second -- entry 335), which is WHY venv truth reads 0.7.3 here.
+      # TRAP SURVIVAL AUDIT (all verified pre-commit; LEDGER-DRAFT L52-65; LINE RE-ANCHORS
+      # AT THE TIPS per the 12-03 fact-check: the numbers below are the PRE-COMMIT merge-
+      # state audit reads -- at the landed tips TLFIX moved qsa/mqa.py :308->:311 (B5's mqa
+      # re-plant), init-order :774/:777/:816 -> :772/:775/:814 with the ORDER INVARIANT
+      # INTACT at 2285171c39 AND fca46a815e, overrides :1835/:1882 -> :1827/:1874): entry-
+      # 248 get_rope cache-key INTACT (factory _rope_cache_key/_rope_geometry/_ambient_
+      # device_tag); entry-320 TLFIX pass-key INTACT (qsa/mqa.py, OUTSIDE the file's
+      # collision regions; live spelling is the ENUM PassConfigKey.TL_DISABLE_DATA_RACE_
+      # CHECK [audit §5c]); entry-313 SM120-FP8-KV trtllm fail-loud INTACT (trtllm_mha_
+      # backend.py:437); entry-314 PLE breakable machinery INTACT (qwen4_exp keep-fork);
+      # entry-319 pyo3 cfg-placement INTACT (parent_node_id always-on :1864-1871) BUT its
+      # signature-order SIBLING STRUCK AGAIN -- C3 caught the mamba_value_seqlen/track_
+      # adopted_ranges pyo3 mispair; entry-324 init-ORDER SURVIVES the auto-merge (init_
+      # preprocess_executor -> init_ipc_channels -> router-registration LAST; bootfix gate
+      # test restored GREEN after the rpc_ipc_name stub re-adapt); #43703 revert-trap
+      # untouched (already net-zero -- and then #49139 arrived PURE-UPSTREAM, entry 331/
+      # 335). DUAL-IMPLEMENTATION dedupes exercised: minimax attr ADOPTED upstream-native
+      # (no marker); 3 fork AA tests found SUPERSEDED (lossless_verify/fp8_moe_tp_block_
+      # refine) or STALE (replayssm fla import); the 4th kept fork (ple_state req_
+      # generation) [CENSUS §Classes; MSG-MERGE L36-52 (work/ subdir)].
+      # MEASUREMENTS AT THE CASCADE TIP a3d82a9675 (CVD=9, prod venv, PYTHONPATH=worktree/
+      # python, --continue-on-collection-errors; logs /tmp/opencode/merge7-dossier/
+      # batteries/, final pass DONE2.txt there; era pins from entry 326; the deltas are the
+      # RE-PLANT TARGET, not regressions to fix):
+      #   dir             | era pin (326)          | damage at merge       | AFTER CASCADE
+      #   unit/managers   | 1307P/0F/11S/800sub    | 143F/1226P            | ** 1232P/137F/14S/847sub ** (top: prefill_adder 16, mixed_mamba_track 7, invariant_checker 6, weight_payload 5, brp_flush 5 = b4 seams)
+      #   unit/spec       | 406P/0F/27S/262sub     | 1F/359P/2err          | ** 359P/18F/43S/255sub/1err ** (eagle_decode_allocation 17; replayssm_verify_ple_commit err -- commit_ple_state_after_mtp_verify had NO HOME post-merge -> b5 re-graft, closeout finish)
+      #   unit/server_args| 496P/0F/356sub         | 88F/448P              | ** 476P/14F/375sub ** (88->14 by C3's scope-shadow fix; residual 14 = mm-transport hook re-home: SGLANG_USE_CUDA_IPC_TRANSPORT NOW IN REMOVED_ENVS -- ** BOOT-DELTA WATCH: a launch script still EXPORTING it HALTS BOOT NOW ** [LEDGER-DRAFT L72])
+      #   unit/distributed| 213P/0F/28S/34sub      | 25F/116P              | ** 116P/25F/18S/24sub ** (upstream's own #53964 CPU-suite trim silently PRUNED 5 fork-riding files incl. test_pcie_ipc_ar.py; residual = 15 device-noCUDA + 17 retry/spawn env + parallel_state seams -> b4)
+      #   unit/sampling   | 252P/0F/3S/98sub       | --                    | ** 230P/0F/5S/142sub GREEN ** (dir reshaped upstream; the -22P is #53964-class trim, NOT fork loss)
+      #   unit/mem_cache  | 2965P/24F/1589S/3027sub| 764F/2488P/3err       | ** 2490P/768F/1796S/2463sub/2err ** (rust_tree 114 / page_interleave 34 / write_back_batching 28 = b3; nixl err = ENV wheel class)
+      #   trailing_endpoint gate | 17P             | 7F/10P                | ** 7F/10P = THE PREDICTED RED ** (the merge-#5/#6 named first-thing-to-close -> b3)
+      #   cargo           | 966P/0F/1ign           | check BROKE (pyo3 sig)| ** check python-extension rc=0 + cargo test 985P/0F/1ign ** (+19 upstream growth; python-extension TEST-LINK impossible by design -- check is the prod gate, default-features test the suite [LEDGER-DRAFT L77])
+      #   #45520 pins     | --                     | 9F                    | ** overrides 34P/0F/16sub + dispatcher 16P/0F GREEN ** (overrides file RE-SIZED upstream -- re-pin rode b6; fail-safe canary PROVEN LIVE)
+      #   import smoke    | 9/9 (324-era probes)   | 6/18                  | ** 18/18 OK ** at the cascade window (root cause = the compressed_tensors fork-helper deletion; C2). NOTE: by the INTEGRATION batteries the SAME probe set read ** 3/18 ** -- the ENV-class outside-venv event, entry 335; NOT tree damage.
+      # GATES AT THE CASCADE: check_registered_tests rc=0 (after the fork CI-registration
+      # grafts onto 3 re-taken test files + the base-a-jit-kernel-unit amd-stage repair);
+      # no_registered_tests_in_package / no_bare_pytest_main / opt_in_ci_tiers /
+      # srt_utils_imports / rust_ext_cache_prefix rc=0; check_dockerfile_wheel_pins rc=0
+      # ONLY via the C1 pairing revert; ** check_indirect_imports RED-ACCEPTED: 19 via-re-
+      # export rows, the entry-324 documented class + this window's checker growth; a BLIND
+      # RETARGET SWEEP WAS TRIED AND REVERTED IN C1 -- IT CORRUPTED 15 FILES -- B2/B6 own
+      # it per-file [LEDGER-DRAFT L84-86] **; ruff @0.17.5: F821/E9 = 2 errors, BOTH pure-
+      # upstream-inherited (cutlass Literal forward-refs in a NEW upstream file -- same
+      # class as merge-#6's 161 inherited rows); repo ruleset ** 274 rows, ZERO new message-
+      # kinds vs the two parents **.
+      # STATE AS COMMITTED: ** PROD BOOT FORBIDDEN ** at this tip (era law) pending the
+      # b1..b6 re-plant waves + operator re-gate; worktree+branch KEPT; NOTHING PUSHED;
+      # qwennext-stack UNMOVED @ f4d9480df2; main checkout porcelain EMPTY [LEDGER-DRAFT
+      # L89-91]. >>> SUPERSEDED BY ENTRIES 332/333/335: the six waves DID close in-day; the
+      # branch moved 5cea4cdd61->2285171c39; the boot ban is again PURELY the OPERATOR GATE.
+      # RE-PLANT QUEUE PROPOSAL -> EXECUTION: the per-zone briefs (LEDGER-DRAFT L92-123)
+      # map 1:1 onto the wave execution table, entry 332.
+
+        331. (no code)  REVIEW RECORD  2026-12-03 sweeps -- TRACKED re-triage (254 numbers),
+      # NEW-INTERESTING discovery, the MERGE-#7 DEDUPE AUDIT (incl. the #49139 surprise),
+      # the RING-DECISION, and the PORT-QUEUE staging
+      # ==========================================================================
+      # UNIVERSE: tracked-PR re-triage rebuilt from stack.txt + wanted_stack.txt + entry-322
+      # = ** 254 distinct PR numbers **, statuses via UNAUTHENTICATED GitHub REST (gh
+      # unavailable) [TRACKED-REPORT L3]. Artifacts /tmp/opencode/pr-sweep-2026-12-03/.
+      #   SPECIAL CHECKS [TRACKED-REPORT §SPECIAL]: (1) #45520 MERGED 11-29 @ 2814704596,
+      #   successor cluster (#48107/#52795/#52796/#52799/#47904/#53287) ALL OPEN -- resolved
+      #   at merge 7 (entry 330) + b5 reconcile; (2) #45298 OPEN, head ddd4d0df2a UNMOVED --
+      #   entry-247's hand-port corrections stay CURRENT, cited by open tracking PR #51550;
+      #   (3) the entry-322 SEVEN: #48295 MERGED 11-12 @ 46aa131b7b and #48271 MERGED 11-12
+      #   @ 6299ec2608 -> ** DROPPED FROM THE PORT PLAN (both are merge-#7 CARGO, arrived --
+      #   dedupe audit §1a byte-matches both shas) **; #48250/#48274/#49518/#45819/#49516
+      #   still open, plans STAND; (4) watch gates: #48376-79 unchanged (HiCache+mixed-chunk
+      #   BLOCKER stands), #49404 CLOSED-UNMERGED -> retire, #46211/#44482/#48251 active,
+      #   #46191 WATCH-HIGH unchanged; (5) #39978 CONFIRMED closed-unmerged, no successor --
+      #   entry-38 permanent orphan; (6) SM120 core-enablement ledger hygiene: #36787 open,
+      #   RE-RECORD its <- shas to c767172e57..7431002d1d; #37275/#36644 closed-unmerged;
+      #   #38209 lives on a SIDE BRANCH never via main; #39809 closed, 3rd-gen #49875 open.
+      #   DEDUPE-VIA-MERGE7 [§list]: 12 numbers merged after eb73a50b1d (45520, 44195,
+      #   42388, 40480, 46633, 42566, 44861, 37460, 48295, 48271, 46248-Engram, 44115) + the
+      #   borderline pair + 4 arrived-via-merge6-era. PORT-DELTA / MOVED-AND-CONFLICTS lists
+      #   (heads moved; force-pushes needing human calls: #40235/#39716 OUR-FORM-AUTHORITATIVE/
+      #   #41313/#41058/#39977/#41245/#46272/#46839/#46451/#45789/#44344-RE-PITCHED/#40778)
+      #   -- the WATCH-REFRESH block carries every disposition. RETIRE-ORPHAN: 30+ numbers
+      #   closed-unmerged (32479/37106/35617/49404/34731 among them + 31 diffusion singles,
+      #   full list in the block); successor queue worth watching: #49875 #42576 #51915
+      #   #43853 #52662 #45488 #50538 #52104 #49329 #52413 #51005 #49810 #43510 #51309.
+      #   LIMITS (honest): heads for 12 low-zone still-open PRs NOT captured; CI/review-
+      #   comment state out of scope; the file the brief called PORT-QUEUE.md lives at
+      #   /tmp/opencode/ports-2026-12-03/PORT-QUEUE.md (see below), NOT in pr-sweep/.
+      # NEW-INTERESTING [NEW-INTERESTING.md, window >=2026-11-03; relay truncated -- the
+      #   discovery session ses_dc519c919... is the source of truth, flagged INCOMPLETE at
+      #   file line 1]: ** 9 PORT-RECOMMENDs ** -- #54413 (ring sizing -> REJECTED, see
+      #   RING-DECISION below; accessories LANDED), #50563 (fast_file LRU pending-
+      #   reservation; edits OUR lru_file_evictor.py -- LANDED ports-1), #53059 (RTX PRO
+      #   6000 Max-Q block-FP8 MLA-shape JSONs -- EXACTLY our device_name; LANDED ports-1;
+      #   BOOT-VERIFY it actually HITS), #54021 (grouped verify-row scorer SM120/page-64 --
+      #   LANDED ports-1; GPU parity owed), #52505 (BF16 PLE pre-FP8 scales -- INERT-census
+      #   gated, 2A), #53287 (NVFP4 input-scale EP slicing cores -- 2A, double-slice risk
+      #   vs entry-205), #49183 (independent draft host budget -- WATCH, entry-289 union),
+      #   #51065 (THP-backed pinned PLE table -- WATCH, A/B-gated), #54948 (drop PLE
+      #   prefetches on forward abort -- 2A). ** WATCH-HIGH roll-up **: #45795 upstream
+      #   FLIPPED async ready-sync default ON -> OPERATOR DECISION (entry-294 shipped
+      #   default-OFF); #54731 QSA/MTP unified-memory (densest fork zones); #52880/#53220
+      #   ReplaySSM-ring-keying + INT8 cluster; #46248 Engram MERGED 11-26 -> ** READ
+      #   BEFORE resolving qwen4_exp.py (standing rule; B5 executed it) **; #54389 FI-0.7.6
+      #   bump = PIN-LAW-FLAG; #49015/#53954/#47904 consumer-Blackwell guard cluster --
+      #   must not collide with the entry-230 gate.
+      # MERGE-#7 DEDUPE AUDIT (read-only git plumbing at e34993492b; MERGE7-DEDUPE-AUDIT.md)
+      #   -- 8 checks: §0 branch shape PASS (first-parent chain exactly as entry 330's tip
+      #   line; window 1864 confirmed; 4 waves are TRUE 2-PARENT merges with second-parents
+      #   = the m7-bX-replant tips); §1a 12/12 CARGO PRESENT, ledger shas byte-exact; §1b
+      #   7/7 EXCLUDE verdicts SURVIVE (arrived upstream-only, zero fork-side refs); §1c
+      #   expected-absent PASS with the #45795 NUANCE (its only branch hit is the FORK's own
+      #   MERGE-5 entry-294 body-ref 95f7325236 -- NOT an upstream arrival: do not flag it
+      #   as a non-adoption failure); §2 #45262/#43032 both merge-#6-era (in-base, not
+      #   window) -- ** and the recorded ERROR: the task-brief sha 7209db0f52 for #45262
+      #   DOES NOT EXIST in the repo; truth 6c0c4d32f9 ** (honesty kept in the ledger); §3
+      #   the HEADLINE SURPRISE -- **#43703 net-zero SUPERSEDED by #49139 RE-LAND
+      #   (dec8242245)**: pair ancestors intact, fork kept absent through f4d9480df2, but
+      #   the feature IS PRESENT at merge-#7 tips via PURE UPSTREAM PROVENANCE (pickaxe
+      #   proof; the f4d9480df2->5cea4cdd61 diff adds it) -- DO NOT re-port, DO watch the
+      #   mm_bf16 autotune init against the HELD 0.7.3 wheel at first boot; §4 8/8 earlier-
+      #   window dedupes re-confirmed (all merge5/6-era in-base); §5 fork-survival census
+      #   ** 8/8 PRESENT ** with the two path/form corrections now LAW: (a) standard.py =
+      #   the TOKEN-DISPATCHER one; (c) TLFIX live spelling = the enum form, the lowercase
+      #   string exists nowhere; (g)/(h) the FI four-way 0.7.3 truth CONFIRMED with the C1
+      #   revert note sitting IN pyproject. §6 git cherry 579+/0-. §7 marker census: ** 70 =
+      #   b2 46 + b5 23 + zone-less 1 ** at that tip (b1/b6/b3/b4 already subtracted by
+      #   their wave landings; prediction ~71-72, delta-1 explained as the second zone-less
+      #   survivor consumed -- CONJECTURE, kept labeled). ADJACENT FINDING: ** 12 legacy
+      #   TODO(merge5) markers STILL RIDE in multimodal_gen/** (e.g. launch_server.py:754)
+      #   -- merge-#6's era-close claim held ONLY for merge6 markers; the merge5 B1-diffusion
+      #   exception documented by entry 315 is the remainder. ** HONEST GAP: entry 315
+      #   recorded the merge5 survivor census as 15; 12 ride NOW -- the 3-count drift is
+      #   NOT reconciled from this seat (likely merge6-era B1 folds consumed them,
+      #   UNVERIFIED -- the merge6-B1 commit bodies are unread from this seat, no shell
+      #   for git plumbing; re-check them whenever git access allows).**
+      #   B1's 24 merge-#7 markers are CONSUMED; the merge5 residue is a SEPARATE, named
+      #   clean-up candidate -- NOT this era's debt, and now ON RECORD so no future census
+      #   re-surprises itself.
+      # RING-DECISION (/tmp/opencode/ring-audit-2026-12-03/RING-DECISION.md, read-only at
+      #   0975a53cf6): the QSA pending-ring supersede audit. LIVE SEMANTICS MAP = entries
+      #   285/286/287 machinery proven intact THROUGH merge-#7 AND B5 (pickaxe: ZERO ring-
+      #   symbol commits in the 1,864 window; §4). VERDICTS (§2a): **#54413 core SIZING:
+      #   SUPERSEDED-BY-EQUIVALENCE -> REJECT the port** -- its final stated formula
+      #   (static 2*ratio, self-reverted from dynamic once) is the fork's entry-285 floor
+      #   RESTATED with different plumbing, IDENTICAL at the prod geometry (ratio 4 -> same
+      #   8 rows), while porting would REPLACE ~10 fork sites carrying strictly MORE
+      #   machinery, forfeit the fork's dynamic widening + its two pinned layout contracts
+      #   (test_qsa_ring_slots :162/:210), and is the ONE patch in the family with a live
+      #   DOUBLE-SIZING failure mode (8->16/request) if naively composed. **#45865
+      #   012e853665: SUBSUMED -- no port** (entry-287's _qsa_ring_rows already carries the
+      #   whole ring, identical row sets, tested at test_resumed_request_keeps_its_pending_
+      #   ring). **COMPOSES as additive accessories ONLY**: the conn.py QSA_PENDING item-
+      #   length gate (fail-before-overwrite for mixed-width PD peers) + the draft_utils
+      #   draft-extend width guard + its test -- both landed in PORTS WAVE 1 (entry 333).
+      #   §5 endgame: re-approach when #54413 (or its successor -- its sizing ALREADY
+      #   self-reverted once) merges upstream; the merge-#8 cargo forces the REPLACE-only
+      #   decision, and §2a is the audit trail for it. Re-pin the decision weekly.
+      # PORT-QUEUE STAGING (/tmp/opencode/ports-2026-12-03/PORT-QUEUE.md; staged AGAINST tip
+      #   e34993492b, 17 PRs pre-fetched under refs/pr/* + per-PR patch dirs; ALL 17 heads
+      #   matched the sweep the same day): verdict classes -- READY: 49516/50563/53059;
+      #   READY-AFTER-MERGES: 48274, 54021, 42488 (test fold); NEEDS-ADAPTATION: 48250
+      #   (manual weave, TLFIX-key carry, AFTER B5 -- LAST in the mqa.py stack 48274->54021
+      #   ->48250), 49518 (rust+Python; the ONLY staged cargo re-pin -- entry-319 law:
+      #   never trust a "cargo UNVERIFIED" marker, COMPILE), 39765-delta (scheduler HOT
+      #   PATH, GPU A/B owed regardless of clean text-apply), 45819 (** "trivial" STALE --
+      #   merge-#7 cargo #51961 reworked reject_sampling.py to 4 q_is_prob sites **),
+      #   54948/52505/53287 (B5-fold-cluster gated; READ #46248 Engram first), 51065/49183
+      #   (HOLD -- needs-adaptation + A/B/census; now WATCH), 45865/54413 (ring trio ->
+      #   resolved by RING-DECISION). Clean-WHERE-CONFLICT-EXPECTED ALARM: 51065's test file
+      #   was TRIMMED upstream by #53964 BEFORE merge-#7 -> re-derive the test as a UNION,
+      #   do NOT cherry-pick that path blind. Wheel law: NONE of the 17 touch the 0.7.3
+      #   four-way pin [§battery lines 38-42]. Battery/GPU-A/B re-pins owed by the picks
+      #   are listed there and ride to entry 334's finals.
+
+        332. b1..b6 (six wave landings: 6eea02a4a7 / c2b946bafc / 6bbd3d3745 / e34993492b /
+      # 0975a53cf6 / 2285171c39)  MERGE-#7 RE-PLANT ERA TABLE -- markers 132 -> 3 fenced;
+      # the six-wave integration-battery chain (DONE/DONE2/DONE3/DONE4)
+      # ==========================================================================
+      # EXECUTION ORDER WAS NOT B1->B6: waves ran CONCURRENT in per-wave worktrees (wt-m7-bX)
+      # and LANDED in first-parent order B1 -> B6 -> B3 -> B4 -> B5 -> B2 (git-verified
+      # through B4 [dedupe §0]; B5/B2 from the battery tips DONE3/DONE4 -- the era-close
+      # read of the branch reflog FIRST-PARENT MOVES confirms the whole chain). Every wave
+      # ran its own CVD=9 batteries; the ORCHESTRATOR re-ran the integration battery after
+      # EACH of the last four landings -- the marker + pin TRAJECTORY below is that chain.
+      # WAVE LEDGERS (compact; per-file detail lives in each wave's commit bodies + dossier):
+      #   B1 6eea02a4a7  24/24  -- diffusion/docs folds. ERA CATCHES (digest): the
+      #     resolve_execution_plan WALL repaired -- damage PRE-dating merge #6, invisible to
+      #     the merge's own census; the LoRA-wrap CHIMERA (fork+upstream wrapper halves fused
+      #     into a non-morphic pair); the decoding_av stub closed; jsx dead-key rtx6000 ->
+      #     rtxpro6000 (a cookbook config key NAMED WRONG for our GPU -- the tuned block
+      #     silently never matched; same family as #53059's config-hit boot-verify, entry
+      #     331 / BOOT-DELTA §2.5).
+      #     [digest B1; raw b1-bat/ logs are on disk for the commit agent to spot-check]
+      #   B6 c2b946bafc   5/5  -- environ/wheels/field-order: ** server_args 14F -> 0F **
+      #     (the mm-transport hook re-home; corroborated m7-b6-batteries/server_args-final.
+      #     log = 490P/0F/375sub rc=0 vs the cascade-tip 476P/14F); ** the AUTOTUNE env tier
+      #     KEPT LIVE, default-True ** -- the deliberate call to avoid re-creating the
+      #     b4-seam AttributeError class with a REMOVED_ENVS boot-halt on a var the boot
+      #     path still READS [digest B6; POST-CLOSE STATE: the var was RETIRED to
+      #     _DEPRECATED_ENVS at era close by 6d6007c7f6 (entry 334) -- the two laggard
+      #     SETTERS now get deprecation WARNINGS, not halts, and the forced-retune lever
+      #     stays RETIRED (entry 321(c))]; REMOVED_ENVS audit + the BOOT-DELTA halt-table
+      #     (** dsv41 engram envs -- SGLANG_USE_CUDA_IPC_TRANSPORT + the ENGRAM_HOST_TABLE-
+      #     class vars (exact names at :3073-3078: SGLANG_ENABLE_DSV41_ENGRAM_HOST_TABLE /
+      #     SGLANG_DSV41_ENGRAM_HOST_TABLE_LAYOUT / SGLANG_OPT_DSV41_ENGRAM_PEER_SHARDS):
+      #     a launch script still exporting them HALTS BOOT now; the QWEN ARMS are CLEAN **
+      #     -- verified against the prod scripts, digest B6; carried in the BOOT-DELTA
+      #     draft); kernels/flash-attn3 mechanism = LAZY (registry reachability UNVERIFIED;
+      #     the sgl-fa3/deepseek-recipe wheels ABSENT = OPERATOR WHEEL-OWE, entry 330);
+      #     field_order tail re-pin; server_arguments.mdx doc re-gen.
+      #   B3 6bbd3d3745  11/11  -- mem_cache/controllers/rust (13 commits 3fd8a5c026..
+      #     4aaceeeb06, /tmp/opencode/m7-b3/REPORT.md): trailing_endpoint gate ** 7F -> 17P
+      #     ** (the PREDICTED RED closed first -- the B3-1 clamp re-plant onto #48421's
+      #     shape); mem_cache DIR ** 768F -> 30F ** with rust_tree (114F), page_interleave
+      #     (34F), write_back_batching (28F) all zeroed [REPORT battery table]; cargo 985P
+      #     pin MET (B3-10, + the B3-10 fixup where the sed no-op was caught and the rust
+      #     marker line ACTUALLY deleted -- honesty note kept). ** TWO REAL PROD BUGS FIXED:
+      #     B3-9's sync_recovery exposure -- (i) the _host_pool_schema gather DAEMON-KILLER
+      #     (schema leg could take a storage worker down) and (ii) the dead-worker PREEMPT
+      #     BREAKING THE DEGRADE CONTRACT: a prod run that LOSES a storage worker now
+      #     DEGRADES (rank-agreed health bit, policy 'disable') INSTEAD OF CRASHING --
+      #     'raise' keeps upstream's loud rank-local exit; both pinned by tests [REPORT
+      #     commits 9/11 + orchestrator handoff note]. Handoffs OUT: buffer_mode_sidecar
+      #     (2F+2SUBF) + backup_settlement (2F) to B2 -- the draft's "3F-class" shorthand
+      #     corrected per the REPORT lines [fact-check nit]; 2F prefill_budget to B4.
+      #   B4 e34993492b  23/23  -- scheduler/managers/runner/comm (branch m7-b4-replant@
+      #     18dcee73e5; artifacts /tmp/opencode/m7b4/): ** managers 137F -> 35F **
+      #     (m7b4/final3-managers.log tail "35 failed, 1295 passed, 923 subtests"; the
+      #     137->... split is B3-closed annotations + B4's own pricing/admission re-plants;
+      #     residual 35F = the named classes carried to B2/closeout + accepted device/env;
+      #     the battery AT THE B4 TIP reads 27F (DONE2 L5) -- wave-internal vs integration
+      #     read, both kept honest); ** distributed -> ENV class adjudication, 15F stable
+      #     DONE2->DONE5 ** (vocab-gather device legs incl. test_pcie_ipc_gather_selection's
+      #     2 workspace-selection F -- CAVEATS bullet); ** init-order VERIFIED 2/2 (entry-
+      #     324 class -- the router-registration position re-checked BOTH ways with its test
+      #     GREEN) **; the **#46643 DECISION: fix(1) free-cap RE-PLANTED, the #44823 park-
+      #     form ADOPTED (upstream equivalent), the unconditional-clear KEPT **[digest B4];
+      #     EXTEND-autotune ALWAYS-RUN directive + the env-drop (do not re-add a switch);
+      #     boot-class corruption FIXED: ** unbound `res` on hicache-off admission ** (a real
+      #     crash path at admission when HiCache is off -- digest B4).
+      #   B5 0975a53cf6  23/23  -- moe/quant/dispatcher/qwen4/kernels (branch m7-b5-replant@
+      #     18f24e8845; 4 named commits per RING-DECISION §4: C1 3a3270b406 + C2 e8211e883a
+      #     whole-file flips, C3 30872d576d mqa dispatch, C4 95d2e725c4 PLE-commit re-graft;
+      #     artifacts /tmp/opencode/m7b5/ incl. the fresh *.CONFLICT snapshots + batteries-
+      #     before/after/final DONEs): ** the THREE FLIP-FILE FOLDS -- qsa_indexer 13
+      #     regions / qwen4_exp 11 / qsa_backend 21 -- each executed as ours + upstream-
+      #     delta fold (entry-313 pattern), AND THE FOLDS CAUGHT THREE SILENT GIT MISFOLDS:
+      #     (i) an apply_rope PARAM drop, (ii) row_width WRONG TWICE (x2 sites), (iii) a
+      #     HALF-WIRED page-table cache ** [digest B5 -- these are exactly the class region-
+      #     based tooling cannot see; caught by re-diffing against the RAW CONFLICT
+      #     snapshots, raw/conflicts/ -- THE FOLD-RISK BOOT-WATCH, quoted verbatim below].
+      #     #45520-FINAL per-layer RULING landed + a NEW CPU-Seat fallback (fallback when
+      #     the per-layer resolve cannot reach the worker GPU view); b12x ** 67P/46sub ** +
+      #     smallm ** 28P/66sub ** EXACT at DONE3 (lines 9-10) [corroborated m7b5/
+      #     batteries-final pins rc=0]. THE FOLD-RISK NOTE, QUOTED: "fold-risk boot-watch
+      #     note (CP selects, PLE lines, b12x needles; re-diff vs raw CONFLICT snapshots)"
+      #     [digest B5] -> it rides into the BOOT-DELTA draft §2.3 AS the named needle set.
+      #   B2 2285171c39  46 -> 3 fenced -- test re-home (largest zone; branch m7-b2-replant@
+      #     cba0c2c8b4; artifacts /tmp/opencode/m7b2/): ** THE PRODUCTION CATCH: gdn_triton
+      #     double track-kwargs unpack -- TypeError on EVERY tracked GDN PREFILL ** (digest;
+      #     TWIN SHAPE of entry-212's stray-positionals lesson: a per-launch TypeError in a
+      #     serving path no CPU suite exercises alone). Kits
+      #     GATE AMENDMENT: pinned-cpu kits now RUN, and the fork-CHILD SkipTest CRASH
+      #     (B3's handoff #2: kits fixtures.py:154 raising SkipTest inside the two-rank
+      #     spawn child) FIXED [B3 REPORT handoffs + digest B2]. Managers C8 pair rejoined;
+      #     D-MODIFY/DELETE aftermath (the 4 pruned-test hosts named in MSG-MERGE:
+      #     req_pool_indices / elastic_cuda_graph / ple_table / traverse_tree):
+      #     ** 2 RECOVERED, 1 HANDED OFF, 1 SPLIT-RETIRED [digest B2]** -- the ple_table
+      #     cases' VERBATIM recovery is a CLOSEOUT act (entry 333), not a B2 claim. THE ERA
+      #     RE-PIN TABLE = DONE4 @ 2285171c39 (below). SUITE-LEAK
+      #     CLASS DOCUMENTED: ** aggregate-only autotune dummy-ids 8F -- reds that appear in
+      #     DIR runs and vanish per-file (order/state leak family, the 1056F-ancestor
+      #     class); suspects NAMED -- [12-03 CORRECTION: this line first called the list
+      #     digest-only and sent the commit agent to the B2 landing commit BODY -- that
+      #     commit has NO body (subject only), and the list IS in this seat's artifacts:
+      #     /tmp/opencode/m7b2/logs/after/misc_dirs.log carries exactly the 8 aggregate-only
+      #     FAILED tests (TestAutotuneDummyInputIds x4 + TestExtendAutotuneDummyInputIds x4
+      #     of test_flashinfer_autotune_sync.py); per-file GREEN in B2-C5 c631c80c60
+      #     (18P/5sub/1skip, ZERO fails). The CAVEATS twin carries the same fill] **.
+      # ERA RE-PIN TABLE @ 2285171c39 (BATTERY-4; CVD=9, prod venv, PYTHONPATH=worktree/
+      # python, --continue-on-collection-errors; /tmp/opencode/m7-integrate-batteries/
+      # DONE4.txt lines cited; spec row then MOVED by closeout -- entry 333; READ THIS AS
+      # THE PRE-PORTS ERA RECORD -- the STANDING numbers are the CAVEATS top bullet and the
+      # post-ports finals ride entry 334 [315-vs-325-shape decision note, entry 334]):
+      #   trailing_endpoint   ** 17P/0F rc=0 ** (DONE4 L2; 17P ever since B3)
+      #   server_args         ** 490P/0F/375sub rc=0 ** (DONE4 L3; vs the 496P/356sub era
+      #                          pin -- dir RESHAPED upstream, 0F is the point)
+      #   mem_cache DIR       ** 2772P/13F/1751S/3029sub rc=1 ** (DONE4 L4; 768F -> 30F ->
+      #                          28F -> 13F; named legs incl. TestPrefetchCommitOrdering's
+      #                          SWA+MAMBA SUBFAILED component pair = the device-class
+      #                          shape; nixl ERROR GONE by DONE4 -- kits-gate interaction,
+      #                          record it as ENV-class history; full accepted-F list per
+      #                          DONE4's FAILED lines at commit time)
+      #   managers            ** 1292P/17F/13S/928sub ** (DONE4 L5; 137 -> 35 -> 26 -> 17
+      #                          [trajectory CONFIRMED across the chain]; named DONE4
+      #                          residual families: mixed_mamba_track 7, hisparse_hicache_
+      #                          buffer 4+4SUBF, brp_flush 1, health-check SUBFAILED
+      #                          (entry_point=prefill) [commit-pass fix: "weight_payload
+      #                          pair" was MISATTRIBUTED to DONE4 by the draft -- the grep
+      #                          reads 0 in DONE4.txt/6w-managers.log; the pair is the
+      #                          DONE2/DONE3-era named family (the order-dependent class;
+      #                          B2-C5 re-homed it, c631c80c60) -- FACTCHECK C-list, row
+      #                          332-re-pin]; era-law: named = owned)
+      #   distributed         ** 126P/15F/18S/24sub ** (DONE4 L6; 15F STABLE DONE2->DONE4 =
+      #                          the ACCEPTED vocab-gather device class, CAVEATS bullet)
+      #   spec                ** 379P/1F/43S/255sub ** (DONE4 L7; the 1F = replayssm_verify_
+      #                          ple_commit STILL RED at the B2 landing -> closeout's job)
+      #   kernels/qsa         ** 117P/1F/632S/6E ** (DONE4 L8; device-class 6E = the qsa_
+      #                          hicache fixture lineage entries 320/326 documented)
+      #   b12x / smallm pins  ** 67P/46sub / 28P/66sub EXACT ** (DONE4 L9/L10 -- entry-247/
+      #                          316 semantics UNTOUCHED through a 1,864-commit window)
+      #   import smoke        ** 3/18 OK ** (DONE4 L11; ENV class -- the outside venv event,
+      #                          entry 335; control-proven, NOT tree damage)
+      #   cargo               ** check python-extension rc=0 + 985P/0F/1ign ** (DONE4 L12/13)
+      #   GATES               ** check_registered_tests / no_registered_tests_in_package /
+      #                          no_bare_pytest_main / opt_in_ci_tiers / srt_utils_imports /
+      #                          dockerfile_wheel_pins / rust_ext_cache_prefix ALL rc=0 **
+      #                          (DONE4 L14-20 -- seven gates; the merge window's RED-ACCEPTED
+      #                          indirect-imports check is NOT in the battery list; the
+      #                          entry-324 19-row class rides as documented debt -- RE-READ
+      #                          17 LIVE rows at DONE5, entry 334)
+      #   ruff (driver fingerprint) rows-after 51246 (DONE @ B3 tip; base-run
+      #                          51226) -> 51241 -> 51266 -> ** 51267 ** across
+      #                          the chain (DONE L17/L18, DONE2 L18, DONE3 L21, DONE4 L21);
+      #                          ZERO-new-KINDS supported by ruff-base-kinds.txt vs ruff-
+      #                          after-kinds.txt in the same dir -- verified by the
+      #                          fact-check; the era-TIP default-ruleset figure (51,272)
+      #                          is a DIFFERENT QUANTITY -- entry 334 delta (5).
+      #   markers             ** entry-pattern 3 / bare-pattern 4 ** (DONE4 L22) -- 3 fenced
+      #                          survivors + the 1 permanent zone-less bookkeeping note.
+      # ERA CATCHES RANKED (the six waves' yield): TWO PRODUCTION BUGS (B2's gdn_triton
+      # double-unpack -- every tracked GDN prefill TypeErrors; B4's unbound-res on hicache-off
+      # admission) + TWO LIVENESS CONTRACTS (B3's daemon-killer + degrade-not-crash) + THREE
+      # SILENT MISFOLDS (B5) + the resolve_execution_plan wall (B1, pre-merge#6 damage). The
+      # #45520 reconcile (B5) closed the merge's biggest semantic seam. Compare merge-#5 era:
+      # two prod bugs; merge-#6 era: one boot-crash flagship. The pattern HOLDING: git's own
+      # auto-merge is the most dangerous actor in every era -- every flagship above was
+      # invisible to region-based tooling.
+
+        333. 5266eec595 + fca46a815e (closeout, branch m7-closeout) + b1e9479ec2 (ports
+      # wave-1, branch m7-ports-1)  MERGE-#7 CLOSEOUT -- census->1, spec 380P/0F -- AND THE
+      # FIRST PORTS WAVE, THE RING SIZING REJECTED
+      # ==========================================================================
+      # CLOSEOUT (2 commits; m7-closeout@fca46a815e per the loose ref):
+      #   (1) ** ple-commit era item FIXED RED/GREEN ** -- test_replayssm_verify_ple_commit,
+      #     the named residual since the merge (NO HOME at damage -> B5 C4 RE-GRAFT
+      #     95d2e725c4 -> STILL 1F at DONE4 L7 -> closeout RED/GREEN): the spec dir lands
+      #     ** 380P/0F ** [digest CLOSEOUT; arithmetic: DONE4 379P+1F, the F flips, no P
+      #     lost -- the numbers CLOSE]. This closes the SPEC-named era item from the
+      #     merge's own measurements table (LEDGER-DRAFT L71: "commit_ple_state_after_
+      #     mtp_verify has NO HOME post-merge, b5/B4 re-plant").
+      #   (2) ** ple_table cases RECOVERED VERBATIM ** -- the D-MODIFY/DELETE casualty
+      #     (test_qwen4_exp_ple_table.py pruned upstream; fork cases in dossier): recovered
+      #     verbatim into the marker-host home [digest CLOSEOUT; completes B2's "2 of 4
+      #     recovered" -- the ple_table leg + traverse_tree ride the B4 re-graft].
+      #   (3) ** mega-moe disposed per the B5 ruling ** -- the #45520 per-layer reconcile's
+      #     mega-moe half executed as B5 ruled, not re-litigated [digest CLOSEOUT].
+      #   (4) ** MARKER CENSUS -> 1 ** -- the 3 fenced survivors drop to ONE, but NOT the
+      #     permanent note this item first named: [12-03 CORRECTION, restated in place: the
+      #     1 at fca46a815e is test/registered/kernels/ops/attention/qsa/test_qsa.py:1 --
+      #     the FENCED zone=b2 header HANDED TO PORTS WAVE-2B (fca46a815e's own subject:
+      #     "2 of 3 consumed; the qsa header FENCED to ports-1 ... the CASCADE-2 bare
+      #     header annotated to truth"). The compressed_tensors/utils.py note was REWRITTEN
+      #     to marker-free truth at CLOSEOUT-2 ("no open marker remains", utils.py:271-275);
+      #     ":274" was the e34993492b-era reading (dedupe §7; :273 at the B2 landing.)]
+      #     Grep 'TODO(merge7)' at the closeout tree reads 1 [§7 + the commit's own census].
+      #     FORWARD NOTE: wave-2B CONSUMED that last header at ** a8dda263ca ** (the
+      #     md5-987372eb header line), so the INTEGRATED tip reads ** ZERO ** TODO(merge7)
+      #     tree-wide (a8dda263ca's body: "fca46a815e, whose marker census is this ONE
+      #     header ... drives the TODO(merge7) census to ZERO tree-wide"). The m7-ports-2b
+      #     landing, 5 commits over b1e9479ec2 -- a8dda263ca (H1, the census kill);
+      #     e8312e9b02 (H2 skipif guard, file shape 0F/88P/289S); ccd62a7cee + fca02e95d5
+      #     (#48250 legs 1+3, leg2 NO-COMMIT with superset proof; rule-greps INTACT --
+      #     TLFIX :311, scale-fold :341+:387+:775, the 54021 gate :970+:973; qsa_ring_size
+      #     0-new; KernelSpec none-needed, direct-import); 2861ffb226 (#42488 code clean +
+      #     test re-homed into TestCapBasedEviction, RED 12!=8 -> GREEN; NOTE the CUDA arm
+      #     is prod-INERT -- page-16 only, boot-window GPU parity OWED).
+      # PORTS WAVE 1 (b1e9479ec2, branch m7-ports-1; per PORT-QUEUE staging classes):
+      #   LANDED: **#49516** (test-only e2e guard for landed #45435 -- the READY class),
+      #   **#50563** (fast_file LRU pending-reservation accounting; edits OUR lru_file_
+      #   evictor.py -- the clean apply was CORRECT per staging), **#53059** (RTX PRO 6000
+      #   Max-Q block-FP8 MLA-shape JSONs -- PURE CONFIG, NEW files under kernels/.../gemm/
+      #   configs/, zero code conflict; BOOT-VERIFY the device_name+shape actually HITS or
+      #   it is inert -- BOOT-WATCH), **#48274** (prefill indexer scale-fold; mqa.py re-
+      #   pinned the entry-320 TLFIX key), **#54021** (grouped verify-row scorer -- SM120 +
+      #   page-64 gate ON for our NEXTN-4-row shape; GPU parity owed), and the **RING
+      #   ACCESSORIES** exactly per RING-DECISION §3: conn.py QSA_PENDING item-length gate +
+      #   draft_utils draft-extend width guard (+ its test), cherry-picked where the recipe
+      #   says, sizing hunk UNTOUCHED.
+      #   REJECTED AT LANDING: **#54413's ring SIZING** (entry 331's verdict as executed --
+      #   the fork keeps entries 285/286/287 machinery; the double-sizing vector stays a
+      #   live HAZARD documented, not a bug shipped). #45865 whole-ring carry: SUBSUMED,
+      #   NOT ported.
+      #   Battery posture: wave-1 re-adds tests (50563's +2, 49516's e2e, 54021's grouped-
+      #   decode case, the conn-gate cases) -> the PENDING 2A/2B batteries RE-PIN what
+      #   entry 332's table pins (spec + mem_cache + distributed dirs, the wire suite
+      #   79P/70sub + gate additions). [12-04 FILL: the post-ports re-pin LANDED as DONE5/
+      #   FINAL -- entry 334; the reserved entry-336 slot was never needed.]
+
+        334. m7-ports-2 @ 25eee7dcc7 (wave-2A, 13 commits) + m7-ports-2b @ 2861ffb226
+      # (wave-2B, 5 commits)  PORTS WAVE 2A + 2B LANDED -- THE TWO-LINEAGE INTEGRATION,
+      # THE FINAL TIP BATTERY AND THE VESTIGE RETIREMENT -- ERA CODE TIP 912feef543
+      # ==========================================================================
+      # [12-04 ERA-CLOSE FILL: this entry was DRAFTED as "[PORT-WAVE-FINALS: pending] --
+      # IN FLIGHT AT DRAFT TIME", with the ports-2/2b refs at their BASES, then
+      # fact-checked mid-flight (2A forming at 12c5861678->04565264a4, 2B FULLY landed at
+      # 2861ffb226). Every bracketed FILL slot below is now filled from the integrator's
+      # consolidated report + DONE5.txt/FINAL.txt -- NO 2A outcome was fabricated: the
+      # finals all LANDED. The draft-time pending framing stays readable via this line.]
+      # WAVE 2A -- m7-ports-2 @ 25eee7dcc7 (13 commits over the closeout tip fca46a815e):
+      #   #49518 209d3c1954 + a5538ab6a2 + 12c5861678 -- mamba L3 snapshot interval (rust+
+      #     Python). The entry-319 cargo law DISCHARGED: compile + crate target RUN at
+      #     every battery through DONE5 (985P/0F/1ign). UNION vs the entry-319 trio + the
+      #     entry-290 verdict -- different layers, both KEEP.
+      #   #39765 bad3c78677 -- ONE-COMMIT NET: e839a2580e SKIPPED-SUBSUMED (the B4 harness
+      #     is PAST its shape). skip-mamba-prefill-barrier = scheduler HOT PATH -> the
+      #     GPU A/B debt STANDS regardless of apply cleanliness (wrong-output family,
+      #     entry-220 lineage; BOOT-DELTA §3.4).
+      #   #54948 8b2f15a44d + 04565264a4 -- PLE prefetch abort-drop on forward abort:
+      #     AUTO-CLEAN (the post-B5 loop is upstream's own shape); the Engram READ-FIRST
+      #     rule (#46248) EXECUTED before resolution.
+      #   #52505 6bb604038d + 01496fcbfc -- per-shard FP8 PLE scales. THE INERT CENSUS
+      #     (CPU safetensors/generation_config check FIRST, per staging): ** INERT on ALL
+      #     SERVED CHECKPOINTS ** -- ported anyway per the entry-178 NVFP4-world rationale,
+      #     WITH A NEW fail-loud refusal for per-shard x host-staged combos. Boot impact
+      #     today: zero; refusal path is a future-config guard.
+      #   #53287 e6928d2967 + fe0c8cb184 + 1f3782ddff -- NVFP4 input-scale EP slicing
+      #     cores. ** SUPERSEDES entry-205's guarded _slice_scale at the else-branch **
+      #     (the double-slice alarm RESOLVED in the merge -- the entry-205/#31503 line
+      #     closes as SUPERSEDED, no permanent-local orphan). NEW DOCTRINE, the
+      #     #45520-FINAL lesson generalized: ** A TRITON-PIN MUST WRAP __init__ **.
+      #   #45819 2c32a10a72 + 25eee7dcc7 -- T>0 acceptance recovery, option-b: ** ALL
+      #     SEVEN q-gates, incl. #51961's split-chain trio ** (the "trivial" label died at
+      #     staging and stayed dead). The PR's block=True params were RED-at-base --
+      #     PROOF the gates are NON-COSMETIC. eagle_utils consumer RE-PINNED :778->:1067.
+      # WAVE 2B -- m7-ports-2b @ 2861ffb226 (5 commits over ports-1 b1e9479ec2; the
+      #   H-series + per-item detail rides entry 333's forward note):
+      #   H1 a8dda263ca -- test_qsa.py stale zone=b2 MARKER DELETE: the final-marker
+      #     consumption stamped md5-987372eb on the header line -> integrated-tip
+      #     TODO(merge7) census ** ZERO ** (RING-DECISION §1's named cosmetic item).
+      #   H2 e8312e9b02 -- skipif GUARD: the qsa file shape moves 1F/88P/288S ->
+      #     ** 0F/88P/289S ** (the era's guarded device-class posture made explicit).
+      #   #48250 ccd62a7cee + fca02e95d5 -- bit-exact SM120 indexer-decode CUDA kernel,
+      #     legs 1+3; ** leg2 53a127834a NO-COMMIT ** (superset proof on the record --
+      #     the landed code already covers it). Rule-greps SURVIVED the manual weave:
+      #     TLFIX :311, scale-fold :341/:387/:775, the 54021 gate :970/:973;
+      #     qsa_ring_size ** 0-new ** (only provenance comments + the skipped test
+      #     mention it); KernelSpec none-needed (direct-import). ** THE CUDA ARM IS
+      #     PROD-INERT (page-16 gate) -- boot-window GPU parity OWED ** (BOOT-DELTA §2.6).
+      #   #42488 2861ffb226 -- c2a115406f bounded unlinks, test re-homed into
+      #     TestCapBasedEviction: RED 12!=8 -> GREEN (the READY-AFTER-MERGES fold).
+      # INTEGRATION CHAIN (first-parent; git-reflog-verified at era close -- the tail of
+      # the branch tip line): ** 1d8b317b48 ** closeout merge (the two-lineage fusion) ->
+      # ** 3d3b3cb23e ** ports-2A merge -> ** 2cf4ba4380 ** ports-2B merge (** ZERO
+      # conflicts; the two-lineage surprise-law NEVER fired **) -> ** 6d6007c7f6 **
+      # VESTIGE RETIREMENT -> ** 1291593198 + 912feef543 ** server_args RE-PIN (ff).
+      # THE VESTIGE RETIREMENT (6d6007c7f6, commit body on the branch): SGLANG_FLASHINFER_
+      # AUTOTUNE_EXTEND moved EnvBool -> ** _DEPRECATED_ENVS ** (the b6->b4 handoff final:
+      # consumer gate DROPPED at B4, env line KEPT LIVE at B6 pending the boot-read that
+      # vanished; entry 332-B6's "kept live" is the pre-close reading -- this line IS the
+      # close). THE TWO LAGGARD SETTERS (docs/tests) now get ** DEPRECATION WARNINGS **.
+      # BOOT-DELTA §2.4's "one consistent story" gains its final chapter; the forced-retune
+      # lever STAYS RETIRED (entry 321(c) untouched).
+      # FINAL TIP BATTERY (CVD=9, prod venv, PYTHONPATH=worktree/python, --continue-on-
+      #   collection-errors; /tmp/opencode/m7-integrate-batteries/DONE5.txt @ 6d6007c7f6
+      #   (L1-29, lines cited) + FINAL.txt @ 912feef543 -- ERA-PIN CANDIDATE #2):
+      #   trailing_endpoint        ** 17P/0F rc=0 ** (DONE5 L2)
+      #   server_args              ** 490P/0F/375sub RESTORED ** (FINAL.txt L2 @ 912feef543
+      #                              -- at 6d6007c7f6 it read 7F/488P/370sub, DONE5 L3: the
+      #                              re-pin's own job; see honesty delta (1))
+      #   mem_cache DIR            ** 2811P/13F/0E/1751S/3029sub ** (DONE5 L4; the nixl
+      #                              collection ERROR CLOSED by ports-2A; 13F = the accepted
+      #                              device class -- DONE4 twin at entry 332)
+      #   managers                 ** 1295P/17F/13S/930sub ** (DONE5 L5; 17F NAMED = OWNED,
+      #                              same families as DONE4)
+      #   distributed              ** 126P/15F/18S/24sub ** (DONE5 L6; the stable env class,
+      #                              UNCHANGED DONE2->DONE5)
+      #   spec                     ** 385P/0F/43S/255sub rc=0 ** (DONE5 L7 -- ** THE SPEC-
+      #                              NAMED ERA ITEM IS CLOSED ** and the ports' re-added
+      #                              tests make it GREEN AT HIGHER P: merge 359P/18F+1err ->
+      #                              closeout 380P/0F -> final 385P/0F)
+      #   qsa full-file            ** 0F/88P/289S rc=0 ** (DONE5 L8; the H2 guard shape)
+      #   kernels/qsa dir          ** 0F/117P/661S/6E rc=1 ** (DONE5 L9; the 6E stay the
+      #                              qsa_hicache device-class fixture lineage, entries
+      #                              320/326 documented -- rc=1 is THAT shape, not a red)
+      #   b12x / smallm / dispatcher ** 67P/46sub / 28P/66sub / 16P ** (DONE5 L10/11/12 --
+      #                              the entry-247/316 pins EXACT through the whole era)
+      #   staging-family           ** 37P ** (DONE5 L13-14 GROUPED ROW: qwen4_family
+      #                              13P/3S/23sub + staging 15P/8sub + the conn/draft gate
+      #                              cases -- honesty delta (3): GROUPED, do not re-split)
+      #   cargo                    ** check --features python-extension rc=0 + 985P/0F/
+      #                              1-ignored ** (DONE5 L16/17; ACROSS ALL FIVE rust merges
+      #                              of the era)
+      #   GATES                    ** the SEVEN rc=0 ** (DONE5 L18-24); check_indirect_
+      #                              imports ** rc=1: 17 LIVE rows vs the 19 documented -- 2
+      #                              retired by the ports ** (per-file-ownership law
+      #                              unchanged; honesty delta (4))
+      #   import smoke             ** 3/18 OK ** (DONE5 L15; ENV-class, CONTROL-PROVEN --
+      #                              honesty delta (6): the claim rides ONLY on the base-vs-
+      #                              after smoke pairing, entry 335; diffusers/cache_dit
+      #                              REMOVED from the venv mid-era by OUTSIDE activity;
+      #                              .venv2 ALSO broken on init_fs_encoding -- batteries
+      #                              never used it)
+      #   TODO(merge7)             ** 0 TREE-WIDE ** -- grep-proved at BOTH 6d6007c7f6 and
+      #                              912feef543 (DONE5 L27 + FINAL.txt L7; 17w-*/5w qsa
+      #                              guards included). THE ERA'S MARKER DEBT: ZERO.
+      #   qsa_ring_size greps 0-new (DONE5 L28) | CENSUS line reads 0 in both drivers.
+      # SIX HONESTY DELTAS vs the pre-ports/earlier framings (read BEFORE quoting any
+      #   number above): (1) pre-re-pin server_args reads ** 488P ** (7F), NOT the 483P an
+      #   earlier consolidation said -- FINAL.txt/DONE5 L3 settle it; (2) mem_cache reads
+      #   ** 0E ** at DONE5 -- the nixl err is CLOSED, not merely ENV; (3) the 37P staging
+      #   row is GROUPED (q4-family + staging + gate cases); (4) check_indirect_imports is
+      #   17 LIVE vs 19 DOCUMENTED (2 retired) and is NOT among the seven; (5) ruff: the
+      #   DRIVER-FINGERPRINT chain (51226->51246->51241->51266->51267, entry 332) and the
+      #   era-TIP ** 51,272-row DEFAULT-RULESET figure ** (DONE5 L26) are DIFFERENT
+      #   QUANTITIES -- the default ruleset counts the whole-file findings the driver
+      #   suppresses; both true, explained ONCE here; (6) the smoke 3/18 is an ENV-class
+      #   claim ONLY because the CONTROL pairing is on disk (import-smoke-base.log ==
+      #   import-smoke-after.log, same failure set at f4d9480df2 and the era tips).
+      # SHAPE DECISION NOTE (the 315-vs-325 question): the era's STANDING numbers live in
+      #   ONE place -- the CAVEATS top bullet (the entry-315 idiom: master re-pin table at
+      #   the CAVEATS top, prior tables demoted to stale-log recognition). Entry 332 keeps
+      #   its DONE4 table and THIS entry keeps the DONE5/FINAL table in the entry-325/326
+      #   RECORD idiom, WITH LINE CITATIONS. Deliberately NOT a third copy: CAVEATS =
+      #   standing, entries = provenance. The reserved slot 336 (post-ports re-pin) was
+      #   NEVER OPENED -- the finals landed in this same docs wave, so the re-pin rides
+      #   here. Post-ports GPU debts (the B5 fold-risk + #54021/#48250 parity + #39765 A/B)
+      #   are the FIRST-BOOT list, BOOT-DELTA §2.6/§3.4.
+
+        335. (no code)  REALITY RE-PIN -- ** PROD HAS BOOTED THE ERA BRANCH SINCE 2026-12-01;
+      # the PARKED-at-2d87757bb1 LINES ARE STALE; the zero-byte detach; outside venv activity
+      # ==========================================================================
+      # THIS ENTRY EXISTS BECAUSE THE LEDGER'S OWN LIVE-STATE LINES (Nov 10: "detached at
+      # 2d87757bb1 -- the ONLY boot-validated state"; the STACK-line "LIVE TREE PARKED at
+      # 2d87757bb1") WERE SUPERSEDED BY FACTS ON DISK, not by this session's acts:
+      #   (1) ** THE DEC-1 BOOT: prod booted f4d9480df2 -- the merge-#6-era branch TAIL
+      #     INCLUDING THE S-FI073 ADOPTION (FI-0.7.3 WHEEL-FIRST-THEN-PIN: the wheel trio
+      #     moved, then the pins; the port-merge6-fi073 branch ref reads exactly
+      #     f4d9480df2 [loose ref]) -- 9b AND 9d have SERVED FROM IT SINCE Dec 01 ** [digest
+      #     STATE FACTS; corroborated: the main checkout HEAD file == f4d9480df21d33bd968d
+      #     f826b2a4d8157e8241ee, read 2026-12-03, re-confirmed at era close]. THE ONE
+      #     COLD AUTOTUNE RETUNE AT ADOPTION (entry-323 checklist item 4): whether
+      #     the Dec-1 boot PAID it [OPERATOR VERIFY -- flag carried in the BOOT-DELTA
+      #     draft §1.2]. ** AT ERA CLOSE (12-04): f4d9480df2 IS the era tip post-S-FI073 --
+      #     entry 327's HELD-0.7.2 pairing matrix and the S-FI073-ADOPT CONDITIONAL posture
+      #     are the SUPERSEDED readings: the adoption LANDED, 0.7.3 is the venv truth the
+      #     merge-#7 cascade then HONORED (entry 330), and the wanted_stack item CLOSED
+      #     AS-ADOPTED. **
+      #   (2) ** THE ZERO-BYTE DETACH (2026-12-03): the main checkout detached onto its OWN
+      #     current content (f4d9480df2) -- md5- AND mtime-proven that NO working file
+      #     changed (proof held across the ENTIRE era, re-read at close). The LIVE TREE LAW
+      #     (entry 328) is NOT bent by this: a server that re-imports cannot observe a
+      #     zero-byte move; it just makes the ref STATE HONEST (the checkout is DETACHED,
+      #     the branch is FREE to be worked -- and every wave + the integration of this era
+      #     was worked in wt-m7-* worktrees, never in the live tree).
+      #   (3) ** THE 02:56 UNKNOWN-ACTIVITY NOTE (2026-12-03, honest-uncertain): around
+      #     02:56-02:58 an OUTSIDE ACTIVITY (author UNKNOWable from this seat -- no /root
+      #     access, no audit trail) UNINSTALLED diffusers + cache_dit from the prod venv and
+      #     left .venv2 BROKEN (init_fs_encoding failure). The transient ALSO left SCRATCH
+      #     FILES (502.sh / 9b.sh / 9d.sh / qwen3*.py mtimes in the window) which NEVER
+      #     REAPPEARED and were NEVER touched by any era agent; the OPERATOR WAS TOLD at
+      #     the time. PROVENANCE-SEPARATED EFFECTS: the 18-probe import smoke reads
+      #     ** 3/18 OK ** at the DONE2/DONE3/DONE4/DONE5 batteries (the DONE driver's smoke
+      #     lines carry rc=0 without a stamped count) -- CONTROL-PROVEN ENV CLASS [digest,
+      #     STATE FACTS]: the battery pairing runs the probe set against the f4d9480df2 BASE
+      #     and the era tip as CONTROLS (smoke-base/smoke-after lines in DONE.txt L5-6;
+      #     import-smoke-base.log + import-smoke-after.log beside the DONEs --
+      #     re-verifiable sources), and the failure SET does not move with the tree -- the
+      #     failing 15 are the multimodal_gen family gated on the two uninstalled wheels;
+      #     the cascade window read ** 18/18 ** on the SAME lineage BEFORE the event
+      #     (LEDGER-DRAFT L79). NO WAVE, BATTERY, OR BOOT CLAIM IN ENTRIES 330-334 DEPENDS
+      #     ON THOSE WHEELS; the smoke row is annotated ENV wherever it reads 3/18. [digest
+      #     STATE FACTS + CAVEATS bullet -- if the operator IDENTIFIES the activity,
+      #     APPEND, do not EDIT THIS ENTRY: timestamped uncertainty is part of the record.]
+      #   (4) LIVE TREES UNTOUCHED ALL SESSION AND ALL ERA: 9b/9d (PIDs ** 1672654/1678298 **,
+      #     up since 2026-12-01) ran, and still run, f4d9480df2 -- UNTOUCHED the ENTIRE era;
+      #     the merge, cascades, six waves, closeout, ports and the integration happened
+      #     entirely in /home/my/sglang/wt-m7-* worktrees; every battery CVD=9 + worktree
+      #     PYTHONPATH. ** NOTHING PUSHED -- EVER ** (every STATE line in every artifact
+      #     says it; the detached HEAD and untouched branch refs corroborate; re-confirmed
+      #     at era close). .venv2's breakage did NOT touch .venv -- the batteries all ran
+      #     the prod venv, unaffected but for the two uninstalled packages.
+      #   (5) BACKUP SET AT ERA START (refs read 2026-12-03): backup/qwennext-stack-2026-12-
+      #     03 @ f4d9480df2 | backup/live-2d87757bb1 @ 2d87757bb1 | TAG pre-merge7-2026-12-03
+      #     @ f4d9480df2 | bundle /tmp/opencode/backup-stack-2026-12-03.bundle (304,962,947
+      #     B = 290.8 MiB -- `git bundle verify` OK, 3 refs; the 12-03 fact-check upgraded
+      #     the orchestrator's "291 MB" digest to the byte count). THE LEDGER ITSELF at wave
+      #     start: 14,278 lines / 329 entries (line count verified by reading the file's
+      #     last line; entry count from the header's own "(entries 1-329)" claim -- both
+      #     pre-this-wave).
+      #   (6) WHAT IS *NOT* RE-PINNED HERE, STATED HONESTLY: the era chain (merge->waves->
+      #     closeout->ports->integration) has NEVER BEEN BOOTED -- the Dec-1 boot is the
+      #     PRE-merge state. Every battery number in this era (330-334) is a CPU-GREEN
+      #     claim; the BOOT WATCH rides to the operator (/tmp/opencode/next-boot/BOOT_
+      #     DELTA.md). And the REMOVED_ENVS halt classes (entry 330's SGLANG_USE_CUDA_IPC_
+      #     TRANSPORT; the dsv41 engram trio, entry 332-B6) mean the FIRST BOOT of the era
+      #     chain must run against a launch script CHECKED for those exports -- a script
+      #     that still sets them now HALTS instead of silently ignoring.
+      #   (7) RESERVED SLOTS 336/337 AT ERA CLOSE: ** UNUSED ** -- the post-ports re-pin
+      #     that 336 reserved for LANDED in this same docs wave and rides entry 334 (shape
+      #     decision note THERE); 337 was never opened. Entry count stands at 335, which
+      #     is what the qwennext-stack-335-2026-12-04 epoch segment claims.
+
 ==============================================================================
 WATCH LIST (re-evaluate before next sync)
 ==============================================================================
@@ -12706,13 +13556,310 @@ WATCH LIST (re-evaluate before next sync)
       get_tokenizer_worker_class / entrypoints wiring -- REPORT-ONLY carry from
         the BOOTFIX family scan (uncertain-adjacent, outside the managers init
         zone): one glance BEFORE touching any tokenizer-worker boot path (324).
+  * 12-03 REFRESH (MERGE #7 era sweeps; sources: /tmp/opencode/pr-sweep-2026-12-
+    03/{TRACKED-REPORT.md, MERGE7-DEDUPE-AUDIT.md, NEW-INTERESTING.md}, ring-
+    audit-2026-12-03/RING-DECISION.md, ports-2026-12-03/PORT-QUEUE.md, wave
+    digests; gh-via-REST -- gh binary unavailable, unauthenticated API used,
+    honest in TRACKED-REPORT L3; EVERY DISPOSITION RE-READ AT THE 12-04 ERA
+    CLOSE -- [12-04 FILL] marks the finals):
+    ** RETIRE (closed-unmerged -- the fork entries become PERMANENT-LOCAL, no
+    upstream reconciliation surface will ever exist again):**
+      from the live watch lines: #49404 (rep-penalty parity; the CENSUS gate
+      died with the PR -- TRACKED-REPORT special-check 4), #34731 (ALSO a C12
+      QUEUE drop -- wanted_stack triage), #32479, #37106, #35617 (the SM120
+      measurement-trio carries; #35617's gap was ALREADY narrowed by entry-302
+      per the 315-era line, now moot), plus the RETIRE-ORPHAN set the sweep
+      names wholesale: #37275 #36644 #39809 #39575 #40143 #45607 #46856 #47040
+      #35875 #46707 #44422 #39605 #42660 #39065 #40002 #40362 #39391 #40099
+      #40952 #39526 #39978 #44116 #42865 and the DIFFUSION SINGLES: #28690
+      #32513 #32550 #33588 #36399 #39212 #40493 #40755 #42928 #43370 #43392
+      #42767 #43712 #42863 #42579 #42448 #42451 #42050 #31503 #43464 #43524
+      #39209 #37943 #37612 #31652 #44222 #42419 #40552 #39845 #39747 #42490;
+      ** issue-watch #39685 CLOSED -> RETIRES ** (the 11-10 caveat that kept
+      #38642's intent alive dies with it). #39978 re-CONFIRMED abandoned --
+      entry-38 is a PERMANENT ORPHAN by law now. ALSO PERMANENT-LOCAL after this
+      pass (named in the same set): #31503 = entry-205 (its SUCCESSOR is the
+      2A-scheduled #53287 -- [12-04 FILL: #53287 LANDED ports-2A and SUPERSEDES
+      the entry-205 shape at the else-branch, entry 334; the successor line
+      closes]) and #43524 = entry-208's double-global-scale pair line
+      -- read their entries as the current authority; there is no upstream copy
+      left to reconcile against.
+    ** MERGE-#7 CARGO -> RETIRE AS OPEN-WATCH, PRESENT IN TREE (12/12 shas
+      byte-matched, dedupe §1a): ** #45520 2814704596 (the ARRIVAL + fail-safe
+      survival is entry 330's, NOT a watch anymore), #48295 46aa131b7b +
+      #48271 6299ec2608 (** DROPPED FROM THE ENTRY-322 PORT PLAN -- they were
+      PORT-RECOMMENDs that MERGED into the window; the #53287 staging row's
+      "post-#48295 base re-check" rode the new base -- PORT-QUEUE),
+      #44195 9461ed1903, #42388 bc557abe8d, #40480 4d86ea2ea5, #46633
+      34271ca06b, #42566 5d0de926ad, #44861 a187006c24, #37460 2f1d12f842,
+      #46248 dd87c5fd0b (Engram -- b5 read-before-qwen4_exp rule EXECUTED),
+      #44115 c8c0941f54 (ledger-sha gap filled by the audit). EXCLUDE verdicts
+      SURVIVED 7/7 (dedupe §1b): #49497 #44588 #46185 #46186 #46631 #44194
+      #37917 arrived upstream-only, ZERO fork-side refs -- stay excluded.
+      BORDERLINE CLOSED: #45262 (6c0c4d32f9) + #43032 (626b95d503) = merge-#6
+      cargo, in-base -- and the recorded error stands: brief-sha 7209db0f52
+      NEVER EXISTED; do not quote it.
+    **#43703 RESTATEMENT -- THE STANDING NET-ZERO LINE IS NOW SUPERSEDED-BY-
+      ARRIVAL #49139 (dec8242245).** The original+revert PAIR history stands
+      (DO NOT re-port the "missing" feature -- the warning is permanent); the
+      TREE-STATE claim flips: the low-M BF16 mm_bf16 autotune family IS in the
+      tree via upstream's CuTe-DSL RE-LAND, pure-upstream provenance (pickaxe
+      proof, dedupe §3). New WATCH-BOOT item: first era boot reads the mm_bf16
+      autotune init against the HELD 0.7.3 wheel (BOOT-DELTA §2.1).
+    ** PORT-PLAN DISPOSITIONS (entry-322 seven + NEW-INTERESTING nine): **
+      LANDED ports wave-1 b1e9479ec2: #49516 #50563 #53059 #48274 #54021 +
+      RING-DECISION accessories (#54413 conn.py gate + draft_utils guard --
+      the SIZING hunk ** REJECTED ** per RING-DECISION §5; entries 285/286/287
+      STAND; re-approach ONLY when #54413-or-successor MERGES -- merge-#8
+      forces the replace-only decision, §2a is the audit trail; RE-PIN the
+      decision WEEKLY). #45865 whole-ring carry: ** SUBSUMED, NOT ported **
+      (§2a row 4 -- entry-287 shipped the identical row-set FIRST).
+      [12-04 ERA-CLOSE FILL -- BOTH REMAINING WAVES LANDED, entry 334 carries
+      the per-item shas + the FINAL TIP BATTERY:] LANDED ports wave-2A
+      25eee7dcc7: #49518 #39765-delta #54948 #52505 (INERT census -- every
+      served checkpoint) #53287 #45819; LANDED ports wave-2B 2861ffb226:
+      #48250 (manual mqa.py weave executed per the 48274->54021->48250 stack
+      order, TLFIX key PRESERVED at :311, rule-greps survived -- but its CUDA
+      arm is prod-INERT page-16: GPU PARITY DEBT rides the boot watch),
+      #42488-delta c2a115406f (test fold, GREEN), test_qsa stale-marker delete
+      (census -> ZERO) + skipif guard (0F/88P/289S). The era chain integrated
+      1d8b317b48/3d3b3cb23e/2cf4ba4380 + vestige 6d6007c7f6 + re-pin
+      1291593198/912feef543 -- CODE TIP 912feef543.
+      WATCH-DERRED (needs-adaptation + A/B/census): #49183 (entry-289 union),
+      #51065 (THP PLE table; test path was #53964-TRIMMED -- UNION re-derive,
+      do NOT pick that test blind), #52505's INERT-CENSUS gate -- [12-04:
+      CENSUS RETURNED INERT-ALL-SERVED, port LANDED, gate satisfied].
+    ** NEW WATCH ADDS (12-03): **
+      #49183 -- independent draft host-memory budget (upstream generalization
+        of #35875; re-plant-zone union vs entry-289; PORT-QUEUE class NEEDS-
+        ADAPTATION, opt-in flag default 0 -- do NOT treat as arriving).
+      #50956 -- expected-ABSENT at the audit (§1c, clean); OPEN, no cargo --
+        the number enters the watch because the sweep surfaced it, not because
+        anything landed.
+      #51065 -- THP-backed pinned PLE host table; single fork-owned file;
+        opt-in PENDING host-page-size A/B (entry-40947's memfd-lineage axis).
+      #54731 -- QSA/MTP unified-memory -- sits on our DENSEST fork zones
+        (qsa_* flips); any future merge window touching it folds like B5 did:
+        re-diff vs raw CONFLICT snapshots.
+      #52880 (+#53220 cluster) -- ReplaySSM ring keying + INT8 cluster: watch
+        AS A CLUSTER (fork surface = the ReplaySSM verify-commit family, the
+        entries-102/120/203 lineage PER THE COMPONENT LIST -- drafter-inferred
+        association, VERIFY before acting on it).
+      #46643 -- RE-WEAVE: 17-commit rewrite upstream; re-read the
+        batch_is_full arm vs entry-268's unconditional-clear (the B4 landing
+        KEPT the unconditional-clear + fix(1) free-cap re-planted + #44823
+        park-form ADOPTED -- entry 332-B4: any pick must now fit THAT shape,
+        not the entry-268 text). The #46643 TTFT/starvation boot-watch rides.
+      #43527 -- 19 commits, ACTIVE 12-03 (the cache-sharding port, entry-200/
+        212 lineage): HEAD MOVED -- re-anchor before any delta pick; the
+        paged-launch fix lineage makes drift boot-visible.
+      #46451 -- active 12-02 (hicachectrl-2026-10-28 batch, header component
+        list; ** entry 293 ** -- stack.txt @f4d9480df2:8048 "293. 752ff2f8b6 PR
+        #46451 (open, head 9e61b77766, ported)"; the batch attribution is
+        CONFIRMED: header L29-30 lists pr46451 in it and L1254 pairs the
+        #46954/#46451 live-L3 staging paths (290/293) -- the old
+        [drafter-attribution, VERIFY] flag is RESOLVED, no longer owed);
+        MOVED-AND-CONFLICTS class -- human call before touching.
+      #45795 -- ** OPERATOR DECISION ITEM: upstream FLIPPED the async ready-
+        sync default ON; entry-294 SHIPPED default-OFF and the fork's own
+        implementation rides in-tree as commit 95f7325236 (NOT an upstream
+        arrival -- dedupe §1c nuance is LAW for absent-lists). ** Decide
+        default posture BEFORE merge-#8 auto-resolves it; the B3 re-planted
+        _deferred_ready_sync guards are the fold surface.
+      #44344 -- RE-PITCHED upstream, ** PIVOT UNASSESSED ** (TRACKED-REPORT
+        MOVED-AND-CONFLICTS): re-read the pitch, then classify -- carry-watch.
+      #54389 -- FlashInfer ** 0.7.6 bump PR = PIN-LAW-FLAG: do NOT split
+        wheel/pin, ever (228/323/327 law; the C1 cascade just ENFORCED it
+        against 0.7.5.post1). #49015/#53954/#47904 consumer-Blackwell guard
+        cluster -- must not collide with the entry-230 gate; #47904 is also
+        #45520-successor-cluster.
+      #45298 -- OPEN, head UNMOVED (ddd4d0df2a): entry-247's THREE defect
+        corrections stay current; cited by #51550 (GLM-5.3 tracking) -- a
+        successor-watch, entry-38 rule.
+      #49875 -- #39809's 3rd-gen successor, OPEN (watch replaces the dead one).
+    ** WATCHES THAT STAND, UNCHANGED: ** #48376-79 QSA K/V host-offload
+      (H-watch; the HiCache+mixed-chunk BLOCKER still gates -- both prod ON);
+      #46211 EAGLE-v2 step graphs (gate = upstream landing); #44482 fixed-
+      system-prompt (never established); #48251 (REDUNDANT-IF-#48250 -- now
+      doubly so: 48250 LANDED as a ports-2B pick, entry 334 -- the 48251 line
+      closes as REDUNDANT-IN-FACT); #46191 WATCH-HIGH unchanged;
+      entry-329's #36043 BENCH-GATED watch -- ** RE-CHECKED by the 12-03 sweep,
+      status HELD: TRACKED-STATUS.tsv's RETIRE-ORPHAN row reads "CLOSED-UNMERGED
+      -- Qwen3.8 NVFP4 skinny GEMM stays dead; port proposal moot" [12-03
+      CORRECTION -- this line first claimed the sweep did NOT re-check it:
+      RETRACTED; it did, and the verdict stands]. The narrow honest gap: the
+      BENCH EVIDENCE the entry-329 gate demands was NEVER PRODUCED --
+      S-36043-BENCH still owed before any port. **
+      #39716 OUR FORM AUTHORITATIVE (force-pushed upstream; do not chase).
+    ** LEDGER-HYGIENE: ** #36787 <- shas RE-RECORD to c767172e57..7431002d1d
+      (open PR moved); #38209 lives on a qwen4-main-squashed SIDE BRANCH --
+      never arrives via main merge, remember; #39862 MERGED 10-04 = merge-#5
+      cargo (entry-19 subsumption VERIFY, TRACKED-REPORT special-check 6);
+      ** and the NEW-standing housekeeping rider the close drives: ~12 legacy
+      TODO(merge5) markers still ride in multimodal_gen/** (dedupe §7) --
+      wanted_stack carries it as a PREAMBLE RIDER so the merge-#8 census starts
+      without a surprise. **
 
 
 ==============================================================================
 CAVEATS
 ==============================================================================
 
+  * CPU-BATTERY BASELINES RE-PINNED 2026-12-03/04 ** AT THE MERGE-#7 ERA CHAIN **
+    (waves landed onto 2285171c39; closeout fca46a815e; ports waves 1/2A/2B
+    b1e9479ec2/25eee7dcc7/2861ffb226 ALL LANDED; final integration 1d8b317b48 +
+    3d3b3cb23e + 2cf4ba4380 + vestige 6d6007c7f6 + re-pin ERA TIP 912feef543 --
+    the ERA TRUTH TABLE below is the PRE-PORTS (DONE4) pin; every row carries its
+    POST-PORTS (DONE5/FINAL) read in-place). THIS BULLET SUPERSEDES the 2026-10-29
+    "316-318 tip" table below for every named dir AND SUPERSEDES entry 326's merge-#6-era
+    pins as the STANDING numbers -- both stay readable as the damage/era baselines they
+    are (era idiom). All six waves + the integration chain ran CVD=9, prod venv,
+    PYTHONPATH=worktree/python, --continue-on-collection-errors; driver logs /tmp/
+    opencode/m7-integrate-batteries/{DONE,DONE2,DONE3,DONE4,DONE5,FINAL}.txt (+
+    integ-battery*.sh / integ-final-repin.sh AT /tmp/opencode/) -- DONE (92/94 marker
+    reads) is attributed to the B3 tip 6bbd3d3745 BY COUNT MATCH (its driver stamped no
+    tip line; the other five stamped theirs).
+      ERA TRUTH TABLE @ 2285171c39 (battery DONE4) + POST-PORTS RE-PIN @ 6d6007c7f6/
+      912feef543 (DONE5 + FINAL -- STANDING AT ERA CLOSE):
+        unit/managers     1292P/**17F**/13S/928sub (DONE4); POST-PORTS ** 1295P/17F/
+          13S/930sub ** (DONE5 L5)  (damage 143F -> 137F -> 35F
+          (B4) -> 26F (B5) -> 17F (B2). NAMED residual families in the DONE4
+          FAILED lines: mixed_mamba_track 7, hisparse_hicache_buffer 4+4SUBF,
+          brp_flush 1, health-check SUBFAILED(entry_point=prefill).
+          [commit-pass fix: the "weight_payload pair" the draft named HERE was
+          MISATTRIBUTED -- grep 0 in DONE4.txt/6w-managers.log; the pair is the
+          DONE2/DONE3-era named family of the ORDER-DEPENDENT class, which B2-C5
+          (c631c80c60) RE-HOMED -- see the DONE2/DONE3 rows in the per-wave
+          snapshots below. FACTCHECK C-list.] 17F = NAMED =
+          OWNED per era law; NOT yet zero and NOT claimed zero.)
+        unit/mem_cache    2772P/**13F**/1751S/3029sub (DONE4); POST-PORTS ** 2811P/
+          13F/0E/1751S/3029sub ** (DONE5 L4 -- the nixl collection ERROR CLOSED by
+          ports-2A; the 13F node list now STABLE across DONE4/DONE5, same accepted
+          device class)  (damage 764F -> 768F ->
+          30F (B3) -> 28F -> 13F. Named legs: TestPrefetchCommitOrdering's
+          SWA+MAMBA SUBFAILED component pair -- the #48421-shape device class,
+          entry-326 lineage. The nixl collection ERROR GONE by DONE4 (kits-
+          gate interaction; ENV class history, not a fix to re-derive).)
+        unit/spec         ** 380P/0F ** AFTER CLOSEOUT (DONE4 read 379P/1F --
+          the 1F was test_replayssm_verify_ple_commit, fixed RED/GREEN by the
+          closeout entry 333; 43S/255sub through the window); POST-PORTS ** 385P/
+          0F/43S/255sub rc=0 ** (DONE5 L7) -- the ports' re-added tests ride GREEN;
+          THE SPEC-NAMED ERA ITEM IS CLOSED end to end.
+        unit/server_args  ** 490P/0F/375sub ** (era pin was 496P/356sub -- dir
+          RESHAPED upstream; 0F is the point; the 14F mm-transport damage
+          closed at B6: 14F -> 0F, m7-b6-batteries/server_args-final.log);
+          POST-RE-PIN ** 490P/0F/375sub RESTORED AT 912feef543 ** (FINAL.txt L2;
+          the battery at 6d6007c7f6 read 7F/488P -- the re-pin's own job; honesty
+          delta: ** 488P pre-re-pin, not 483P ** -- entry 334).
+        unit/distributed  126P/**15F**/18S/24sub  (era pin 213P/0F pre-merge;
+          the 15F are the ACCEPTED VOCAB-GATHER DEVICE CLASS -- STABLE at
+          exactly 15F across DONE2/DONE3/DONE4/DONE5 -- incl. test_pcie_ipc_gather_
+          selection's 2 workspace-selection legs (TP4-PCIe eligibility + NCCL
+          fallback BOTH need real devices) + the upstream #53964 CPU-trim
+          context (it silently PRUNED 5 fork-riding files incl. test_pcie_ipc_
+          ar.py -- the P count drop is TRIM, not loss [LEDGER-DRAFT L73]). B4
+          adjudicated the dir to ENV class; the 2 named legs ride the FIRST-
+          BOOT GPU watch (PCIe-IPC gathers were ALWAYS device-gated debt).)
+        kernels/qsa dir   117P/1F/632S/6E (DONE4); POST-PORTS ** 0F/117P/661S/6E **
+          (DONE5 L9 -- the 1F closed by the H2 skipif guard; 6E device-class fixture
+          lineage entries 320/326) + the qsa FULL FILE ** 0F/88P/289S rc=0 ** (DONE5
+          L8, the e8312e9b02 shape).
+        unit/sampling     230P/0F GREEN at the cascade tip (dir reshaped by
+          upstream -- the -22P vs the 252P era pin is #53964-class TRIM, not
+          fork loss [LEDGER-DRAFT L74]; NOT re-run by the integration battery
+          chain or the final battery -- honest gap, re-run before trusting it).
+        trailing_endpoint gate ** 17P ** (the entry-311/325 PIN; 7F at damage,
+          back from B3 onward, DONE-chain lines 2 -- rc=0 through DONE5 L2)
+        b12x ** 67P/46sub EXACT ** / smallm ** 28P/66sub EXACT ** (entry-247/
+          316 semantics UNTOUCHED through 1,864 commits -- DONE3 L9/L10,
+          DONE4 L9/L10, DONE5 L10/L11) + dispatcher ** 16P ** (DONE5 L12).
+        cargo             ** check --features python-extension rc=0; test
+          985P/0F/1-ignored ** (+19 upstream growth vs 966P era pin; RUN
+          INSIDE THE CRATE DIR -- the entry-323 pin rule holds) -- CONFIRMED
+          across ALL FIVE rust merges of the era through DONE5 L16/L17.
+        GATES             check_registered_tests / no_registered_tests_in_
+          package / no_bare_pytest_main / opt_in_ci_tiers / srt_utils_imports /
+          dockerfile_wheel_pins / rust_ext_cache_prefix ** ALL rc=0 ** (DONE4
+          L14-20; SAME SEVEN rc=0 at DONE5 L18-24). check_indirect_imports: the
+          entry-324 documented class RE-READ AT THE ERA TIP: ** 17 live rows vs the
+          19 documented -- 2 retired by the ports ** (RED-ACCEPTED stands; the C1
+          blind-sweep REVERT that corrupted 15 files is WHY it is per-file-owned --
+          B2/B6 carried it).
+        MARKERS           132 planted -> entry/bare reads 92/94 -> 69/70 ->
+          46/47 -> ** 3/4 ** (DONE4 L22) -> closeout census ** 1 ** = the fenced
+          zone=b2 header test/registered/kernels/ops/attention/qsa/test_qsa.py:1,
+          HANDED TO ports wave-2B [12-03 CORRECTION, restated in place -- this row
+          first read "the permanent zone-less bookkeeping note compressed_tensors/
+          utils.py:274 (dedupe §7)": WRONG identity, :274 was the e34993492b-era
+          reading; the compressed_tensors note was REWRITTEN marker-free at
+          CLOSEOUT-2]. Wave-2B CONSUMED the header at a8dda263ca: the integrated
+          tip reads ** ZERO ** TODO(merge7) -- grep-verified at BOTH 6d6007c7f6 and
+          912feef543 (DONE5 L27, FINAL.txt L7). Zero re-plant debt in the LLM serving path.
+        RUFF fingerprint  rows-after per battery: 51246 (DONE @ B3 tip; its base-run 51226) -> 51241 (DONE2) -> 51266 (DONE3) -> ** 51267 ** (DONE4) (DONE L17-18 + DONE2/3/4); the ZERO-NEW-KINDS claim rides on ruff-
+          base-kinds.txt vs ruff-after-kinds.txt in the SAME dir -- re-verify
+          before quoting it as proof. POST-PORTS: the era-tip DEFAULT-RULESET
+          figure reads ** 51,272 rows ** (DONE5 L26) -- a DIFFERENT QUANTITY from
+          the driver-fingerprint chain above (the default ruleset counts what the
+          driver config suppresses); explained once in entry 334 delta (5).
+        IMPORT SMOKE      ** 3/18 OK ** at DONE2/DONE3/DONE4/DONE5 (DONE's smoke lines
+          carry rc=0, no count stamped) -- THE
+          ENV CLASS, CONTROL-PROVEN: ~02:56 2026-12-03 OUTSIDE ACTIVITY (author
+          UNKNOWable; entry 335) UNINSTALLED diffusers + cache_dit from the
+          prod venv (and broke .venv2 on init_fs_encoding -- batteries never
+          used it). The 15 failing probes are the multimodal_gen family gated
+          ON THOSE WHEELS; the cascade window read ** 18/18 ** BEFORE the event
+          [LEDGER-DRAFT L79]; the drivers' smoke-BASE/smoke-AFTER PAIRING (import-smoke-
+base.log / import-smoke-after.log -- the re-verifiable controls) reads the SAME
+failure set on the f4d9480df2 BASE as on the era TIPS -- the delta is the VENV,
+          NOT the branch. DO NOT chase it in Python; DO NOT re-pin 18/18 as a
+          tree claim until the wheels return. If a future battery reads other
+          than 3/18 with those wheels still absent, that IS tree damage.
+      PER-WAVE PIN SNAPSHOTS (the chain, so a stale log is RECOGNISED at a
+      glance -- DONE/DONE2/DONE3/DONE4/DONE5 marker lines + headline rows):
+        B3 tip 6bbd3d3745   DONE   markers 92/94 | mem_cache 2737P/30F/1err | trailing 17P | server_args 490P | cargo 985P | smoke rc=0 (counts not stamped on this driver) (driver 15:45-15:56)
+        B4 tip e34993492b   DONE2  markers 69/70 | managers 1280P/27F [NAMED HERE + at DONE3: the weight_payload pair -- the order-dependent class the B2-C5 body (c631c80c60) RE-HOMED; see the commit-pass fix in the managers row above] | spec 359P/18F/1err | distributed 126P/15F | smoke 3/18 (15:57-16:09)
+        B5 tip 0975a53cf6   DONE3  markers 46/47 | managers 1281P/26F | spec 361P/19F | b12x/smallm EXACT | qsa 117P/6E (20:47-21:00)
+        B2 tip 2285171c39   DONE4  markers 3/4   | the ERA TRUTH TABLE above   (21:03-21:16)
+        closeout fca46a815e --     spec 380P/0F (the 1F flip); census -> 1
+        ports-1 b1e9479ec2  --     re-adds tests (50563 x2, 49516 e2e, 54021
+          grouped-decode, conn-gate cases): the DIR TOTALS above MOVE UPWARD
+          legitimately -- do NOT read grown P counts as drift.
+        ERA TIP 6d6007c7f6 + 912feef543  DONE5 (01:23-01:37 EST 12-04) + FINAL
+          (01:37-01:38): markers ** 0/0 ** | the POST-PORTS reads embedded in the
+          rows above | server_args RESTORED at FINAL | qsa_ring_size greps 0-new.
+        >>> THE 315-vs-325 SHAPE DECISION NOTE: CAVEATS (this bullet) carries the
+        STANDING numbers (entry-315 idiom); entry 334 carries the final battery AS
+        THE ERA RECORD with DONE5/FINAL line citations (entry-325/326 idiom). The
+        pre-ports tables (entry 332 + the DONE4 rows above) are kept for STALE-LOG
+        RECOGNITION. Not a third copy -- a standing row, a record, and a memory.
+      SUITE-LEAK AGGREGATE CLASS (documented by B2 at the re-pin -- NEW CAVEAT,
+      NOT PRESENT IN THE MERGE-#6 ERA): a handful of autotune dummy-id tests
+      read ** 8F ONLY IN AGGREGATE DIR RUNS and PASS per-file ** -- the order/
+      state-leak family (ancestor: the 1056F-storm kits class entry 314; the
+      dflash_mla ordered-flake lineage entry 315). Suspect node list -- ** NOW
+      NAMED [12-03 FILL + CORRECTION, restated in place: this bullet first sent the
+      commit agent to the "B2 landing commit BODY" -- that commit has NO body
+      (subject only); the raw list IS in this seat's artifacts: /tmp/opencode/m7b2/
+      logs/after/misc_dirs.log carries exactly the 8 aggregate-only FAILED tests --
+      TestAutotuneDummyInputIds x4 + TestExtendAutotuneDummyInputIds x4, both of
+      test_flashinfer_autotune_sync.py -- and per-file GREEN is corroborated in the
+      B2-C5 commit body c631c80c60 (18P/5sub/1skip, ZERO fails)]**. Until
+      root-caused, treat ANY aggregate-only red in spec/managers dirs as THIS class
+      FIRST: re-run the file standalone before believing it. The 17F/13F rows
+      above are aggregate reads and were STANDALONE-TRIAMAGED by their waves
+      (named = owned); an UN-named aggregate red is a LEAK SUSPECT, not a
+      finding.
+      THE STANDING NUMBERS RULE (unchanged from entries 315/326): anything NOT
+      on this list, or differing from a per-file standalone re-run, is a REAL
+      REGRESSION. LIVE-STATE: these pins are CPU claims on an UNBOOTED era chain;
+      prod runs f4d9480df2 (entry 335) -- the first era boot pays the BOOT-
+      DELTA (/tmp/opencode/next-boot/BOOT_DELTA.md), REMOVED_ENVS halt-table
+      first.
+
   * CPU-BATTERY BASELINES RE-PINNED 2026-10-29 ** AT THE 316-318 TIP **
+    [12-03: this table is the PRE-MERGE-#6 BASELINE lineage -- the standing
+    pins moved twice over (entry 326, then the CAVEATS-TOP 2026-12-03/04
+    bullet); kept for stale-log recognition ONLY.]
     (b7c656f69f). THIRD TABLE OF THE DAY; it SUPERSEDES the 315-tip master
     re-pin entries for the files named here and keeps the OLD value with
     each so a stale log is recognised. All three waves were verified against
@@ -12895,6 +14042,19 @@ CAVEATS
     standard.py once-per-pair mismatch warning stays the loud backstop.
     Recorded as a Section-C-style rider so B-next-session sees it without
     re-deriving entry 303.
+    [12-03 SUPERSEDED BY ARRIVAL: #45520 merged in the merge-#7 window as
+    2814704596 (per-layer resolve, reworked title). The fail-safe layer
+    VERIFIED INTACT post-merge WITHOUT restore (entry 330 trap audit; the
+    standard.py = token_dispatcher path, dedupe §5a); the per-layer
+    RECONCILE LANDED at B5 (entry 332). THIS RULE IS DONE -- its warning
+    about "already fixed upstream" deleting the fail-safe reads was VINDICATED
+    by the window reworking the shape TWICE (port -> merged). Successor
+    cluster (#48107/#52795/#52796/#52799/#47904/#53287) is the live watch --
+    and #53287 LANDED as a ports-2A pick (entry 334: it SUPERSEDES the
+    entry-205 guarded _slice_scale at the else-branch, closing the double-
+    slice alarm; the TRITON-pin-must-wrap-__init__ doctrine is the #45520-
+    FINAL lesson generalized), the rest WATCH. The SHAPE of this lesson
+    repeats: read the merged tree form before picking.]
 
   * S-B12XDENSE IS AN OPEN STACK-OWNED DEBT (wanted_stack, filed 2026-10-29).
     Entry 316's dense b12x route has NO TEST COVERAGE AT ALL because PR
