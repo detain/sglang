@@ -1810,13 +1810,24 @@ def test_qsa_glue_fetches_indexer_metadata_without_model_unwrap():
 
 
 def test_qsa_draft_extend_backend_decision_follows_profile():
+    from sglang.srt.layers.attention.qsa.cache_sharding import (
+        get_qsa_cache_sharding_runtime,
+    )
     from sglang.srt.layers.attention.qsa.config import parse_qsa_profile
     from sglang.srt.speculative.draft_utils import DraftBackendFactory
+    from sglang.test.test_utils import published_topology
 
     def factory(config):
         runner = SimpleNamespace(
             model_config=SimpleNamespace(hf_config=config),
             draft_attention_backend=None,
+            token_to_kv_pool=SimpleNamespace(
+                qsa_compress_ratio=config.indexer_compress_ratio,
+                # The fork backend cross-checks the pool's construction
+                # contract; carry the same unsharded runtime the backend
+                # resolves from the published topology.
+                cache_sharding_runtime=get_qsa_cache_sharding_runtime(),
+            ),
         )
         return DraftBackendFactory(
             draft_model_runner=runner,
@@ -1825,8 +1836,12 @@ def test_qsa_draft_extend_backend_decision_follows_profile():
             qsa_profile=parse_qsa_profile(config),
         )
 
-    compressed = factory(_compressed_config_namespace())
-    backend = compressed.create_draft_extend_backend()
+    # The draft-extend width guard reads the published spec bag; serve the
+    # decision from a WORLD-zero test topology (unset draft capacity reads
+    # as width 1, inside every ratio under test).
+    with published_topology():
+        compressed = factory(_compressed_config_namespace())
+        backend = compressed.create_draft_extend_backend()
     assert isinstance(backend, QwenSparseAttnBackend)
     assert backend.runner is compressed.draft_model_runner
     assert backend.decode_attention_backend_str == "qsa"
