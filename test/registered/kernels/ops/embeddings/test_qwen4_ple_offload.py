@@ -1,10 +1,7 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[test_qwen4_ple_pinned_gather_does_not_read_a_zero_row_shard|_make_prefetch_layer|test_qwen4_ple_prefetch_buffer_lifecycle|test_qwen4_ple_prefetch_buffer_is_per_size_off_sm120|staged_file_embedding] regions=1,2 dossier=replant/test_registered_kernels_ops_embeddings_test_qwen4_ple_offload.py.ours-dropped.txt (10063B)
 import os
 import tempfile
 from types import SimpleNamespace
-from unittest import mock
 
-import numpy as np
 import pytest
 import torch
 from torch import nn
@@ -32,7 +29,12 @@ register_cuda_ci(est_time=45, stage="base-b-kernel-unit", runner_config="1-gpu-s
 register_xpu_ci(est_time=45, suite="extra-test-1-gpu-xpu")
 register_amd_ci(est_time=20, stage="base-a-jit-kernel-unit", runner_config="amd")
 
-_accelerator = torch.accelerator.current_accelerator()
+# Honest-skip re-pin (merge-#7 B2, kits-gate era law): a bare
+# current_accelerator() reports the wheel's target ("cuda") even when no
+# accelerator is available, so CPU seats ran straight into
+# RuntimeError: No CUDA GPUs (the file's 14 base failures). Mirror
+# utils/device.py get_device_module(): require an AVAILABLE accelerator.
+_accelerator = torch.accelerator.current_accelerator(check_available=True)
 DEVICE = _accelerator.type if _accelerator is not None else None
 
 pytestmark = pytest.mark.skipif(

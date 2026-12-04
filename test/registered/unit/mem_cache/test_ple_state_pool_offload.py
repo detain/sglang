@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 kept FORK AA test (superset: req_generation monotonicity case); upstream signature drift (StateStorage.empty(state_sub_pool)) must be re-adapted; dossier replant/test_registered_unit_mem_cache_test_ple_state_pool_offload.py.ours-dropped.txt
 """Unit tests for ple_state_pool.py clearing while KV-cache storage is offloaded."""
 
 from sglang.test.ci.ci_register import register_cpu_ci

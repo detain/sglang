@@ -28,6 +28,33 @@ def _payloads_tagged_by_rank(world_size):
     ]
 
 
+def _tp_pp(tp_size, pp_size, *, tp_rank=0, pp_rank=0):
+    # merge-#7 B2 isolation fix (mm_process_config C8 lineage -- this pair
+    # REJOINED the order-dependent class at the four-wave tip: an earlier
+    # module (test_uniboost_policy) installs a global ServerArgs mid-batch,
+    # which makes the validator's previously-unreadable ambient widths read
+    # real values). Each override now states the COMPLETE self-consistent
+    # layout, so the pins hold no matter what ran before this file.
+    return dict(
+        tp_size=tp_size,
+        tp_rank=tp_rank,
+        pp_size=pp_size,
+        pp_rank=pp_rank,
+        attn_tp_size=tp_size,
+        attn_tp_rank=tp_rank,
+        attn_dp_size=1,
+        attn_dp_rank=0,
+        attn_cp_size=1,
+        attn_cp_rank=0,
+        moe_ep_size=1,
+        moe_ep_rank=0,
+        moe_dp_size=1,
+        moe_tp_size=tp_size,
+        qsa_cache_sharding_size=1,
+        qsa_cache_sharding_rank=0,
+    )
+
+
 class TestDeserializeOwnRank(unittest.TestCase):
     def setUp(self):
         self.worker = TpModelWorker.__new__(TpModelWorker)
@@ -38,12 +65,12 @@ class TestDeserializeOwnRank(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def test_a_later_pipeline_stage_reads_its_world_rank_entry(self):
-        with get_parallel().override(tp_size=2, pp_size=2, pp_rank=1, tp_rank=0):
+        with get_parallel().override(**_tp_pp(2, 2, tp_rank=0, pp_rank=1)):
             tensor = self.worker.deserialize_own_rank(_payloads_tagged_by_rank(4))
         self.assertTrue(torch.equal(tensor, torch.full((2,), 2.0)))
 
     def test_a_single_stage_reads_its_tp_rank_entry(self):
-        with get_parallel().override(tp_size=2, pp_size=1, pp_rank=0, tp_rank=1):
+        with get_parallel().override(**_tp_pp(2, 1, tp_rank=1, pp_rank=0)):
             tensor = self.worker.deserialize_own_rank(_payloads_tagged_by_rank(2))
         self.assertTrue(torch.equal(tensor, torch.full((2,), 1.0)))
 
@@ -51,7 +78,7 @@ class TestDeserializeOwnRank(unittest.TestCase):
 class TestSerializePerEngineRank(unittest.TestCase):
     def test_engine_serializes_one_payload_per_engine_rank(self):
         engine = Engine.__new__(Engine)
-        with get_parallel().override(tp_size=2, pp_size=2):
+        with get_parallel().override(**_tp_pp(2, 2)):
             payloads = engine.serialize_tensors_per_rank(
                 [("w", torch.zeros(2))], load_format=None
             )
@@ -87,7 +114,7 @@ class TestSerializePerEngineRank(unittest.TestCase):
                 "sglang.srt.weight_sync.utils.dist.gather_object",
                 side_effect=gather_both_trainer_ranks,
             ),
-            get_parallel().override(tp_size=2, pp_size=2),
+            get_parallel().override(**_tp_pp(2, 2)),
         ):
             asyncio.run(
                 update_weights(engine, [("w", torch.zeros(2))], "tp", trainer_mesh)
@@ -106,7 +133,7 @@ class TestSerializePerEngineRank(unittest.TestCase):
 
 class TestPayloadCountCheck(unittest.TestCase):
     def test_a_per_tp_rank_count_is_rejected_under_pipeline_parallelism(self):
-        with get_parallel().override(tp_size=2, pp_size=2):
+        with get_parallel().override(**_tp_pp(2, 2)):
             with self.assertRaisesRegex(ValueError, r"4\b.*got 2"):
                 check_one_payload_per_engine_rank([b""] * 2)
 

@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[test_configurator_to_worker_converts_capacity_once|_resolve_memory_pool_config|test_scheduler_consumers_receive_logical_capacity|SchedulerState|__getattr__] regions=1 dossier=replant/test_registered_unit_managers_test_dcp_logical_capacity.py.ours-dropped.txt (6024B)
 """Logical DCP capacities must agree across validation, admission and telemetry."""
 
 import unittest
@@ -127,7 +126,13 @@ class TestDcpLogicalCapacity(CustomTestCase):
 
         info = TpModelWorker.get_worker_info(worker)
 
-        self.assertEqual(info[0], 64)
+        # merge-#7 B2 re-home of the fork's de-double-widening pins: the
+        # configurator prices allocator.size as LOGICAL, so get_worker_info
+        # must NOT re-multiply it by the shard size (#43527 pair). In-window
+        # drift: the first-output-token reserve left max_req_len and is charged
+        # to max_req_input_len now (managers/utils.py get_request_length_limits),
+        # so the logical capacity shows through info[4] intact.
+        self.assertEqual(info[0], 64 * 3)
         self.assertEqual(info[4], 64 * 3)
         self.assertEqual(info[5], 64 * 3 - 6)
 
@@ -168,6 +173,11 @@ class TestDcpLogicalCapacity(CustomTestCase):
                 cfg.spec_algorithm = NS(is_none=lambda: True)
                 cfg.req_to_token_pool = runner.req_to_token_pool
                 cfg.token_to_kv_pool_allocator = allocator
+                # In-window seam: configure() now forwards the request-slot
+                # sampling pool; the server binds it after pool init, the
+                # sparse __new__ harness states it explicitly so configure()
+                # forwards instead of building one from stub shapes.
+                cfg.sampling_params_pool = NS()
                 with (
                     patch.object(
                         KVCacheConfigurator,
@@ -193,7 +203,7 @@ class TestDcpLogicalCapacity(CustomTestCase):
                 self.assertEqual(runner.logical_max_total_num_tokens, logical)
                 info = TpModelWorker.get_worker_info(worker)
                 self.assertEqual(info[0], logical)
-                self.assertEqual(info[4], logical - 1)
+                self.assertEqual(info[4], logical)
 
     def test_scheduler_consumers_receive_logical_capacity(self):
         class SchedulerState(NS):

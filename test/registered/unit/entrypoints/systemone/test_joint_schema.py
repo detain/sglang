@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[1-hunks] regions=1 dossier=replant/test_registered_unit_entrypoints_systemone_test_joint_schema.py.ours-dropped.txt (1216B)
 """Unit tests for /v1/systemone on Clef checkpoints: the joint schema prompt and its
 decision layout, and answers built from the joint schema head's option logits. Kev
 checkpoints: the per-question prompts and the pointer head positions."""

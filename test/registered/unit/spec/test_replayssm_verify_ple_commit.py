@@ -4,6 +4,12 @@ Target verify writes the PLE short-conv and N-gram states only to per-step
 intermediate buffers; `commit_mamba_states_after_verify` returns early on the
 ReplaySSM branch, before `update_mamba_state_after_mtp_verify` (the regular PLE
 commit site), so that branch has to commit them itself.
+
+MERGE-#7 B2 ANNOTATION -- DO NOT GREEN THIS FILE FROM A TEST WAVE: the module
+it imports its subject from, hybrid_linear_attn_backend.commit_ple_state_after_mtp_verify,
+is FENCED to the b5 wave (B5 re-grafts the ReplaySSM/PLE backend; the B4 routing
+item for it stays open). The collection ImportError at the four-wave tip RIDES
+THE B5 MERGE + that named integration item -- it is not a test-side re-home.
 """
 
 import unittest

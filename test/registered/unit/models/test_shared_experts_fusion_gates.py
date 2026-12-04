@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[TestModelOptMixedBody|_config|_mixed|quant_algo|kv_cache_quant_algo] regions=1 dossier=replant/test_registered_unit_models_test_shared_experts_fusion_gates.py.ours-dropped.txt (3567B)
 """Model fusion gates must reject unsupported layouts before construction."""
 
 import sys
@@ -409,6 +408,24 @@ class TestMiniMaxGates(_FusionGateCase):
                 self._m31_quark(_QUARK_MXFP4),
             )
             or "",
+        )
+
+
+# NOTE(merge-#7 B2): the fork's TestModelOptMixedBody pair (gate-only exclusion
+# still fuses / BF16 body vetoes, dossier block @1183) is HANDED TO THE B5 MERGE:
+# ModelOptMixedPrecisionConfig carries TWO can_fuse_shared_expert defs at base
+# (modelopt_quant.py :858 fork rule shadowed by :1072 upstream projections rule --
+# a shadowed double-def, not a union casualty py_compile caught), modelopt_quant.py
+# is B5-fenced and its b5 marker NAMES can_fuse_shared_expert as a dropped-fork
+# region. B5 adjudicates the rule; re-graft the pair then.
+class TestFamiliesWithoutAGate(_FusionGateCase):
+    def test_qwen2_moe_style_families_follow_the_intent(self):
+        """A family with no gate must not grow one by accident: the installer
+        falls back to the user's intent for it."""
+        from sglang.srt.models.qwen2_moe import Qwen2MoeForCausalLM
+
+        self.assertFalse(
+            hasattr(Qwen2MoeForCausalLM, "shared_experts_fusion_disable_reason")
         )
 
 

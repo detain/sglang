@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[_ll_stub_coordinator|_ll_module_stub|_ll_warnings|test_ll_allreduce_refused_when_pcie_ipc_armed|test_ll_allreduce_still_builds_when_pcie_ipc_off] regions=1 dossier=replant/test_registered_unit_distributed_test_parallel_state.py.ours-dropped.txt (10253B)
 """
 Test file to verify the correctness of parallel group calculations.
 Also tests variable-size collectives with two CPU/Gloo ranks.

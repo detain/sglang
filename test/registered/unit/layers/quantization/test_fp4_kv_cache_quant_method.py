@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[1-hunks] regions=1 dossier=replant/test_registered_unit_layers_quantization_test_fp4_kv_cache_quant_method.py.ours-dropped.txt (863B)
 """Unit tests for KV cache quantization strategies - no server, no model loading."""
 
 from sglang.test.ci.ci_register import register_cpu_ci
@@ -77,6 +76,37 @@ class TestCPUFP8KVCacheMethod(CustomTestCase):
 
 class TestNVFP4KVCacheMethod(CustomTestCase):
     """Test NVFP4KVCacheMethod buffer creation and properties."""
+
+    def test_properties(self):
+        # merge-#7 B2 re-home: the window's rewrite dropped this case; the
+        # DECODE flashinfer arm is the fork line named by the marker.
+        from sglang.srt.layers.quantization.fp4_kv_cache_quant_method import (
+            NVFP4KVCacheMethod,
+        )
+
+        m = NVFP4KVCacheMethod(num_layers=4, device="cpu", native_scale_layout=True)
+        self.assertEqual(m.name, "nvfp4")
+        self.assertEqual(m.SCALE_BLOCK_SIZE, 16)
+        self.assertTrue(m.needs_dequant_workspace())
+        self.assertTrue(m.needs_native_fp4_scales())
+        self.assertTrue(m.needs_global_scale())
+
+        from sglang.srt.layers.quantization.fp4_kv_cache_quant_method import (
+            KVCacheAttentionAccessKind,
+        )
+
+        self.assertEqual(
+            m.resolve_attention_access("prefill", "trtllm_mha").kind,
+            KVCacheAttentionAccessKind.NATIVE_FP4,
+        )
+        self.assertEqual(
+            m.resolve_attention_access("prefill", "flashinfer").kind,
+            KVCacheAttentionAccessKind.DEQUANT_WORKSPACE,
+        )
+        self.assertEqual(
+            m.resolve_attention_access("decode", "flashinfer").kind,
+            KVCacheAttentionAccessKind.DEQUANT_WORKSPACE,
+        )
 
     def test_native_v_scale_swizzle_reference(self):
         from sglang.test.kernels.nvfp4_kv_reference import (

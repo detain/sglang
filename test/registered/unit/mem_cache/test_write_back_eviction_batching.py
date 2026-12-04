@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[record_submission] regions=1 dossier=replant/test_registered_unit_mem_cache_test_write_back_eviction_batching.py.ours-dropped.txt (1672B)
 """Write-back device eviction: one wait per batch of copies.
 
 Drives a real UnifiedRadixCache (both tree cores) on CPU with a fake

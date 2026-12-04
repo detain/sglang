@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[_FakeWork|__init__|wait|_Holder|TestPPSyncDrain] regions=1,2 dossier=replant/test_registered_unit_mem_cache_test_hicache_pp_sync_drain.py.ours-dropped.txt (3768B)
 """Unit tests for HiCache PP synchronization."""
 
 import unittest

@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[TestVerifyIntermediateStateIndices|test_padding_rows_use_reserved_scratch_row] regions=1 dossier=replant/test_registered_unit_spec_test_ngram_mamba_verify_update.py.ours-dropped.txt (2844B)
 import unittest
 from unittest.mock import MagicMock, patch
 

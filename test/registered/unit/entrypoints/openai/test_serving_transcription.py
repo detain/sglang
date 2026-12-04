@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[1-hunks] regions=1 dossier=replant/test_registered_unit_entrypoints_openai_test_serving_transcription.py.ours-dropped.txt (1119B)
 """Unit tests for OpenAIServingTranscription's streaming fused-autodetect path.
 
 Exercises the streaming handler: buffer deltas until the forced-prefix

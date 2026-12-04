@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[1-hunks] regions=1 dossier=replant/test_registered_unit_lora_test_mem_pool_ep_unit.py.ours-dropped.txt (1344B)
 """Unit tests for LoRAMemoryPool's MoE expert-parallel (EP) handling.
 
 Covers the behaviour whose failure would be silent: deterministic slot/LRU
@@ -57,7 +56,14 @@ with mock.patch.dict(
     from sglang.srt.lora.mem_pool import (
         EMPTY_SLOT,
         LoRAMemoryPool,
+        _moe_runner_keeps_global_expert_ids,
     )
+
+import sglang.srt.layers.moe.utils as moe_utils
+from sglang.srt.layers.moe.moe_runner.base import MoeRunnerConfig
+from sglang.srt.layers.moe.token_dispatcher import standard as standard_dispatcher
+from sglang.srt.layers.moe.utils import MoeRunnerBackend
+from sglang.srt.runtime_context import get_parallel
 
 
 class _IdentityMoeSlices:
@@ -571,6 +577,77 @@ class TestMaxRankSpacedDenseLoad(unittest.TestCase):
         expected_b[:, :r] = qkv_b
         torch.testing.assert_close(pool.A_buffer["qkv_proj"][0][0], expected_a)
         torch.testing.assert_close(pool.B_buffer["qkv_proj"][0][0], expected_b)
+
+
+class TestModuleLevelHelpers(unittest.TestCase):
+    """The pool's `_moe_runner_keeps_global_expert_ids` must agree with
+    `StandardDispatcher` on which runners keep global expert ids: a runner on
+    one list but not the other keys the LoRA buffers by the wrong expert ids
+    under EP, with no error."""
+
+    def test_real_backend_predicates_match_supported_id_contracts(self):
+        dispatcher_global_ids = {
+            MoeRunnerBackend.FLASHINFER_TRTLLM,
+            MoeRunnerBackend.EXPERIMENTAL_SGL_TRTLLM,
+            MoeRunnerBackend.FLASHINFER_TRTLLM_ROUTED,
+            MoeRunnerBackend.FLASHINFER_CUTLASS,
+            MoeRunnerBackend.FLASHINFER_MXFP4,
+            MoeRunnerBackend.FLASHINFER_CUTEDSL,
+            MoeRunnerBackend.FLASHINFER_MEGAMOE,
+            MoeRunnerBackend.HPC_OPS,
+            # Entry 247: the b12x route translates global ids through its own
+            # per-call expert_map, so the dispatcher must keep them global.
+            # The pre-merge battery's documented 1F was this arm missing here.
+            MoeRunnerBackend.FLASHINFER_B12X_W4A16,
+        }
+        # Neither megamoe (no LoRA runner) nor b12x (no LoRA path) is in the
+        # LoRA pool's global-id contract.
+        lora_global_ids = dispatcher_global_ids - {
+            MoeRunnerBackend.FLASHINFER_MEGAMOE,
+            MoeRunnerBackend.FLASHINFER_B12X_W4A16,
+        }
+        for backend in MoeRunnerBackend:
+            config = MoeRunnerConfig(
+                num_experts=8,
+                num_local_experts=2,
+                num_fused_shared_experts=0,
+                top_k=2,
+                runner_backend=backend,
+            )
+            with (
+                self.subTest(backend=backend.value),
+                mock.patch.object(
+                    standard_dispatcher, "get_moe_runner_backend", return_value=backend
+                ),
+                mock.patch.object(
+                    moe_utils, "get_moe_runner_backend", return_value=backend
+                ),
+                # EP rank 1 of 4 under `--tp 4 --ep 4`, stated as a whole
+                # layout so the topology check sees a consistent one.
+                get_parallel().override(
+                    tp_size=4,
+                    tp_rank=1,
+                    attn_tp_size=4,
+                    attn_tp_rank=1,
+                    attn_dp_size=1,
+                    attn_dp_rank=0,
+                    attn_cp_size=1,
+                    attn_cp_rank=0,
+                    moe_tp_size=1,
+                    moe_ep_size=4,
+                    moe_ep_rank=1,
+                    moe_dp_size=1,
+                ),
+            ):
+                dispatcher = standard_dispatcher.StandardDispatcher(config)
+                self.assertEqual(
+                    dispatcher.skip_local_expert_mapping,
+                    backend in dispatcher_global_ids,
+                )
+                self.assertEqual(
+                    _moe_runner_keeps_global_expert_ids(),
+                    backend in lora_global_ids,
+                )
 
 
 if __name__ == "__main__":

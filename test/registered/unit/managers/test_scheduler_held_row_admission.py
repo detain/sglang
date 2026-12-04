@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[add_chunked_req] regions=1 dossier=replant/test_registered_unit_managers_test_scheduler_held_row_admission.py.ours-dropped.txt (1375B)
 """A request that already holds a req_to_token row is not counted twice at admission (#38118, #35537),
 a parked chunked request lets no one be admitted ahead of it, and the shortest-prefill-first
 load scaling reaches admission."""

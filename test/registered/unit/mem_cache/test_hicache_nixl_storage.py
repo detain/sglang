@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[1-hunks] regions=1 dossier=replant/test_registered_unit_mem_cache_test_hicache_nixl_storage.py.ours-dropped.txt (852B)
 """Unit tests for the NIXL HiCache storage backend -- no server, no model loading."""
 
 from sglang.test.ci.ci_register import register_amd_ci, register_cuda_ci
@@ -25,7 +24,13 @@ from unittest import mock
 import pytest
 import torch
 
-from sglang.srt.mem_cache.device_pool_info import IndexKeyBufferInfo, IndexKeyLayout
+# merge-#7 B2 re-home (fork hunk): HiCacheNixl imports nixl._api at module
+# scope; absent (non-NIXL) hosts must skip collection, not error out of it.
+pytest.importorskip(
+    "nixl", reason="NIXL HiCache storage backend requires the nixl package"
+)
+
+from sglang.srt.mem_cache.device_pool_info import IndexKeyBufferInfo, IndexKeyLayout  # noqa: E402
 from sglang.srt.mem_cache.hicache_storage import (
     HiCacheStorageConfig,
     PoolName,

@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[test_explicit_budget_includes_declared_indexer_and_packed_draft|dummy_kv_host|dummy_indexer_host|dummy_mamba_host|_get_allocator_type] regions=2,3,4 dossier=replant/test_registered_unit_mem_cache_test_hybrid_pool_assembler.py.ours-dropped.txt (19939B)
 """Unit tests for hybrid HiCache pool assembly."""
 
 import math
@@ -12,7 +11,13 @@ from unittest.mock import MagicMock, patch
 import msgspec
 import torch
 
+from sglang.srt.configs.inkling import (
+    InklingConvCacheParams,
+    InklingConvStateShape,
+    InklingStateDType,
+)
 from sglang.srt.mem_cache.base_prefix_cache import CacheRequestHandle
+from sglang.srt.mem_cache.device_pool_info import DevicePoolInfo, MambaStateBufferInfo
 from sglang.srt.mem_cache.hicache_storage import (
     PoolHitPolicy,
     PoolName,
@@ -30,7 +35,10 @@ from sglang.srt.mem_cache.hybrid_cache.hybrid_pool_assembler import (
     StackBuildResult,
     _check_device_pools_present,
     _KvStrategy,
+    _log_mamba_host_coverage,
+    _mamba_host_bytes_per_slot,
     _require_single_row_dsv4_swa_pages,
+    _resolve_hicache_mamba_split,
     build_host_pool_group,
     build_hybrid_swa_group,
     build_pool_entry,
@@ -44,6 +52,7 @@ from sglang.srt.mem_cache.layout.fused_draft import (
 )
 from sglang.srt.mem_cache.memory_pool import (
     DSATokenToKVPool,
+    MambaPool,
 )
 from sglang.srt.mem_cache.pool_host import HostPoolGroup, PoolEntry
 from sglang.srt.mem_cache.pool_host import dsa as pool_host_dsa
@@ -1074,6 +1083,459 @@ class TestMtpMhaPhysicalConstruction(CustomTestCase):
                     for host in allocated:
                         host.destroy()
                     allocated.clear()
+
+
+# merge-#7 B2 re-home: the window's rewrite of this file dropped the fork's
+# hicache-size/Mamba-knob families (entry-314/merge-#6 B2 lineage) and its
+# declared-indexer budget case; every seam they probe is verified live in the
+# merged assembler. Upstream's sibling cases in these classes are NOT restored
+# (B4-audit precedent: byte-identical upstream content stays pruned).
+class TestHybridMambaDeclaredIndexer(CustomTestCase):
+    """hybrid Mamba + DSA reuses the target's indexer declaration: the KV/Mamba
+    stack gains an INDEXER entry whose mirror and layer mapping cover only the
+    DSA layers that own index buffers."""
+
+    def setUp(self):
+        # Structural CPU tests allocate pageable memory, without CUDA registration.
+        self.enterContext(
+            patch.object(
+                hybrid_pool_assembler,
+                "DSAIndexerPoolHost",
+                partial(pool_host_dsa.DSAIndexerPoolHost, pin_memory=False),
+            )
+        )
+
+    def test_explicit_budget_includes_declared_indexer_and_packed_draft(self):
+        from sglang.srt.mem_cache.pool_host.mla import (
+            MLAHostAllocation,
+            MLATokenToKVPoolHost,
+        )
+
+        # Meta buffers describe large pools without allocating memory.
+        for page_size, skip_middle, packed, shard in (
+            (64, False, False, None),
+            (64, True, True, None),
+            (256, True, True, None),
+            (64, True, True, (0, 2)),
+            (64, True, True, (1, 2)),
+        ):
+            with self.subTest(
+                page_size=page_size, skip=skip_middle, packed=packed, shard=shard
+            ):
+                kv_pool = _dsa_pool_stub(layer_num=3, size=256000, shard=shard)
+                kv_pool.skip_topk_layers = [False, skip_middle, False]
+                kv_pool.page_size = page_size
+                drafts = (_dsa_pool_stub(layer_num=1, size=128000),) if packed else ()
+                for pool in (kv_pool, *drafts):
+                    pool.page_size = page_size
+                    pool.kv_buffer = [
+                        torch.empty(
+                            (pool.size, pool.kv_cache_dim),
+                            dtype=pool.store_dtype,
+                            device="meta",
+                        )
+                        for _ in range(pool.layer_num)
+                    ]
+                    # merge-#6 B2 re-home (#48421): the indexer exposes PAGED
+                    # index pages -- one page_size x 132B row per KV page; the
+                    # row-per-64-token stub was the pre-#48421 shape and the
+                    # packed-buffer validate (host_pool_config._prepare_sidecar)
+                    # rejects it.
+                    pool.index_key_cache = SimpleNamespace(
+                        buffer=[
+                            torch.empty(
+                                (
+                                    0 if skip else pool.size // page_size,
+                                    page_size * 132,
+                                ),
+                                dtype=torch.uint8,
+                                device="meta",
+                            )
+                            for skip in pool.skip_topk_layers
+                        ]
+                    )
+                params = _target_params(drafts, page_size=page_size)
+                params.mtp_draft_mamba_pools = ()
+                params.token_to_kv_pool_allocator = SimpleNamespace(
+                    state_slots=SimpleNamespace(
+                        alloc=lambda n: None, free=lambda n: None
+                    )
+                )
+                mamba_pool = _Pool(kv_pool.get_kv_size_bytes() / 9)
+                mamba_info = DevicePoolInfo(
+                    pool_name=PoolName.MAMBA,
+                    indices_from_pool=PoolName.MAMBA,
+                    layer_ids=(1, 3),
+                    buffer_info=MambaStateBufferInfo(
+                        temporal=torch.zeros(2, 9, 4), conv=(torch.zeros(2, 9, 4),)
+                    ),
+                )
+                mamba_pool.get_device_pool_infos = lambda: (mamba_info,)
+                assigned = {}
+
+                def dummy_kv_host(**kwargs):
+                    assigned["kv"] = kwargs["host_size"]
+                    pool = kwargs["kv_pool"]
+                    drafts = kwargs["mtp_draft_device_pools"]
+                    # The real MLA host mirrors the per-rank layer share, the
+                    # same count the budget fraction takes from the device pool.
+                    layers = pool.layer_num
+                    if pool.layer_shard_enabled:
+                        layers = -(-layers // pool.layer_shard_size)
+                    width = pool.kv_cache_dim
+                    return MLATokenToKVPoolHost(
+                        MLAHostAllocation(
+                            dtype=pool.store_dtype,
+                            kv_lora_rank=pool.kv_lora_rank,
+                            qk_rope_head_dim=pool.qk_rope_head_dim,
+                            kv_cache_dim=width,
+                            size_per_token=width
+                            * pool.store_dtype.itemsize
+                            * (layers + len(drafts)),
+                            draft_layer_num=len(drafts),
+                        ),
+                        host_to_device_ratio=1,
+                        host_size=kwargs["host_size"],
+                        page_size=kwargs["page_size"],
+                        layout="page_first",
+                        pin_memory=False,
+                        device_capacity_tokens=pool.size,
+                        start_layer=pool.start_layer,
+                        end_layer=pool.end_layer,
+                        target_layer_num=layers,
+                    )
+
+                real_indexer_host = pool_host_dsa.DSAIndexerPoolHost
+
+                def dummy_indexer_host(
+                    decl, anchor_host, *, allocator_type, packed_draft_device_pools=()
+                ):
+                    return real_indexer_host(
+                        decl=decl,
+                        anchor_host=anchor_host,
+                        packed_draft_device_pools=packed_draft_device_pools,
+                        allocator_type=allocator_type,
+                        pin_memory=False,
+                        is_dummy=True,
+                    )
+
+                def dummy_mamba_host(pool, mamba_info, *, host_size, **kwargs):
+                    assigned["mamba"] = host_size
+                    return SimpleNamespace(layer_num=2, can_use_write_back_jit=False)
+
+                with (
+                    get_context().override_server_args(
+                        hicache_size=100,
+                        hicache_ratio=1,
+                        hicache_mem_layout="page_first",
+                        hicache_host_memory_mode="cache",
+                    ),
+                    patch.object(
+                        hybrid_pool_assembler, "build_kv_host_pool", dummy_kv_host
+                    ),
+                    patch.object(
+                        pool_host_dsa, "DSAIndexerPoolHost", dummy_indexer_host
+                    ),
+                    patch.object(MLATokenToKVPoolHost, "clear", return_value=None),
+                    patch.object(real_indexer_host, "clear", return_value=None),
+                    patch.object(
+                        hybrid_pool_assembler, "build_mamba_host_pool", dummy_mamba_host
+                    ),
+                    patch.object(
+                        hybrid_pool_assembler, "HybridCacheController", MagicMock()
+                    ),
+                    patch.object(
+                        hybrid_pool_assembler,
+                        "_get_allocator_type",
+                        return_value="default",
+                    ),
+                ):
+                    # merge-#6 B3 retarget: build_hybrid_mamba_stack now takes
+                    # the root pool (prepare_host_pool_config derives the
+                    # declared sidecars via _host_pool_infos) and the MLA
+                    # fraction rides _kv_budget_index_bytes(config); the fork's
+                    # decls= / use_mla= kwargs are gone.
+                    group, _, _ = hybrid_pool_assembler.build_hybrid_mamba_stack(
+                        params=params,
+                        kv_pool=kv_pool,
+                        mamba_pool=mamba_pool,
+                        full_layer_mapping={0: 0, 2: 1, 4: 2},
+                        start_layer=0,
+                        load_cache_event=None,
+                        storage_backend=None,
+                    )
+                kv = group.entry_map[PoolName.KV].host_pool
+                indexer = group.entry_map[PoolName.INDEXER].host_pool
+                combined_row = kv.size_per_token + indexer.size_per_token
+                total = kv.size * combined_row + assigned["mamba"] * 1e9
+                # merge-#6 B6 UNION-RE-ANCHOR (entries 219/317): upstream's
+                # #47714 narrowing of _kv_budget_index_bytes to KEY_ROWS
+                # ("DSA indexers sit on top") put the paged index host bytes
+                # UNACCOUNTED above --hicache-size -- 106.9 GB against this
+                # 100 GB ceiling -- disproving any "accounted elsewhere"
+                # premise. The fork's wider reservation is restored as
+                # _reserve_declared_indexer_bytes alongside the #47714 block;
+                # the ceiling contract this test pins stands UNWEAKENED.
+                # Existing host allocation rounds up by at most one page.
+                self.assertLessEqual(total, 100 * 1e9 + page_size * combined_row)
+                self.assertGreater(total, 100 * 1e9 - page_size * combined_row)
+                self.assertAlmostEqual(assigned["mamba"], 10.0)
+                self.assertLess(assigned["kv"], 90.0)
+
+
+class TestDevicePoolPlanning(CustomTestCase):
+    def test_rejects_invalid_sources_and_duplicate_names_before_allocation(self):
+        pool = _dsa_pool_stub(layer_num=2)
+        kv, indexer = pool.get_device_pool_infos()
+        cases = (
+            (
+                (
+                    kv,
+                    msgspec.structs.replace(
+                        indexer, indices_from_pool=PoolName.INDEXER
+                    ),
+                ),
+                "indices_from_pool",
+            ),
+            ((indexer,), "primary KV"),
+            ((kv, indexer, indexer), "duplicate"),
+        )
+        for infos, error in cases:
+            with self.subTest(error=error):
+                pool.get_device_pool_infos = lambda: infos
+                with self.assertRaisesRegex(ValueError, error):
+                    prepare_host_pool_config(
+                        root=pool,
+                        full_layer_mapping={0: 0, 1: 1},
+                        transfer_layer_id_max=2,
+                        transfer_page_size=64,
+                    )
+
+
+class TestHostPoolPreflight(CustomTestCase):
+    """Malformed device inputs must fail before reserving host memory."""
+
+
+
+class _Pool:
+    def __init__(self, kv_bytes):
+        self._kv_bytes = kv_bytes
+        # merge-#6 B2 re-home (#48421): _split_hicache_size prices device
+        # pools through the host_capacity_bytes attribute every real device
+        # pool carries (memory_pool.py); None means "no host cap, fall back
+        # to the device bytes" -- the read stays identical for this stub.
+        self.host_capacity_bytes = None
+
+    def get_kv_size_bytes(self):
+        return self._kv_bytes
+
+
+class _DevicePool(_Pool):
+    def __init__(self, kv_bytes, size):
+        super().__init__(kv_bytes)
+        self.size = size
+
+
+def _fake_mamba_pool(*, slots, layers, conv_shapes, temporal_shape, itemsize):
+    """A device MambaPool as MambaPoolHost.get_size_per_token reads it."""
+    dtype = SimpleNamespace(itemsize=itemsize)
+    cache = SimpleNamespace(
+        conv=[
+            SimpleNamespace(shape=(layers, slots) + shape, dtype=dtype)
+            for shape in conv_shapes
+        ],
+        temporal=SimpleNamespace(shape=(layers, slots) + temporal_shape, dtype=dtype),
+    )
+    per_slot = (
+        sum(math.prod(conv.shape[2:]) * conv.dtype.itemsize for conv in cache.conv)
+        + math.prod(cache.temporal.shape[2:]) * cache.temporal.dtype.itemsize
+    ) * layers
+    pool = _DevicePool(slots * per_slot, slots)
+    pool.mamba_cache = cache
+    cache.extra_checkpoint_buffers = ()
+    pool.get_device_pool_infos = lambda: (SimpleNamespace(buffer_info=cache),)
+    pool.num_mamba_layers = layers
+    return pool
+
+
+def _glm_mamba_pool(slots=160):
+    # GLM-5.3-Flash KDA checkpoint: 35 layers x (36,864 B conv + 524,288 B ssm).
+    return _fake_mamba_pool(
+        slots=slots,
+        layers=35,
+        conv_shapes=((4, 4608),),
+        temporal_shape=(16, 128, 128),
+        itemsize=2,
+    )
+
+
+class TestHicacheMambaSizeKnob(CustomTestCase):
+    """--hicache-mamba-size-gb resolved in the assembler against fake device pools."""
+
+    def _publish(self, **overrides):
+        from sglang.srt.runtime_context import publish, reset_context
+        from sglang.srt.server_args import ServerArgs
+
+        publish(ServerArgs(model_path="dummy", **overrides), role="scheduler")
+        self.addCleanup(reset_context)
+
+    def test_bytes_per_slot_mirrors_mamba_pool_host(self):
+        self.assertEqual(_mamba_host_bytes_per_slot(_glm_mamba_pool()), 19_640_320)
+
+    def test_bytes_per_slot_include_packed_draft_and_side_states(self):
+        def pool(layers):
+            return _fake_mamba_pool(
+                slots=8,
+                layers=layers,
+                conv_shapes=((2,),),
+                temporal_shape=(4,),
+                itemsize=2,
+            )
+
+        target, draft = pool(2), pool(1)
+        target.mamba_cache.extra_checkpoint_buffers = (torch.zeros(8, 3),)
+        draft.mamba_cache.extra_checkpoint_buffers = (
+            torch.zeros(8, 2, dtype=torch.int64),
+        )
+        self.assertEqual(_mamba_host_bytes_per_slot(target), 36)
+        self.assertEqual(_mamba_host_bytes_per_slot(target, (draft,)), 64)
+
+    def test_explicit_gigabytes_take_the_remainder_from_kv(self):
+        self._publish(hicache_size=32)
+        kv_pool = _DevicePool(7_920 * 1_114_112, 1_114_112)  # 7,920 B per token
+        params = SimpleNamespace(
+            chunked_prefill_size=4096, req_to_token_pool=SimpleNamespace(size=8)
+        )
+
+        kv_shares, mamba_gb, split = _resolve_hicache_mamba_split(
+            knob=14.0, kv_pools=(kv_pool,), mamba_pool=_glm_mamba_pool(), params=params
+        )
+
+        self.assertEqual(kv_shares, (18.0,))
+        self.assertEqual(mamba_gb, 14.0)
+        self.assertEqual(split.mode, "explicit")
+        self.assertEqual(split.slots, int(14e9 // 19_640_320))
+        self.assertGreaterEqual(split.coverage, 1.0)
+
+    def test_auto_keeps_kv_pools_proportional_among_themselves(self):
+        self._publish(hicache_size=32)
+        full_kv_pool = _DevicePool(3 * 10**9, 1_000_000)
+        swa_kv_pool = _DevicePool(1 * 10**9, 1_000_000)
+        params = SimpleNamespace(
+            chunked_prefill_size=4096, req_to_token_pool=SimpleNamespace(size=4)
+        )
+
+        kv_shares, mamba_gb, split = _resolve_hicache_mamba_split(
+            knob="auto",
+            kv_pools=(full_kv_pool, swa_kv_pool),
+            mamba_pool=_glm_mamba_pool(),
+            params=params,
+        )
+
+        self.assertEqual(split.mode, "auto")
+        self.assertAlmostEqual(kv_shares[0], 3 * kv_shares[1])
+        self.assertAlmostEqual(sum(kv_shares) + mamba_gb, 32.0)
+        self.assertGreaterEqual(split.coverage, 1.0)
+        self.assertGreaterEqual(split.slots, math.ceil(split.kv_tokens / 4096) + 4 * 4)
+
+
+class TestMambaHostCoverageLine(CustomTestCase):
+    """The boot line is informational: mocks skip it, real sizes log it."""
+
+    _LOGGER = "sglang.srt.mem_cache.hybrid_cache.hybrid_pool_assembler"
+
+    def _publish(self, **overrides):
+        from sglang.srt.runtime_context import publish, reset_context
+        from sglang.srt.server_args import ServerArgs
+
+        publish(ServerArgs(model_path="dummy", **overrides), role="scheduler")
+        self.addCleanup(reset_context)
+
+    def test_mock_params_and_pools_skip_the_line(self):
+        # Assembly under MagicMock params and a patched MambaPoolHost: no
+        # TypeError, no line.
+        with self.assertNoLogs(self._LOGGER, level="INFO"):
+            _log_mamba_host_coverage(
+                kv_host_pool=MagicMock(),
+                mamba_host_pool=MagicMock(),
+                params=MagicMock(),
+                split=None,
+            )
+
+    def test_real_sizes_log_the_production_line(self):
+        self._publish(hicache_size=32)
+        params = SimpleNamespace(
+            chunked_prefill_size=4096, req_to_token_pool=SimpleNamespace(size=8)
+        )
+        with self.assertLogs(self._LOGGER, level="WARNING") as logs:
+            _log_mamba_host_coverage(
+                kv_host_pool=SimpleNamespace(size=2_680_896),
+                mamba_host_pool=SimpleNamespace(size=565),
+                params=params,
+                split=None,
+            )
+        # The GLM-5.3-Flash TP4 boot line at the default split.
+        self.assertEqual(len(logs.records), 1)
+        self.assertIn(
+            "HiCache host split (proportional): host mamba slots 565 cover "
+            "2183168 tokens at one checkpoint per 4096-token chunk; KV host "
+            "tier 2680896 tokens (coverage 82%)",
+            logs.output[0],
+        )
+        self.assertIn("--hicache-mamba-size-gb", logs.output[0])
+
+
+class TestBuildPoolEntryCallSites(CustomTestCase):
+    """`build_pool_entry` is keyword-only; a stale kwarg name only fails at runtime.
+
+    The QSA indexer and QSA draft sidecars need a GPU to reach, so guard their
+    call sites statically instead.
+    """
+
+    def test_every_call_site_uses_signature_keywords(self):
+        import ast
+        import inspect
+
+        allowed = set(inspect.signature(build_pool_entry).parameters)
+        source = inspect.getsource(hybrid_pool_assembler)
+        tree = ast.parse(source)
+        offenders = []
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            if not (isinstance(func, ast.Name) and func.id == "build_pool_entry"):
+                continue
+            self.assertEqual(node.args, [], "build_pool_entry is keyword-only")
+            for kw in node.keywords:
+                if kw.arg is not None and kw.arg not in allowed:
+                    offenders.append((node.lineno, kw.arg))
+        self.assertEqual(offenders, [], f"unknown kwargs; expected one of {allowed}")
+
+
+class TestMambaHostShare(CustomTestCase):
+    def test_host_capacity_excludes_speculative_scratch(self):
+        """Spec verify scratch is device-only; counting it inflated the Mamba host share."""
+        pool = MambaPool(
+            size=8,
+            spec_state_size=8,
+            cache_params=InklingConvCacheParams(
+                shape=InklingConvStateShape(conv=[(2, 2)], temporal=(2, 2, 2)),
+                layers=[0],
+                dtype=InklingStateDType(conv=torch.float32, temporal=torch.float32),
+            ),
+            mamba_layer_ids=[0],
+            speculative_num_draft_tokens=4,
+            device="cpu",
+        )
+
+        self.assertEqual(
+            pool.host_capacity_bytes,
+            pool.mamba_cache.conv[0].nbytes + pool.mamba_cache.temporal.nbytes,
+        )
+        self.assertLess(pool.host_capacity_bytes, pool.get_kv_size_bytes())
+
+
 
 
 class TestHostLoadEvictsTheTargetWindowOnly(CustomTestCase):

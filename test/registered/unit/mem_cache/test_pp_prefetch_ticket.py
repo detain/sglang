@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[attach_storage_backend] regions=1,2 dossier=replant/test_registered_unit_mem_cache_test_pp_prefetch_ticket.py.ours-dropped.txt (7348B)
 """CPU regressions for PP ticket ordering, admission, and buffer ownership."""
 
 import pickle
