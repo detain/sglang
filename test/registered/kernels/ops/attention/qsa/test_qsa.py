@@ -1,4 +1,3 @@
-# TODO(merge7): entry=314 zone=b2 dropped-fork[test_verify_rows_never_overwrite_a_pending_group|test_qsa_write_plan_tracks_group_crossing_extend_prefix|test_qsa_write_plan_cross_rows_skip_rows_without_entries|test_qsa_write_plan_cross_rows_cover_every_straddling_entry|test_qsa_write_plan_mixed_chunk_decode_tails] regions=2 dossier=replant/test_registered_kernels_ops_attention_qsa_test_qsa.py.ours-dropped.txt (77534B)
 import argparse
 import os
 import socket
@@ -1810,13 +1809,24 @@ def test_qsa_glue_fetches_indexer_metadata_without_model_unwrap():
 
 
 def test_qsa_draft_extend_backend_decision_follows_profile():
+    from sglang.srt.layers.attention.qsa.cache_sharding import (
+        get_qsa_cache_sharding_runtime,
+    )
     from sglang.srt.layers.attention.qsa.config import parse_qsa_profile
     from sglang.srt.speculative.draft_utils import DraftBackendFactory
+    from sglang.test.test_utils import published_topology
 
     def factory(config):
         runner = SimpleNamespace(
             model_config=SimpleNamespace(hf_config=config),
             draft_attention_backend=None,
+            token_to_kv_pool=SimpleNamespace(
+                qsa_compress_ratio=config.indexer_compress_ratio,
+                # The fork backend cross-checks the pool's construction
+                # contract; carry the same unsharded runtime the backend
+                # resolves from the published topology.
+                cache_sharding_runtime=get_qsa_cache_sharding_runtime(),
+            ),
         )
         return DraftBackendFactory(
             draft_model_runner=runner,
@@ -1825,8 +1835,12 @@ def test_qsa_draft_extend_backend_decision_follows_profile():
             qsa_profile=parse_qsa_profile(config),
         )
 
-    compressed = factory(_compressed_config_namespace())
-    backend = compressed.create_draft_extend_backend()
+    # The draft-extend width guard reads the published spec bag; serve the
+    # decision from a WORLD-zero test topology (unset draft capacity reads
+    # as width 1, inside every ratio under test).
+    with published_topology():
+        compressed = factory(_compressed_config_namespace())
+        backend = compressed.create_draft_extend_backend()
     assert isinstance(backend, QwenSparseAttnBackend)
     assert backend.runner is compressed.draft_model_runner
     assert backend.decode_attention_backend_str == "qsa"
@@ -2708,6 +2722,7 @@ def test_qsa_extend_rows_take_the_host_lens_without_a_sync():
     assert torch.equal(short, want)
 
 
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs CUDA")
 def test_qsa_mtp_extend_capture_seeds_last_rows_without_a_sync():
     from sglang.srt.layers.attention.qwen_sparse_attn_backend import (
         QSAMTPSharedSparseIndices,

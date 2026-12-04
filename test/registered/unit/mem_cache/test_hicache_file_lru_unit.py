@@ -346,6 +346,24 @@ class TestCapBasedEviction(HiCacheFileLRUTestBase):
         self.assertEqual(len(b._evictor._lru), 0)
         self.assertFalse(b.exists("a"))
 
+    def test_failed_unlinks_are_bounded_per_pass(self):
+        # A cache directory that refuses every unlink must not cost one
+        # attempt (and one warning) per tracked file while holding the lock.
+        # #42488 follow-up (c2a115406f); re-homed from upstream's
+        # TestEvictionReadiness class, which the merge left in the b2
+        # dropped-fork dossier -- this file's cap-eviction home is
+        # TestCapBasedEviction.
+        backend = self.make_backend(max_size="128", eviction_ratio=1.0)
+        for index in range(12):
+            self.assertTrue(backend.set(f"k{index}", _t(8)))
+
+        with mock.patch("os.remove", side_effect=PermissionError("blocked")) as remove:
+            self.assertFalse(backend.set("new", _t(64)))
+
+        self.assertEqual(remove.call_count, 8)
+        self.assertEqual(backend._evictor._total_bytes, 96)
+        self.assertEqual(len(backend._evictor._lru), 12)
+
 
 class TestScanExistingFiles(HiCacheFileLRUTestBase):
     def test_scan_seeds_lru_in_mtime_order(self):
