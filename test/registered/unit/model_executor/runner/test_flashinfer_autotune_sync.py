@@ -447,7 +447,7 @@ def _ids_seen_by_the_extend_forward(
             model_config=SimpleNamespace(vocab_size=VOCAB),
             is_generation=True,
             is_draft_worker=False,
-            req_to_token_pool=SimpleNamespace(size=EXTEND_SEQS, max_context_len=8192),
+            req_to_token_pool=SimpleNamespace(size=EXTEND_SEQS, row_width=8192),
             attn_backend=SimpleNamespace(extend_dummy_seqs_capped_by_req_pool=True),
         ),
         _alloc_dummy_decode_buffers=lambda max_bs, *, num_tokens_per_req, **kw: (

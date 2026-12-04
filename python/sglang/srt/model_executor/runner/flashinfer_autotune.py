@@ -818,7 +818,13 @@ def maybe_flashinfer_autotune_extend(
             if mr.attn_backend.extend_dummy_seqs_capped_by_req_pool
             else None
         ),
-        max_tokens_per_req=mr.req_to_token_pool.max_context_len,
+        # merge-#7 pool re-shape (upstream #53249): the row width moved from
+        # the stored max_context_len attribute to the row_width property —
+        # the req_to_token column count itself, the same number the old
+        # attribute was built from (context_len + over-allocation headroom).
+        # The dummy extend writes per_req columns per row, so the table's own
+        # width is the per-request ceiling this shape must respect.
+        max_tokens_per_req=mr.req_to_token_pool.row_width,
         token_alignment=get_parallel().attn_tp_size,
     )
     num_tokens = batch_size * per_req
