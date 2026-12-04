@@ -37,11 +37,28 @@ def _ep_layer():
     # The platform gate at the top of __init__ refuses a non-Blackwell device
     # unless marlin is selected; the failing launch was on sm_120, which is
     # Blackwell, so this mock has to say True to reach the scale branch.
-    with mock.patch.object(
-        modelopt_quant, "get_platform", return_value=SimpleNamespace(is_blackwell=True)
+    # is_sm120=False: the fork's CPU-seat auto fail-safe
+    # (entry-230 doctrine under #45520, modelopt_quant.py:2824).
+    # FORK ADAPTATION (#53287 at merge-#7 ports-2A): #45520-FINAL resolves the
+    # MoE runner ONCE per layer inside __init__ (B5 C7 per-layer reconcile),
+    # so the PR's explicit-TRITON pin must ALSO wrap construction -- on a CPU
+    # seat an un-wrapped auto resolves FLASHINFER_TRTLLM and the leftover
+    # else-branch under test is never entered.
+    with (
+        mock.patch.object(
+            modelopt_quant,
+            "get_platform",
+            return_value=SimpleNamespace(is_blackwell=True, is_sm120=False),
+        ),
+        get_flags().moe.override(
+            runner_backend=MoeRunnerBackend.TRITON, a2a_backend=MoeA2ABackend.NONE
+        ),
     ):
         method = ModelOptNvFp4FusedMoEMethod(
-            SimpleNamespace(use_per_token_activation=False)
+            # is_w4a16: the fork's W4A16 contract check right after the auto
+            # block (b12x arm, B5 C7 zone); a serialized-NVFP4 checkpoint
+            # fake is plain FP4 activations.
+            SimpleNamespace(use_per_token_activation=False, is_w4a16=False)
         )
     config = MoeRunnerConfig(is_gated=True)
     method.moe_runner_config = config
@@ -52,7 +69,15 @@ def _ep_layer():
     layer.quant_config = method.quant_config
     layer.moe_runner_config = config
     layer.scheme = None
+    # Fork field shape (B5 C7 zone): the PR-base bool _has_fused_shared is the
+    # fused-shared EXPERT COUNT on this tree (shared-expert fusion lineage).
     layer._has_fused_shared = False
+    layer.num_fused_shared_experts = 0
+    # ...and the fork's SM120 smallM gate reads the global ROUTED count
+    # (entry-231 shared-expert fusion lineage; no shared experts here).
+    # FusedMoE exposes it as a getter-only property over _num_global_routed
+    # (fused_moe_triton/layer.py:726) -- a __new__ fixture writes the backer.
+    layer._num_global_routed = NUM_EXPERTS
     layer.use_flashinfer_trtllm_moe = method.enable_flashinfer_trtllm_moe
     layer.use_presharded_weights = False
     layer.moe_ep_size = 2
