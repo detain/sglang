@@ -23,9 +23,9 @@ def _kv_pool(state_pool):
 
 def _worker(monkeypatch, draft_config, target_pool, draft_pools):
     monkeypatch.setattr(
-        spec, "get_memory", lambda: SimpleNamespace(
-            enable_hierarchical_cache=True, hicache_draft_size=0.0
-        )
+        spec,
+        "get_memory",
+        lambda: SimpleNamespace(enable_hierarchical_cache=True, hicache_draft_size=0.0),
     )
     target = SimpleNamespace(
         spec_algorithm=SpeculativeAlgorithm.EAGLE,

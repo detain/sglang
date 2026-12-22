@@ -13916,6 +13916,35 @@ WATCH LIST (re-evaluate before next sync)
       SPACE UNMOVED. py_compile clean; no tests ship with the PR (config +
       inert-path port; the matcher behavior is pinned by the §F24 probe record
       -- era gates not extended for it).
+      [8] #55713 CustomAllReduceV2 push algorithms over PCIe P2P on SM120 --
+      LANDED AS PORTED (head bbfd27bc2a, 12-05, single commit; clean --3way in
+      ALL FOUR files: configs/custom_all_reduce_v2.py +21 (SM120 push-only
+      table, 2shot_push <=2 MiB), custom_all_reduce_v2.py +55 (_pcie_push_
+      requested / _pcie_push_arch / UUID-based _peers_reachable / MIN-vote
+      _can_use_pcie_push + the max_pull_size=0 constructor arm), environ.py
+      +3 (SGLANG_ENABLE_CUSTOM_ALL_REDUCE_V2_PCIE EnvBool(False)), and the
+      PR's CPU-CI dispatch test file +126).
+      BOOT-UNCHANGED PROOFS (CPU seat): env default False and
+      _pcie_push_requested()=False at module state (offline probe on record);
+      the can_use addition runs only INSIDE CustomAllReduceV2 selection.
+      INTERLOCK AUDIT (brief §3, GPU-ARBITER-LIST §F25): the PR's UN-GATED
+      half -- the SM120 config-table row -- is read by FOUR consumers (CARv2
+      itself; vocab_gather NVLink comm; gemma4_ar_fusion; dcp push-combine):
+      all unreachable-or-inert on the served arms (no NVLink hardware on the
+      RTX PRO 6000 Max-Q hosts so the NVLink lease/comm paths never resolve;
+      the prod [AR] arm SGLANG_ENABLE_PCIE_IPC_ALLREDUCE=1 lives at the
+      "ca"->"pcie_ipc" dispatch order AFTER ca and ca on SM120 without the new
+      env fails the NVLink clique check exactly as before -- the table is only
+      consulted once CARv2 exists at all; gemma4 not served; DCP dcp_size=1/
+      attn_cp_size=1 READ FROM THE DUAL-PARSE ARM DUMPS short-circuits before
+      get_all_reduce_config). Double-own check: PcieIpcVocabGather rides the
+      flashinfer PcieIpcAllGatherWorkspace, CARv2 rides the symm_workspace
+      lease -- disjoint lifetimes, no shared buffer; both coexist.
+      BATTERIES: unit/distributed DIR 16F/172P/18S/50sub == pin 16F/18S/50sub
+      EXACT with +8P == the PR's new dispatch legs (the 16F remain the named
+      wheel-double-registration/No-CUDA class); test_custom_all_reduce_
+      dispatch.py STANDALONE 19P/0F; py_compile + import smoke clean. The real
+      PCIe push plane stays a GPU-window certification (§C13 family, line 25).
     **#43703 RESTATEMENT -- THE STANDING NET-ZERO LINE IS NOW SUPERSEDED-BY-
       ARRIVAL #49139 (dec8242245).** The original+revert PAIR history stands
       (DO NOT re-port the "missing" feature -- the warning is permanent); the
