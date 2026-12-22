@@ -2254,4 +2254,9 @@ class WanTransformer3DModel(CachableDiT, LayerwiseOffloadableModuleMixin):
 
 EntryClass = WanTransformer3DModel
 
-# TODO(merge5): re-plant entry 137,143 semantics (batch B1); fork hunks saved /tmp/opencode/merge5-dossier/replant/python__sglang__multimodal_gen__runtime__models__dits__wanvideo.py.fork-hunks.patch
+# S-MERGE5-DIFFUSION-RESIDUE (B6 @ merge-#8): entries 137/143 marker RETIRED.
+# The QKV-fusion + adaLN-temb-slice machinery the fork hunks carried is PRESENT
+# in evolved native form: _qkv_fusion_mode/_fused_qkv(+_quantized),
+# _wan_temb_table_slices/_eager_temb_table_slices, _pad_and_cat_sequence_tensors;
+# merge-#8 dropped only the SUPERSEDED phrasings of those (a6acbb9-vs-current
+# check). See B6-DISPOSITION.tsv.

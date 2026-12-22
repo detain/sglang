@@ -1066,4 +1066,9 @@ class LongCatImageTransformer2DModel(BaseDiT, LayerwiseOffloadableModuleMixin):
 
 EntryClass = LongCatImageTransformer2DModel
 
-# TODO(merge5): re-plant entry 143 semantics (batch B1); fork hunks saved /tmp/opencode/merge5-dossier/replant/python__sglang__multimodal_gen__runtime__models__dits__longcat_image.py.fork-hunks.patch
+# S-MERGE5-DIFFUSION-RESIDUE (B6 @ merge-#8): entry-143 marker RETIRED. The
+# TeaCache-era hunk this pointed at was ALREADY retired at the merge-#7 close
+# (a6acbb9 holds BaseDiT, not CachableDiT -- longcat cache hooks moved to the
+# generic residency layer); merge-#8 lost only the old joint-attn cat/split
+# phrasing, which upstream replaced natively with the text_seq_len-parameterized
+# single-stream forward (verified equivalent shape). See B6-DISPOSITION.tsv.

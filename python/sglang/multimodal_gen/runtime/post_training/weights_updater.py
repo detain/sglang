@@ -36,9 +36,16 @@ Key design decisions:
   torch.distributed.tensor are updated through distribute_tensor
   so that each shard is correctly placed on the right device mesh.
 """
-# TODO(merge8): entry=GEN zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~217 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_multimodal_gen_runtime_post_training_weights_updater.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+# MERGE-#8 B6 (marker consumed): the resolver bisected a try/finally and reverted
+# this file to PURE upstream .THEIRS (SILENT-REPAIRS row), dropping the fork's
+# ~217-line offload-residency delta. Re-planted against upstream's NEWER body:
+# the offloaded-TextEncoder materialisation (VRAM-headroom heuristic + the
+# enable_offload sync-back finally) and the named_buffers target merge. NOT
+# re-planted, with reason: the fork's isinstance-TextEncoder loader delegation
+# (superseded by upstream's per-class weight_updates_use_load_weights opt-in +
+# _update_with_module_loader, which generalises it incl. TP/fp8) and the
+# updated-name-set return + 0-weights warning (redundant: every unmatched name
+# already warns per-miss, and rollback fails loud).
 
 from __future__ import annotations
 
@@ -63,6 +70,7 @@ from sglang.multimodal_gen.runtime.layers.quantization.weight_only_fp8 import (
     validate_loaded_fp8_tensor,
 )
 from sglang.multimodal_gen.runtime.loader.utils import (
+    BYTES_PER_GB,
     _list_safetensors_files,
     get_param_names_mapping,
 )
@@ -85,6 +93,7 @@ from sglang.multimodal_gen.runtime.pipelines_core.lora.pipeline import (
     LoRAPipeline,
     stack_or_compose_fused_lora,
 )
+from sglang.multimodal_gen.runtime.platforms import current_platform
 from sglang.multimodal_gen.runtime.utils.hf_diffusers_utils import maybe_download_model
 from sglang.multimodal_gen.runtime.utils.logging_utils import init_logger
 from sglang.srt.weight_sync.tensor_bucket import (
@@ -96,6 +105,11 @@ logger = init_logger(__name__)
 _DEFAULT_TENSOR_TARGET_MODULE = "transformer"
 LORA_MERGE_WEIGHT_UPDATE_MODE = "lora_merge"
 _LORA_IPC_TARGET_MODULES = frozenset({"transformer", "transformer_2"})
+# Materialising an offloaded module for a weight update makes its full weights
+# resident. Require headroom beyond the raw size: free memory is not necessarily
+# allocatable as one contiguous block. Both values are heuristics.
+_MATERIALIZE_VRAM_MARGIN = 1.2
+_MATERIALIZE_VRAM_FLOOR_GB = 1.0
 
 
 def _get_lora_layer_dict(
@@ -388,46 +402,123 @@ def _load_weights_into_module(
         # updates must land in the load-dtype originals, not in a use's copies
         leave_use_dtype(module)
         restore_weight_snapshot(module)
-        if getattr(module, "weight_updates_use_load_weights", False):
-            _update_with_module_loader(module, weights_iter, weights_path=weights_path)
-            return
-        model_params = dict(module.named_parameters())
-        weights_iter = _iter_module_weight_updates(module, weights_iter, model_params)
-
-        offload_managers: list = []
-        if is_layerwise_offloaded_module(module):
-            offload_managers = [
-                m for m in module.layerwise_offload_managers if m.enabled
-            ]
-
-        fp8_linears = _weight_only_fp8_linears(module)
-        if fp8_linears:
-            _apply_generic_fp8_updates(
-                module,
-                list(weights_iter),
-                model_params,
-                offload_managers,
-                fp8_linears,
-            )
-            return
-
-        if offload_managers:
-            entries = list(weights_iter)
-            if any(shard_id is not None for _, _, shard_id in entries):
-                raise NotImplementedError(
-                    "Fused-parameter weight updates are not supported for "
-                    "layerwise-offloaded modules."
+        # MERGE-#8 B6 re-plant (fork, dropped by the PURE-theirs resolution):
+        # an offloaded TextEncoder's parameters are torch.empty((1,))
+        # placeholders, so BOTH the module-loader dispatch and the generic
+        # copies would write nothing real, and the CPU-buffer offload path
+        # cannot strip the "model." prefix or fuse q/k/v names. Materialise it
+        # when free VRAM has headroom (LoRAPipeline._temporarily_disable_offload
+        # uses the same mechanism); the finally below re-enables offload, which
+        # syncs the updated tensors back into the consolidated CPU buffers --
+        # without it the update is silently discarded.
+        should_disable_offload = (
+            is_layerwise_offloaded_module(module)
+            and isinstance(module, TextEncoder)
+            and _can_materialize_module(module)
+        )
+        if should_disable_offload:
+            module.disable_offload()
+        try:
+            if getattr(module, "weight_updates_use_load_weights", False):
+                _update_with_module_loader(
+                    module, weights_iter, weights_path=weights_path
                 )
-            weight_dict = {n: w for n, w, _ in entries}
-            offloaded_names: set[str] = set()
-            for manager in offload_managers:
-                offloaded_names.update(manager.update_cpu_weights(weight_dict))
-            remaining = (
-                (n, w) for n, w in weight_dict.items() if n not in offloaded_names
+                return
+            model_params = dict(module.named_parameters())
+            # MERGE-#8 B6 re-plant (fork): buffers are included alongside
+            # parameters because module state such as BatchNorm running
+            # statistics is stored on disk but absent from named_parameters().
+            # For the FLUX.2 VAE the BatchNorm is affine=False, so those buffers
+            # are the layer's entire state, and they set the scale/shift applied
+            # to every decode.
+            target_tensors = model_params | dict(module.named_buffers())
+            weights_iter = _iter_module_weight_updates(
+                module, weights_iter, target_tensors
             )
-            load_weights_into_model(remaining, model_params)
-        else:
-            load_weights_into_model(weights_iter, model_params)
+
+            offload_managers: list = []
+            if is_layerwise_offloaded_module(module):
+                offload_managers = [
+                    m for m in module.layerwise_offload_managers if m.enabled
+                ]
+
+            fp8_linears = _weight_only_fp8_linears(module)
+            if fp8_linears:
+                _apply_generic_fp8_updates(
+                    module,
+                    list(weights_iter),
+                    model_params,
+                    offload_managers,
+                    fp8_linears,
+                )
+                return
+
+            if offload_managers:
+                entries = list(weights_iter)
+                if any(shard_id is not None for _, _, shard_id in entries):
+                    raise NotImplementedError(
+                        "Fused-parameter weight updates are not supported for "
+                        "layerwise-offloaded modules."
+                    )
+                weight_dict = {n: w for n, w, _ in entries}
+                offloaded_names: set[str] = set()
+                for manager in offload_managers:
+                    offloaded_names.update(manager.update_cpu_weights(weight_dict))
+                remaining = (
+                    (n, w) for n, w in weight_dict.items() if n not in offloaded_names
+                )
+                # MERGE-#8 B6 re-plant: buffers ride the same in-place copies.
+                load_weights_into_model(remaining, target_tensors)
+            else:
+                load_weights_into_model(weights_iter, target_tensors)
+        finally:
+            # enable_offload() syncs GPU state back into the CPU buffers before
+            # re-placeholdering. Without it the update above is discarded.
+            if should_disable_offload:
+                module.enable_offload()
+
+
+def _offloaded_weight_bytes(module: torch.nn.Module) -> int:
+    return sum(
+        manager.resident_bytes
+        for manager in module.layerwise_offload_managers
+        if manager.enabled
+    )
+
+
+def _can_materialize_module(module: torch.nn.Module) -> bool:
+    """Whether this module's offloaded weights fit in free VRAM with headroom."""
+    required_gb = _offloaded_weight_bytes(module) / BYTES_PER_GB
+    needed_gb = max(
+        required_gb * _MATERIALIZE_VRAM_MARGIN,
+        required_gb + _MATERIALIZE_VRAM_FLOOR_GB,
+    )
+    try:
+        available_gb = current_platform.get_available_gpu_memory()
+    except (RuntimeError, OSError, AssertionError) as exc:
+        # No VRAM answer (driver absent on this seat, NVML cannot init, ...):
+        # the conservative branch is the same one a too-small number takes --
+        # keep the offload path instead of materialising blind.
+        logger.warning(
+            "Not materialising %s for weight update: free-VRAM probe failed (%s); "
+            "keeping the offload path.",
+            type(module).__name__,
+            exc,
+        )
+        return False
+    if available_gb < needed_gb:
+        logger.warning(
+            "Not materialising %s for weight update: needs %.2f GB (%.2f GB weights "
+            "plus headroom), only %.2f GB free. Falling back to the offload path, "
+            "which cannot strip prefixes or fuse names -- this module's weights will "
+            "be skipped.",
+            type(module).__name__,
+            needed_gb,
+            required_gb,
+            available_gb,
+        )
+        return False
+    return True
 
 
 def _update_with_module_loader(

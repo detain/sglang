@@ -2012,4 +2012,10 @@ class Flux2Transformer2DModel(CachableDiT, LayerwiseOffloadableModuleMixin):
 
 EntryClass = Flux2Transformer2DModel
 
-# TODO(merge5): re-plant entry 146,151,183 semantics (batch B1); fork hunks saved /tmp/opencode/merge5-dossier/replant/python__sglang__multimodal_gen__runtime__models__dits__flux_2.py.fork-hunks.patch
+# S-MERGE5-DIFFUSION-RESIDUE (B6 @ merge-#8): entries 146/151/183 marker
+# RETIRED. 146 (SageAttention opt-in): _supported_attention_backends carries
+# AITER_SAGE. 151 == PR #41944, MERGED upstream (327c906764) and the file
+# consumes the fused-norm helpers natively. 183 (FLUX.2 fast-path
+# revalidation): upstream generalized it into _checkpoint_uses_bfl_layout
+# (ModelOptFp4Config AND GGUF); only 2 reworded lines differ from the
+# a6acbb9 shape -- nothing functional lost. See B6-DISPOSITION.tsv.

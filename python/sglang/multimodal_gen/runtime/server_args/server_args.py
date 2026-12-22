@@ -14,7 +14,7 @@ import sys
 import tempfile
 from dataclasses import field
 from enum import Enum
-from typing import TYPE_CHECKING, Any, List, Optional
+from typing import TYPE_CHECKING, Any, List, Literal, Optional
 
 import addict
 import yaml
@@ -345,6 +345,13 @@ class ServerArgs(DisaggServerArgsMixin):
     # (see --encoder-parallel); fold shards the weights at load time, so it is
     # mutually exclusive with dp/replicate for the lifetime of the model
     encoder_parallel: str = "auto"
+    # MERGE-#8 B6 re-plant (merge-#5 entry-140 residue): the parallel
+    # executor still reads this field unconditionally when concurrency is
+    # offered (executors/parallel_executor.py `server_args.parallel_stage_execution
+    # == "auto"`); without it every such request raises AttributeError.
+    # serial preserves the established execution and VRAM behavior; auto is an
+    # opt-in overlap of stages whose component and collective contracts are safe
+    parallel_stage_execution: Literal["auto", "serial"] = "serial"
 
     hsdp_replicate_dim: int = 1
     hsdp_shard_dim: Optional[int] = None
@@ -2754,6 +2761,17 @@ class ServerArgs(DisaggServerArgsMixin):
                 "splits the batch across encoder copies inside each replica, "
                 "composing with encoder TP (best batched throughput); "
                 "`replicate` disables both. The default is `auto`."
+            ),
+        )
+        parser.add_argument(
+            # MERGE-#8 B6 re-plant (entry-140; see the field above).
+            "--parallel-stage-execution",
+            choices=["auto", "serial"],
+            default=ServerArgs.parallel_stage_execution,
+            help=(
+                "Execution policy for declared independent pipeline stages. "
+                "`serial` keeps declaration order; `auto` opt-in overlaps safe "
+                "CUDA-resident stages and can increase transient VRAM use."
             ),
         )
         parser.add_argument(

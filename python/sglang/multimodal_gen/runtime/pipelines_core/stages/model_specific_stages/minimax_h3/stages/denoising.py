@@ -1830,4 +1830,9 @@ __all__ = [
     "minimax_h3_condition_noise_aug",
 ]
 
-# TODO(merge5): re-plant entry 143 semantics (batch B1); fork hunks in /tmp/opencode/merge5-dossier/replant/python__sglang__multimodal_gen__runtime__pipelines_core__stages__model_specific_stages__minimax_h3__stages__denoising.py.fork-hunks.patch
+# S-MERGE5-DIFFUSION-RESIDUE (B6 @ merge-#8): entry-143 marker RETIRED. The
+# TeaCache arm-reset hunk is superseded: the video_target_slice machinery now
+# lives in this package's native denoise_loop.py, and the lost lines were the
+# OLD-PATH imports (utils.nvtx_pytorch_hooks -> observability, StageProfiler
+# path, component_residency_strategies -> residency.strategies), all migrated
+# in place. See B6-DISPOSITION.tsv.

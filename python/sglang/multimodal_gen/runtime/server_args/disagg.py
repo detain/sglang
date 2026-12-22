@@ -328,4 +328,8 @@ class DisaggServerArgsMixin:
         )
 
 
-# TODO(merge5): re-plant entry 139 semantics (batch B1); fork hunks saved /tmp/opencode/merge5-dossier/replant/python__sglang__multimodal_gen__runtime__server_args__disagg.py.fork-hunks.patch
+# S-MERGE5-DIFFUSION-RESIDUE (B6 @ merge-#8): entry-139 marker RETIRED. The
+# fork's pool-work-endpoint advertisement (format_tcp_endpoint("0.0.0.0", ...))
+# was superseded NATIVELY upstream: f044fe7574 disagg.py derives the same
+# endpoint through NetworkAddress(self.disagg_p2p_hostname, ...), and the
+# scheduler side refuses non-concrete hosts fail-loud. No fork loss.

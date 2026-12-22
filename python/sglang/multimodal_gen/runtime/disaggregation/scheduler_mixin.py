@@ -6,9 +6,12 @@ Extracted from scheduler.py to keep the core scheduler lean.
 All transfer, compute, and event-loop logic for disaggregated roles
 (encoder / denoiser / decoder) lives here.
 """
-# TODO(merge8): entry=GEN zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~676 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_multimodal_gen_runtime_disaggregation_scheduler_mixin.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+# MERGE-#8 B6 (marker consumed): take-upstream kept this file's structure and
+# the fork's ~676-line disagg delta auto-merged with it (verified line-wise
+# against the dossier ours-dropped artifact -- zero functional lines missing
+# after this wave); the merge-#6 cascade-repair note and the duplicated
+# broadcast_pyobj import (auto-merge artifact) are cleaned below. Independent
+# merge-#5 residue at the file tail is retired via B6-DISPOSITION.tsv.
 
 from __future__ import annotations
 
@@ -16,7 +19,6 @@ import contextlib
 import dataclasses
 import inspect
 import ipaddress
-import json
 import logging
 import queue
 import threading
@@ -78,9 +80,15 @@ from sglang.multimodal_gen.runtime.pipelines_core.diffusion_scheduler_utils impo
 from sglang.multimodal_gen.runtime.pipelines_core.request_utils import (
     expand_request_outputs,
 )
+
+# merge-#6 B1 cascade repair (stack entry 310-B1), re-planted merge-#8: the
+# fork's ``entrypoints.utils import expand_request_outputs`` line is removed --
+# upstream deleted that re-export in-window (base entrypoints/utils.py:45;
+# clean auto-merge, no marker). The canonical request_utils import above
+# supplies the name; upstream's dropped theirs region (the broadcast_pyobj
+# import) was already carried by the kept fork block.
 from sglang.multimodal_gen.runtime.platforms import current_platform
 from sglang.multimodal_gen.runtime.utils.common import get_zmq_socket
-from sglang.multimodal_gen.runtime.distributed.utils import broadcast_pyobj
 from sglang.multimodal_gen.runtime.utils.logging_utils import init_logger
 from sglang.srt.observability.trace import TraceReqContext
 from sglang.srt.utils.network import NetworkAddress
@@ -1859,4 +1867,11 @@ class SchedulerDisaggMixin:
         logger.debug("Pool %s: processed %s", self._dag_node, request_id)
 
 
-# TODO(merge5): fold upstream changes dropped for entries 139 (batch B1); upstream hunks: /tmp/opencode/merge5-dossier/replant/python__sglang__multimodal_gen__runtime__disaggregation__scheduler_mixin.py.upstream-side.patch
+# S-MERGE5-DIFFUSION-RESIDUE (B6 @ merge-#8): entry-139 marker RETIRED. The
+# upstream side this marker deferred re-entered via later merges and the
+# merge-#8 take-theirs replay: the raw-pickle receive path is superseded by the
+# safe RequestUnpickler transport, the fork's _advertised_pool_work_endpoint
+# 0.0.0.0-substitution by this file's fail-loud --disagg-p2p-hostname concrete-
+# address validation + NetworkAddress.parse, and execute_forward(return_req=True)
+# stands at its seam. Per-file ours-dropped artifact verified ZERO missing
+# functional lines this wave (see B6-DISPOSITION.tsv).

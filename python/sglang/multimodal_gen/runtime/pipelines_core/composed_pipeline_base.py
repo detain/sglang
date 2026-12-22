@@ -6,9 +6,11 @@ Base class for composed pipelines.
 
 This module defines the base class for pipelines that are composed of multiple stages.
 """
-# TODO(merge8): entry=GEN zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~289 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_multimodal_gen_runtime_pipelines_core_composed_pipeline_base.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+# MERGE-#8 B6 (marker consumed): take-upstream kept this file's structure; the
+# fork's ~289-line disagg/DAG delta auto-merged everywhere except the single
+# validate_dag_stage_coverage call at the stage-build seam (re-planted there;
+# see note). Independent merge-#5 residue below is handled by the
+# S-MERGE5-DIFFUSION-RESIDUE work in this wave -- see B6-DISPOSITION.tsv.
 
 import os
 from abc import ABC, abstractmethod
@@ -260,6 +262,10 @@ class ComposedPipelineBase(ABC):
 
         logger.info("Creating pipeline stages...")
         self.create_pipeline_stages(self.server_args)
+        # MERGE-#8 B6 re-plant: the DAG coverage assertion (entry-139 family;
+        # the method survived the merge, this sole call site was in the region
+        # that take-upstream dropped). Fail fast on plan<->stage disagreement.
+        self.validate_dag_stage_coverage(list(self.declared_stage_names))
         self._check_light_decoder_support()
         if self.deployment_plan is not None:
             expected = self.deployment_plan.roles[self.server_args.stage_role].stages
@@ -1519,4 +1525,10 @@ class ComposedPipelineBase(ABC):
         self.executor.component_residency_manager = self.component_residency_manager
 
 
-# TODO(merge5): fold upstream changes dropped here (entries 137,139,140 own this file; batch B1)
+# S-MERGE5-DIFFUSION-RESIDUE (B6 @ merge-#8): entries-137/139/140 marker
+# RETIRED. The DAG coverage machinery of 139 is re-planted above (the single
+# lost call site was consumed by this wave); the model_subfolder fallback shape
+# of that era arrived natively upstream as resolve_model_subfolder; the
+# component_residency_strategies import moved upstream to memory_managers/
+# residency/strategies (this file's MERGE-#8 GEN note records the replay). See
+# B6-DISPOSITION.tsv.

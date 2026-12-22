@@ -10,9 +10,11 @@ number.
 Only tvm-ffi's *locations* are still consumed — its headers, its shared library,
 and ``tvm_ffi.load_module`` for loading the result.
 """
-# TODO(merge8): entry=B? zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_kernels_jit_utils_compile_toolchain.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+# MERGE-#8 B6 (marker consumed): keep-fork held the toolkit-skew fail-safe trio
+# (device_compiler_path/_header_cudart_version/_warn_on_toolkit_version_skew);
+# upstream's base->theirs delta (MUSA mcc toolchain support, 31 substantive
+# added lines) is FOLDED -- only device_compiler_path was a true conflict
+# region; the rest auto-merged. Verified: zero theirs-added lines missing.
 
 from __future__ import annotations
 
@@ -207,7 +209,7 @@ def rocm_home() -> str:
 
 @cache_once
 def device_compiler_path() -> str:
-    """The nvcc/hipcc/hgcc that JIT builds actually invoke.
+    """The nvcc/hipcc/hgcc/mcc that JIT builds actually invoke.
 
     Resolved the same way tvm-ffi resolves it, so the binary the cache
     fingerprints is the binary that does the compiling.
@@ -216,6 +218,11 @@ def device_compiler_path() -> str:
         return hgcc_path()
     if is_hip_runtime():
         return os.path.join(rocm_home(), "bin", "hipcc")
+    if is_musa_runtime():
+        # MERGE-#8 B6 fold (this file's only true conflict region): upstream's
+        # MUSA mcc arm woven with the fork's CUDA toolkit-skew fail-safe kept
+        # on the nvcc path only.
+        return os.path.join(musa_home(), "bin", "mcc")
     nvcc = os.path.join(cuda_home(), "bin", "nvcc")
     _warn_on_toolkit_version_skew(nvcc)
     return nvcc

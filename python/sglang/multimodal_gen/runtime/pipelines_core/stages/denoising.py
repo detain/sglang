@@ -1614,6 +1614,20 @@ class DenoisingStage(PipelineStage):
         self, ctx: DenoisingContext, batch: Req, server_args: ServerArgs
     ) -> None:
         """Prepare scheduler state before entering the shared denoising loop."""
+        # MERGE-#8 B6 re-plant (merge-#5 entry-136 residue): temporal-skip
+        # decisions are per-request state for the LiteAttention backend; with
+        # no caller anywhere else in the tree, an unreset state bleeds from one
+        # request's calibration into the next. The backend + selection are
+        # LIVE (platforms/cuda.py, AttentionBackendEnum.LITE_ATTENTION); only
+        # this reset seam was dropped by merge-#5's conflict resolution.
+        if self.attn_backend.get_enum() == AttentionBackendEnum.LITE_ATTENTION:
+            from sglang.multimodal_gen.runtime.layers.attention.backends.lite_attn import (
+                ensure_lite_attention_registry,
+                reset_all_lite_attention_skip_states,
+            )
+
+            ensure_lite_attention_registry()
+            reset_all_lite_attention_skip_states()
         self._reset_scheduler_loop_state(ctx.scheduler)
         ctx.scheduler.set_begin_index(0)
         self._init_cfg_gate_state(ctx, batch, server_args)

@@ -1025,7 +1025,11 @@ def test_critic_offload_lookup_uses_fake_score_transformer():
         assert pipeline._has_layerwise_offload([("critic", {})])
 
 
-# TODO(merge5): re-plant entry 187,224 semantics (batch B1); fork hunks in /tmp/opencode/merge5-dossier/replant/python__sglang__multimodal_gen__test__unit__test_lora_pipeline.py.fork-hunks.patch
+# S-MERGE5-DIFFUSION-RESIDUE (B6 @ merge-#8): entries 187/224 marker RETIRED.
+# a6acbb9-vs-HEAD diff: ZERO fork lines lost -- #44770/#44204 (entry 224)
+# merged upstream (58ad0748a6/cff88d6eac) and this file's merge-cache-key /
+# unmerge-suite tests (apply-d, entry 187) ride the tree. See
+# B6-DISPOSITION.tsv.
 
 
 def test_merge_cache_key_uses_the_fingerprint_taken_at_load(tmp_path, monkeypatch):

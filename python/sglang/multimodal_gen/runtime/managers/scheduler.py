@@ -157,7 +157,17 @@ class _PendingAdmission:
     group_size: int = 1
 
 
-class Scheduler(SchedulerWarmupMixin, SchedulerPostTrainingMixin, SchedulerDisaggMixin):
+class Scheduler(
+    # MERGE-#8 B6 silent-deletion repair (MANIFEST scheduler.py row): upstream
+    # put this mixin into the base list in-window (f044fe7574), and the kept
+    # fork class line lost it -- but the mixin's methods are read
+    # unconditionally by :669/:1454/:2604 (test_request_cancel caught it on a
+    # CPU seat). Adopting upstream's shape; the fork-era import already exists.
+    Pi05SegmentSchedulerMixin,
+    SchedulerWarmupMixin,
+    SchedulerPostTrainingMixin,
+    SchedulerDisaggMixin,
+):
     """
     Runs the main event loop for the rank 0 worker.
     It listens for external requests via ZMQ and coordinates with other workers.

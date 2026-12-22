@@ -1986,4 +1986,9 @@ _UPDATE_WEIGHTS_FROM_DISK_TEST_FILE = (
 _UPDATE_WEIGHTS_MODEL_PAIR_ENV = "SGLANG_MMGEN_UPDATE_WEIGHTS_PAIR"
 _UPDATE_WEIGHTS_MODEL_PAIR_IDS = ("FLUX.2-klein-base-4B",)
 
-# TODO(merge5): re-plant entry 139 semantics (batch B1); fork hunks saved /tmp/opencode/merge5-dossier/replant/python__sglang__multimodal_gen__test__server__gpu_cases.py.fork-hunks.patch
+# S-MERGE5-DIFFUSION-RESIDUE (B6 @ merge-#8): entry-139 marker RETIRED.
+# Upstream replaced the explicit unit lists with _discover_unit_tests()
+# returning ["../unit"] on CUDA (pytest recurses -- no registry edit needed),
+# test_disagg_server stays registered, and test_nomas_parallel.py was deleted
+# upstream in-window (b92f448269, #58855). est-time keys for auto-discovered
+# files remain honored. See B6-DISPOSITION.tsv.

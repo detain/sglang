@@ -651,6 +651,10 @@ class TestMiniMaxH3CheckpointFilter(unittest.TestCase):
         encoder.layerwise_offload_managers = [
             SimpleNamespace(
                 enabled=True,
+                # the merge-#8 B6 re-plant of the offload materialisation
+                # heuristic reads this; real managers expose it (layerwise_
+                # offload.LayerwiseOffloadManager.resident_bytes)
+                resident_bytes=1024,
                 get_cpu_weight={target_name: torch.zeros(2, 2)}.get,
                 cpu_weight_is_writable=lambda name: False,
                 update_cpu_weights=update_cpu_weights,

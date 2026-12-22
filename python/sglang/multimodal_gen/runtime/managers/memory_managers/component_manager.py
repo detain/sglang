@@ -1,6 +1,9 @@
-# TODO(merge8): entry=GEN zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~88 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_multimodal_gen_runtime_managers_memory_managers_component_manager.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+# MERGE-#8 B6 (marker consumed): take-upstream kept this file's structure;
+# the fork's parallel-stage-group residency machinery (entry-era residency
+# cluster) auto-merged at the USES but its DECLARATIONS sat in the dropped
+# conflict region -- re-planted below (threading import + the two __init__
+# lines). Without them begin_use/end_use raise AttributeError on self._use_lock.
+import threading
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -214,6 +217,11 @@ class ComponentResidencyManager:
         self._active_use: ComponentUse | None = None
         self._active_use_module: nn.Module | None = None
         self._stage_shared_uses: dict[str, ComponentUse] = {}
+        # The regular component-use timeline is serialized. A parallel stage
+        # group temporarily bypasses it after verifying all components remain
+        # resident, so no module move or shared NVTX hook is needed.
+        self._use_lock = threading.RLock()
+        self._parallel_stage_group_depth = 0
         self._active_nvtx_key: tuple[str, str, str | None] | None = None
         self._nvtx_hooks_by_use_key: dict[
             tuple[str, str, str | None], tuple[int, DiffusionNvtxHooks]

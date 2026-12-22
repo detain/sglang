@@ -21,6 +21,13 @@ from sglang.multimodal_gen.runtime.distributed.parallel_state import (
 )
 from sglang.multimodal_gen.runtime.distributed.utils import broadcast_pyobj
 from sglang.multimodal_gen.runtime.managers.request_cancel import raise_if_cancelled
+# MERGE-#8 B6 silent-deletion repair: upstream MOVED this module from
+# runtime.utils to runtime.observability; the fork's kept import line still
+# named the old path, which made executors -> parallel_executor unimportable
+# (it took the cpu-suite test_request_cancel collection down with it).
+from sglang.multimodal_gen.runtime.observability.nvtx_pytorch_hooks import (
+    maybe_nvtx_range,
+)
 from sglang.multimodal_gen.runtime.pipelines_core import Req
 from sglang.multimodal_gen.runtime.pipelines_core.executors.pipeline_executor import (
     PipelineExecutor,
@@ -32,8 +39,6 @@ from sglang.multimodal_gen.runtime.pipelines_core.stages.base import (
 )
 from sglang.multimodal_gen.runtime.server_args import ServerArgs
 from sglang.multimodal_gen.runtime.utils.logging_utils import init_logger
-from sglang.multimodal_gen.runtime.utils.nvtx_pytorch_hooks import maybe_nvtx_range
-
 logger = init_logger(__name__)
 
 
