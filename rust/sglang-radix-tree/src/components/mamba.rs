@@ -449,7 +449,7 @@ impl<K: ChildKeyType> TreeComponent<K> for MambaComponent {
         // position, and stamping it would attach a later state to an earlier
         // key (sgl-project/sglang#38815, stack entry 196).
         if let Some(seqlen) = params.mamba_value_seqlen {
-            let key_token_len = params.key.atom_len() + K::IS_BIGRAM as usize;
+            let key_token_len = params.key_atom_len + K::IS_BIGRAM as usize;
             if key_token_len != seqlen {
                 return;
             }

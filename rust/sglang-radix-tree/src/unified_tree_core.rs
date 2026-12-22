@@ -222,9 +222,15 @@ pub struct InsertParams<'k, K: ChildKeyType> {
 pub struct InsertCommitParams<'a> {
     /// page-aligned atom count, retained after a cold commit moves the key
     pub aligned_key_len: usize,
+    /// full insert-key atom length, captured before the walk aligned it; the
+    /// mamba stamp guard (sgl-project/sglang#38815) needs the UNtruncated key
+    pub key_atom_len: usize,
     pub swa_evicted_seqlen: usize,
     pub swa_branching_seqlen: Option<usize>,
     pub mamba_value: Option<&'a Tensor>,
+    /// The seqlen the donated mamba value was produced at; a leaf whose key
+    /// covers a different token count is not that position (fork #38815 guard).
+    pub mamba_value_seqlen: Option<usize>,
     pub mamba_host_value: Option<&'a Tensor>,
     pub allow_missing_mamba: bool,
 }
@@ -308,6 +314,8 @@ pub(crate) struct InsertWalkState<K: ChildKeyType> {
     /// the full page-aligned insert key; a cold commit moves it into the leaf
     key: K,
     aligned_key_len: usize,
+    /// full insert-key atom length, captured before alignment (mamba stamp guard)
+    key_atom_len: usize,
     pub(crate) value: Tensor,
     namespace: KeyNamespace,
     session_id: Option<Arc<str>>,
@@ -2049,6 +2057,7 @@ impl<K: ChildKeyType> UnifiedTreeCore<K> {
             overlap_prefix_len: 0,
             key: params.key.owned_prefix(aligned_key_len),
             aligned_key_len,
+            key_atom_len: params.key.query_len(),
             value: params.value.narrow(0, 0, aligned_key_len as i64),
             namespace: params.namespace.to_owned(),
             session_id: params.session_id.map(Arc::from),
@@ -2441,9 +2450,11 @@ impl<K: ChildKeyType> UnifiedTreeCore<K> {
         result.last_device_node_id = Some(self.arena.node(target_node_id).id);
         let params = InsertCommitParams {
             aligned_key_len: state.aligned_key_len,
+            key_atom_len: state.key_atom_len,
             swa_evicted_seqlen: state.swa_evicted_seqlen,
             swa_branching_seqlen: state.swa_branching_seqlen,
             mamba_value: state.mamba_value.as_ref(),
+            mamba_value_seqlen: state.mamba_value_seqlen,
             mamba_host_value: state.mamba_host_value.as_ref(),
             allow_missing_mamba: state.allow_missing_mamba,
         };

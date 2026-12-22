@@ -627,9 +627,11 @@ fn tombstone_refill_moves_the_node_from_host_to_device_lru() {
         /* is_new_leaf = */ false,
         &InsertCommitParams {
             aligned_key_len: 1,
+            key_atom_len: 1,
             swa_evicted_seqlen: 0,
             swa_branching_seqlen: None,
             mamba_value: Some(&mamba_value),
+            mamba_value_seqlen: None,
             mamba_host_value: None,
             allow_missing_mamba: false,
         },
