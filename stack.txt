@@ -12992,6 +12992,14 @@ NEW-INTERESTING:
       #   §5 endgame: re-approach when #54413 (or its successor -- its sizing ALREADY
       #   self-reverted once) merges upstream; the merge-#8 cargo forces the REPLACE-only
       #   decision, and §2a is the audit trail for it. Re-pin the decision weekly.
+      #   [12-22 PORTS SEAT -- ENDGAME EXECUTED, weekly re-pin CLOSED: upstream merged
+      #   12-10 as fc493fa195 with the AMD-MORI reject-gate body ONLY (no sizing);
+      #   the conn.py accessory was already REPLACED by cargo in merge-#8 (tip
+      #   _send_swa_dsa_state byte-== f044) and its re-homed standalone test twin is
+      #   RETIRED (upstream's wire-file case is token-equal); the draft_utils guard is
+      #   NOT carried by f044 and RIDES ON fork-local. NO double-sizing composition:
+      #   the sole qsa_ring_size in tree is B3's clamped #55678 line, entries
+      #   285/286/287 STAND. Full ledger: the MERGE-#8 CARGO LEDGER block below.]
       # PORT-QUEUE STAGING (/tmp/opencode/ports-2026-12-03/PORT-QUEUE.md; staged AGAINST tip
       #   e34993492b, 17 PRs pre-fetched under refs/pr/* + per-PR patch dirs; ALL 17 heads
       #   matched the sweep the same day): verdict classes -- READY: 49516/50563/53059;
@@ -13711,7 +13719,7 @@ WATCH LIST (re-evaluate before next sync)
       cargo, in-base -- and the recorded error stands: brief-sha 7209db0f52
       NEVER EXISTED; do not quote it.
     ** MERGE-#8 CARGO LEDGER -- ports-wave adopt-as-cargo, dated 2026-12-22
-      (running count 1/1): ** #54948 PLE prefetch abort-drop -- upstream MERGED
+      (running count 2/2): ** #54948 PLE prefetch abort-drop -- upstream MERGED
       12-09 @ b9903537f8 (PR head 2140a11fd7); merge-#7 had PORTED it locally as
       ports-2A 8b2f15a44d + graft test 04565264a4 (entries 333/334). This seat
       re-verified per dedupe §1a AT TIP e1b443e540: Qwen4ExpPLELayer.drop_prefetch
@@ -13723,6 +13731,28 @@ WATCH LIST (re-evaluate before next sync)
       superset subsumes 04565264a4's two functional lines; B5's in-file comments
       are the citation. NEVER RE-OPEN: the next merge's parity check must cite
       THIS LEDGER before re-adding any 54948-shaped hunk.
+      #54413 REPLACE-ONLY ENDGAME per RING-DECISION §5 (executed 12-22, ports
+      seat): upstream merged 12-10 @ fc493fa195 ** AMD-MORI reject-gate ONLY **
+      -- conn.py QSA_PENDING item-length gate + the wire-file case; the PR's
+      SIZING body landed in NO form (fc493fa195 stat: 2 files; tree-wide grep
+      proves the only qsa_ring_size at tip is B3's fork-derived CLAMPED line
+      in qsa_kv_pool.py citing the #55678 audit -- entries 285/286/287 machinery
+      + B3's clamp STAND, NO double-sizing composition, RING-DECISION §5's
+      named hazard DID NOT materialize). RE-CHECK per the brief: f044's ring
+      plumbing CARRIES the conn.py accessory -- MoriKVManager._send_swa_dsa_state
+      at tip is BYTE-== f044 (the merge-#8 resolution already replaced our
+      a79c855afa hunk; single gate copy). Therefore conn.py accessory
+      RETIRED-OUTRIGHT: the re-homed standalone twin
+      test/registered/unit/disaggregation/test_54413_port_conn_pending_gate.py
+      is DELETED (the upstream case test_mori_qsa_ring_transfer_preserves_
+      request_rows at test_disaggregation_wire.py:1712 is TOKEN-EQUAL -- 194
+      tokens == 194 tokens incl. both raise-legs and the equal-width byte-exact
+      copy check; the file's own HOSTING NOTE rationale -- wire-file B2 fence --
+      dissolved when B2's merge landed it). The draft_utils accessory is NOT
+      carried by f044 (f044's create_draft_extend_backend has NO QSA guard;
+      ce7751b526/40a8afeade never reached main) -> f33b313afd's guard +
+      test_54413_port_draft_extend_width_guard.py + its test_qsa.py companion
+      legs RIDE ON as fork-local accessories, exactly the §5 replace-only rule.
     **#43703 RESTATEMENT -- THE STANDING NET-ZERO LINE IS NOW SUPERSEDED-BY-
       ARRIVAL #49139 (dec8242245).** The original+revert PAIR history stands
       (DO NOT re-port the "missing" feature -- the warning is permanent); the

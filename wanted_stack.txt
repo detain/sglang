@@ -421,6 +421,13 @@
 #     line); DROPPED-AS-CARGO (merged into the #7 window, dedupe §1a) --
 #     #48295 46aa131b7b, #48271 6299ec2608. The RING accessories rode ports-1
 #     per RING-DECISION; the #54413 SIZING hunk stays REJECTED.]
+#     [12-22 ENDGAME EXECUTED per RING-DECISION §5: #54413 merged upstream 12-10
+#     @ fc493fa195 as the AMD-MORI reject-gate ONLY -- sizing landed in NO form
+#     (285/286/287 + B3's clamp STAND, no double-sizing). conn.py gate: tip is
+#     already BYTE-== f044 (cargo replaced the port hunk in merge-#8); the
+#     re-homed standalone test twin RETIRED -- upstream's wire-file case is
+#     token-equal, its B2-fence hosting rationale dissolved at B2's merge.
+#     draft_utils guard: NOT carried by f044 -> RIDES ON fork-local. DONE.]
 # #48250  open [TODO] qsa: JIT CUDA indexer-decode scoring (H) | value: bit-exact SM120, 1.6-2.7x on 4-row NEXTN verify | friction: mqa.py/qsa_indexer.py manual merge; subsumes 46631 + most of 48251 | [12-04 LANDED ports-2B: ccd62a7cee+fca02e95d5 (legs 1+3; leg2 53a127834a NO-COMMIT superset) -- rule-greps survived, TLFIX :311; CUDA arm prod-INERT page-16, GPU parity DEBT rides BOOT-DELTA §2.6]
 # #48295  open [TODO] modelopt: block-FP8 MTP draft experts -> NVFP4 (H) | value: draft -1GB, +40K KV tokens, accept-length UNCHANGED | friction: B5 NVFP4 zone; draft re-A/B owed; port AFTER 0.7.3 adoption if it re-touches modelopt | [12-04 DROPPED-AS-CARGO: merged 11-12 @ 46aa131b7b -- arrived with merge #7; the "after 0.7.3 adoption" precondition LANDED too (Dec-1 boot, entry 335); nothing to port]
 # #48274  open [TODO] qsa: fold score scale into prefill-relative kernel (M) | value: 1.26-1.46x, bit-identical | friction: re-pin the entry-320 TLFIX pass key (InvScale)
