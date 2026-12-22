@@ -1484,9 +1484,25 @@ class Req(ReqDllmMixin):
         if self.sampling_params.ignore_eos and self.ignored_stop_token_len is not None:
             return False
 
+        # Some reasoning models emit their EOS token (e.g. Qwen im_end)
+        # mid-thinking; finishing on it truncates the reply with an empty
+        # answer (issue #24839). While the reasoning phase is still open, only
+        # user-provided stop_token_ids may finish; model eos_token_ids, the
+        # tokenizer eos and additional_stop_token_ids are suppressed.
+        # Reasoning state is advanced over the whole accepted run before this
+        # check, so a speculative run containing an EOS followed by a later
+        # think_end still finishes on the EOS (rare, accepted).
+        # merge-#8 B4 re-plant: upstream's rewrite aggregates every stop into
+        # get_stop_token_ids(); the fork's guard is restored by testing the
+        # user-provided set first and consulting the aggregate only when the
+        # model eos family is permitted. Pinned by
+        # test_eos_reasoning_guard (prod boots --reasoning-parser auto).
+        suppress_model_eos = self.require_reasoning and not self._is_reasoning_over
         stop_token_ids = self.get_stop_token_ids()
         for i, token_id in enumerate(new_accepted_tokens):
-            if token_id in stop_token_ids:
+            if token_id in (self.sampling_params.stop_token_ids or ()) or (
+                not suppress_model_eos and token_id in stop_token_ids
+            ):
                 matched_pos = len(self.output_ids) - len(new_accepted_tokens) + i
                 if self.sampling_params.ignore_eos:
                     if matched_pos + 1 <= self.sampling_params.max_new_tokens:

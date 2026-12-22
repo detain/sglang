@@ -97,6 +97,31 @@ class TestRouterRegistrationBootOrder(CustomTestCase):
             decoupled_spec_ipc_config=None,
             instance_id="m6bootfix",
         )
+        if multi:
+            # merge-#8: upstream's /v1/loads unreceived-counting has the
+            # MultiTokenizerRouter own the pushed-counts and unsent-counts
+            # shm files and the worker ATTACH to them (init_ipc_channels).
+            # This unit boots a worker with no router process, so stand in
+            # for the router's creation; the order under test is unchanged.
+            from sglang.srt.managers.load_snapshot import (
+                PushedToRanks,
+                UnsentToRanks,
+                pushed_counts_path,
+                unlink_pushed_counts,
+                unsent_counts_path,
+            )
+            from sglang.srt.runtime_context import get_parallel
+
+            n_ranks = get_parallel().num_dp_ranks
+            self.router_counts = PushedToRanks.shared(
+                pushed_counts_path(port_args.instance_id), n_ranks, create=True
+            )
+            UnsentToRanks.create_shared(
+                unsent_counts_path(port_args.instance_id),
+                n_ranks,
+                num_rows=2 * tokenizer_worker_num,
+            )
+            self.addCleanup(unlink_pushed_counts, port_args.instance_id)
         dispatched = []
         with (
             # Process-entry provenance is not in scope for a unit boot.

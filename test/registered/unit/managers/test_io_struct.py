@@ -1221,6 +1221,12 @@ class TestGenerateReqInputNormalization(CustomTestCase):
         manager.model_config = SimpleNamespace(
             vocab_size=vocab_size, joint_head_config=None, pointer_head=None
         )
+        # THEIRS TM init_model_config sets these; the __new__ kit must bind
+        # them (non-decision model defaults -- the nemotron-decision gates
+        # never open).
+        manager.is_single_token_read = False
+        manager.decision_packing_error = None
+        manager.single_read_max_input_tokens = None
         req = GenerateReqInput(
             text="Hello",
             sampling_params={},
