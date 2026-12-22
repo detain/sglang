@@ -14,3 +14,12 @@ For a hybrid Mamba/KDA model using HiCache storage with `--hicache-host-memory-m
 The policy selects existing legal node endpoints whose spans cross the interval grid, and always preserves legal prompt/request endpoints. It does not create a checkpoint exactly at each grid position. L1/L2 state capture, KV writes, state dtype and the storage format are unchanged. Both Python and Rust TreeCore support the policy.
 
 Fewer intermediate L3 snapshots can increase recomputation when a request shares a prefix ending between retained checkpoints. Tune the L3 interval separately from the state capture interval.
+
+
+## Independent draft host budget
+
+Use `--hicache-draft-size` to set additional draft KV host memory per rank in decimal GB. The default, `0`, preserves existing sizing and packing. A positive value accepts fractional GB and selects a separate host pool for one full-attention MHA/MLA draft, including a draft that would otherwise be packed with the target. Enable HiCache and a speculative draft model first. Fused drafts, SWA-only or hybrid drafts, multiple draft models, and external linkers are not supported by this option.
+
+The draft shares the target's host indices, so its page-aligned token capacity must cover the target's logical host capacity. An insufficient budget fails before allocating the draft payload. Increase `--hicache-draft-size` or reduce the target cache capacity; extra draft slots do not increase target capacity.
+
+This budget is additional to `--hicache-size`. Page alignment, indexer buffers, staging, and allocator metadata can add memory. As with an explicit target size or ratio, a positive draft size disables automatic ratio reduction through `--hicache-host-memory-fraction`.

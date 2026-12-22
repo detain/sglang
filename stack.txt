@@ -13789,6 +13789,32 @@ WATCH LIST (re-evaluate before next sync)
       constructor-bypass 297/96-file set COUNT-IDENTICAL to item-2 state (the
       PR's own 33b1055c4a constructor fix held -- zero new __new__ sites);
       ruff era-ruleset + TID251 + format CLEAN on all five files.
+      [4] #49183 draft host budget -- LANDED AS PORTED (re-anchored onto the
+      closeout tip; head 780e77fabf rebased 12-16, single functional commit;
+      3-way apply took 3 conflicts: the two docs UNION (fork rows preserved)
+      and pool_host/base.py where our cascade-graft budget helpers sit between
+      the removed-def anchors (KEEP fork block, adopt the PR's float host_size
+      signature). ENTRY-289 UNION ADAPTATION (the sweep's named hazard): with
+      --hicache-draft-size > 0 the draft host pool is funded OUTSIDE the
+      --hicache-size envelope ("additional to" per PR docs), so
+      _adjust_hicache_size_for_draft (kv_cache_builder) early-returns -- the
+      entry-289 shrink otherwise double-charges the draft; default 0 keeps the
+      entry-289 law byte-familiar (2 fork tests pin both sides, RED/GREEN on
+      the guard). field_order.py TAIL SLOT 622 appended for hicache_draft_size
+      (contract test demanded an explicit slot; if the PR merges upstream,
+      re-anchor -- note rides the file). Test-stub mirrors (B3 MED law):
+      test_hicache_mtp_state 4 get_memory stubs + test_hicache_draft_budget
+      _make_server_args gained the new field. BATTERIES: server_args 559P/0F/
+      611sub EXACT pin; spec 572P/2F/57S/433sub EXACT pin (2F = dmtp No-CUDA
+      env class); mem_cache DIR 67F/3300P/1795S/3905sub -- pin 67F EXACT,
+      +11P/+24sub == the PR's own test file (test_hicache_draft_size.py 11P/
+      24sub green standalone incl. the 2 union legs), 1795S EXACT; DUAL-PARSE
+      re-run (the queue's zero-boot-delta needle, PORTS/arm49183-{cpu,sm120}.
+      json vs the closeout base arms): 600 COMMON x2x2 VALUE-DIFF 0 -> NO
+      STOP, and hicache_draft_size lands in the NEW census (23->24, unset new
+      field -- prod flags never touch it; 9d2 resolved dump reads 0.0). serve
+      --help rc=0 with --hicache-draft-size listed; gates rc=0 x7; ruff
+      era-ruleset/TID251/format clean; constructor-bypass unchanged 297/96.
     **#43703 RESTATEMENT -- THE STANDING NET-ZERO LINE IS NOW SUPERSEDED-BY-
       ARRIVAL #49139 (dec8242245).** The original+revert PAIR history stands
       (DO NOT re-port the "missing" feature -- the warning is permanent); the
@@ -13823,6 +13849,9 @@ WATCH LIST (re-evaluate before next sync)
       #49183 -- independent draft host-memory budget (upstream generalization
         of #35875; re-plant-zone union vs entry-289; PORT-QUEUE class NEEDS-
         ADAPTATION, opt-in flag default 0 -- do NOT treat as arriving).
+        [12-22 PORTED, ports wave item [4]: opt-in --hicache-draft-size,
+        default 0 = zero boot-delta DUAL-PARSE-PROVEN; union guard against
+        the entry-289 shrink shipped with it.]
       #50956 -- expected-ABSENT at the audit (§1c, clean); OPEN, no cargo --
         the number enters the watch because the sweep surfaced it, not because
         anything landed.

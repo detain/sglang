@@ -64,6 +64,9 @@ def _make_server_args(hicache_size=4, hicache_ratio=2.0):
     return SimpleNamespace(
         hicache_size=hicache_size,
         hicache_ratio=hicache_ratio,
+        # merge-#8 ports mirror (#49183): _adjust_hicache_size_for_draft now
+        # reads the draft budget first; 0.0 = the entry-289 shrink stays armed.
+        hicache_draft_size=0.0,
     )
 
 

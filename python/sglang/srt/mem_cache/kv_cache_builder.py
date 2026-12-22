@@ -669,6 +669,14 @@ def _adjust_hicache_size_for_draft(
     Only applies in fixed-size (``hicache_size > 0``) mode; ratio mode already
     scales both pools proportionally.
     """
+    # merge-#8 PORTS union (#49183 x entry-289, 2026-12-22): with an
+    # independent draft budget (--hicache-draft-size > 0) the draft host pool
+    # is sized from THAT knob -- the PR documents it as "additional to
+    # --hicache-size", a separate full-attention MHA/MLA pool -- so the fixed
+    # envelope no longer double-charges the draft and must not be shrunk.
+    # Default 0 leaves this law exactly as entry-289 shipped it.
+    if server_args.hicache_draft_size > 0:
+        return
     if server_args.hicache_size <= 0:
         return
     if not draft_device_pools:

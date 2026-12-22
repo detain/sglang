@@ -657,6 +657,20 @@ POSITIONAL_FIELD_ORDER = (
     #                                                   the field, not the slot)
     #   5. hicache_storage_prefetch_host_capacity_wait_ms (merge-#6 B6 tail)
     #   6. hicache_mamba_l3_snapshot_interval          (merge-#7 ports-2A tail)
+    #   7. hicache_draft_size                          (merge-#8 ports: the
+    #                                                   #49183 port's field.
+    #                                                   Unlisted it lands in
+    #                                                   fields/__init__.py's
+    #                                                   rest-append -- slot
+    #                                                   622 either way -- but
+    #                                                   the contract test
+    #                                                   demands an EXPLICIT
+    #                                                   slot. If #49183 ever
+    #                                                   merges upstream,
+    #                                                   re-anchor to
+    #                                                   upstream's slot and
+    #                                                   re-verify the
+    #                                                   head==upstream law.)
     # Field types, defaults, Arg(help=) surfaces and validators are UNTOUCHED --
     # only positional slots moved, so existing positional constructor calls hold.
     "qsa_cache_sharding_size",
@@ -665,5 +679,6 @@ POSITIONAL_FIELD_ORDER = (
     "hicache_async_ready_sync",
     "hicache_storage_prefetch_host_capacity_wait_ms",
     "hicache_mamba_l3_snapshot_interval",
+    "hicache_draft_size",
 )
 # fmt: on

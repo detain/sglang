@@ -23,7 +23,9 @@ def _kv_pool(state_pool):
 
 def _worker(monkeypatch, draft_config, target_pool, draft_pools):
     monkeypatch.setattr(
-        spec, "get_memory", lambda: SimpleNamespace(enable_hierarchical_cache=True)
+        spec, "get_memory", lambda: SimpleNamespace(
+            enable_hierarchical_cache=True, hicache_draft_size=0.0
+        )
     )
     target = SimpleNamespace(
         spec_algorithm=SpeculativeAlgorithm.EAGLE,
@@ -104,6 +106,7 @@ def test_dspark_draft_swa_rows_decide_pack_eligibility(
         lambda: SimpleNamespace(
             enable_hierarchical_cache=True,
             enable_unified_cache_external_linker=False,
+            hicache_draft_size=0.0,
         ),
     )
     target_pool = _dsv4_pool_stub(544 * 128)
@@ -126,6 +129,7 @@ def test_linker_only_keeps_packed_for_differing_draft_rows(monkeypatch):
         lambda: SimpleNamespace(
             enable_hierarchical_cache=False,
             enable_unified_cache_external_linker=True,
+            hicache_draft_size=0.0,
         ),
     )
     target_pool = _dsv4_pool_stub(544 * 128)
@@ -165,7 +169,9 @@ def _dsa_draft_worker(monkeypatch, *, nextn_layers, dcp_replicated, dcp_size=4):
         spec,
         "get_memory",
         lambda: SimpleNamespace(
-            enable_hierarchical_cache=True, enable_unified_cache_external_linker=False
+            enable_hierarchical_cache=True,
+            enable_unified_cache_external_linker=False,
+            hicache_draft_size=0.0,
         ),
     )
     pool = DSATokenToKVPool.__new__(DSATokenToKVPool)
