@@ -258,15 +258,31 @@ class TestGDNExtendChunkArity(CustomTestCase):
         )
         self.assertEqual(apply_names, _forward_param_names(tree))
 
-    def test_backend_unpack_contract_is_three_tuple(self):
-        """gdn_backend.forward_extend keeps unpacking exactly
-        ``core_attn_out, last_recurrent_state, h`` from dispatcher.extend."""
+    def test_backend_unpack_contract_rehomed_through_forward_prefill(self):
+        """merge-#8 re-pin (entry-338 contract, evolved by upstream's prefill
+        refactor and re-homed by B5): dispatcher.extend still returns the
+        boot-#3 3-tuple (consumed inside GDNAttnBackend._forward_prefill),
+        which now hands forward_extend a 4-tuple (out, last, h, h_track_buf).
+        Both halves are pinned, and the old inline shape is pinned ABSENT, so
+        a future merge cannot silently re-union the arms or drop the
+        snapshot tail without tripping here."""
         backend = Path(gdn_triton_mod.__file__).parent.parent / "gdn_backend.py"
         text = backend.read_text(encoding="utf-8")
-        needle = (
-            "core_attn_out, last_recurrent_state, h = self.kernel_dispatcher.extend("
+        self.assertIn("        result = self.kernel_dispatcher.extend(\n", text)
+        self.assertIn("        return (*result, h_track_buf)\n", text)
+        self.assertIn(
+            "core_attn_out, last_recurrent_state, h, h_track_buf = self._forward_prefill(",
+            text,
         )
-        self.assertIn(needle, text)
+        self.assertNotIn(
+            "core_attn_out, last_recurrent_state, h = self.kernel_dispatcher.extend(",
+            text,
+            msg=(
+                "the inline EXTEND arm (boot-#3 era) must not reappear "
+                "alongside the _forward_prefill home -- that shape is the "
+                "union-of-call-sites class"
+            ),
+        )
 
     # ------------------------------------------------------------------
     # Site 2: TritonGDNKernel.target_verify

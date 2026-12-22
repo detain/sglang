@@ -766,11 +766,12 @@ def gdn_replayssm_compact_commit_kernel(
     base = tl.load(cache_base + replay_idx * STRIDE_CB).to(tl.int32)
     o_t = tl.arange(0, MAX_CACHE_LEN)
     # Read only the committed history. Rejected drafts past it are never
-    # loaded: a zero decay cannot cancel a non-finite record.
+    # loaded: a zero decay cannot cancel a non-finite record, and it cannot
+    # suppress NaN/Inf left in unused ring slots. (merge-#8 B5 dedupe: the
+    # fork and upstream arms each carried this one assignment + its own
+    # comment; the second verbatim re-assignment was dead idempotent debris.)
     history_mask = o_t < n_history
     phys = (base + o_t) & (MAX_CACHE_LEN - 1)
-    # Zero decay cannot suppress NaN/Inf left in unused ring slots.
-    history_mask = o_t < n_history
     o_k = tl.arange(0, K)
     o_v = i_v * BV + tl.arange(0, BV)
     mask_v = o_v < V
