@@ -1896,75 +1896,35 @@ class GDNAttnBackend(MambaAttnBackendBase):
                     g_states_buffer=g_tuple_cache,
                 )
         else:
-            # TODO(merge8): entry=B5 (GDN-arity zone). merge-#8 kept the FORK's
-            #   inline EXTEND shape here (boot-proven via prod 9b/9d) because it
-            #   carries the fork's replayssm fold + h_track_buf snapshot logic that
-            #   upstream does not know about. Upstream refactored this same body into
-            #   `self._forward_prefill(...)` returning a 4-tuple (out, last_state, h,
-            #   h_track_buf) -- that method is DEFINED (~line 1616) but ORPHANED after
-            #   this take-ours. B5 must either re-home the fold + snapshot onto
-            #   _forward_prefill and switch to the 4-tuple call, or delete the dead
-            #   method. fla/chunk.py landed byte-identical to upstream (forward params
-            #   18, apply 17+ctx -- entry-338 contract holds); run the AST arity guard.
+            # merge-#8 B5 RE-HOME (entry-338 class, boot-#4 averted): the
+            # take-ours kept the fork's inline EXTEND, but upstream's refactor
+            # moved the post-convolve `query, key, value` split INSIDE
+            # _forward_prefill (_split_eager_qkv), so the kept arm referenced
+            # variables bound only in the VERIFY arm -- a NameError on every
+            # GDN EXTEND forward (branch-local binds are invisible to F821;
+            # the family scan caught it by data-flow, not by the linter).
+            # The fork's replayssm history fold stays HERE: once per forward,
+            # before any layer reads `temporal`, and OUTSIDE the base
+            # _forward_prefill so platform overrides (hardware_backend/sail
+            # PLA path) still run after the fold. Upstream's _forward_prefill
+            # already carries the identical h_track_buf snapshot logic (plus a
+            # stricter track_ssm_h_src None guard), so behavior on the prod
+            # CUDA path is unchanged.
             if getattr(self, "_replayssm_fold_req_pool_indices", None) is not None:
-                # Once per forward (the fold covers every GDN layer), before
-                #   any layer reads `temporal`.
                 fold_gdn_replayssm_history_for_extend(
                     self.req_to_token_pool, self._replayssm_fold_req_pool_indices
                 )
                 self._replayssm_fold_req_pool_indices = None
-            if self.kernel_dispatcher.extend_kernel.defers_prefill_gates:
-                g = beta = None
-            else:
-                g, beta = self._prefill_gates(layer, a, b)
-            h_track_buf = None
-            if (
-                forward_metadata.has_mamba_track_mask
-                and forward_metadata.track_ssm_h_src.numel() > 0
-                and use_track_state_snapshot(self.kernel_dispatcher.extend_kernel)
-            ):
-                # Snapshot-capable kernels can supply just the selected FP32
-                # checkpoint instead of materializing all per-chunk states.
-                assert forward_metadata.track_chunk_idx is not None
-                h_track_buf = torch.empty(
-                    (len(cache_indices), *ssm_states.shape[1:]),
-                    dtype=torch.float32,
-                    device=ssm_states.device,
-                )
-            core_attn_out, last_recurrent_state, h = self.kernel_dispatcher.extend(
-                q=query,
-                k=key,
-                v=value,
-                g=g,
-                beta=beta,
-                ssm_states=ssm_states_contig,
-                cache_indices=state_cache_indices,
-                query_start_loc=query_start_loc,
-                state_checkpoint_cu_starts=(
-                    forward_metadata.state_checkpoint_cu_starts
-                ),
-                num_state_checkpoints=forward_metadata.num_state_checkpoints,
-                state_checkpoint_every_n_tokens=(
-                    forward_metadata.state_checkpoint_every_n_tokens
-                ),
-                a=a,
-                b=b,
-                A_log=layer.A_log,
-                dt_bias=layer.dt_bias,
-                output=kwargs.get("linear_attn_output"),
-                prefill_metadata=self.kernel_prefill_metadata,
-                layer_id=layer.layer_id,
-                extend_prefix_lens=forward_batch.extend_prefix_lens,
-                track_state=h_track_buf,
-                needs_track_state=(
-                    forward_metadata.has_mamba_track_mask
-                    and forward_metadata.track_ssm_h_src.numel() > 0
-                ),
-                track_chunk_idx=(
-                    forward_metadata.track_chunk_idx
-                    if h_track_buf is not None
-                    else None
-                ),
+            core_attn_out, last_recurrent_state, h, h_track_buf = self._forward_prefill(
+                layer,
+                forward_batch,
+                mixed_qkv,
+                a,
+                b,
+                ssm_states_contig,
+                state_cache_indices,
+                query_start_loc,
+                **kwargs,
             )
 
             if is_npu() and last_recurrent_state is not None:
