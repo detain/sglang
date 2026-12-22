@@ -1,4 +1,24 @@
-# TODO(merge8): entry=B1 resolution=keep-fork (PURE a6acbb9 file). Upstream theirs-delta to FOLD by B1 from /tmp/opencode/merge8-dossier/replant/python_sglang_srt_managers_scheduler_components_prefill_admission.py.theirs.txt. CROSS-FILE coherence with upstream-adopted callers NOT guaranteed at the merge tip (boot FORBIDDEN, merge-#7 law); integrate + battery-pin before boot.
+# TODO(merge8): entry=B4 (MANIFEST row / CENSUS zone: scheduler/prefill_admission
+#   keep-fork; the original "entry=B1" label was a mis-attribution -- this is the
+#   B4 MAMBA-ADMIT-FIX file, not the server_args wave). resolution=keep-fork (PURE
+#   a6acbb9 file). Upstream theirs-delta to FOLD by B4 from
+#   /tmp/opencode/merge8-dossier/replant/python_sglang_srt_managers_scheduler_components_prefill_admission.py.theirs.txt.
+#   CROSS-FILE coherence with upstream-adopted callers NOT guaranteed at the merge
+#   tip (boot FORBIDDEN, merge-#7 law); integrate + battery-pin before boot.
+# TODO(merge8-integrate): OWNED BY B4. :13 imports
+#   sglang.srt.managers.shortest_prefill_load, which the fork carries (created
+#   upstream-side by b959096ecf / #51957, unmodified by the fork since the
+#   c36527af51 base -- so git SILENTLY auto-resolved upstream's in-window
+#   deletion 594ec7a90a "[Refactor] scheduler: Remove load-scaled
+#   shortest-prefill-first" (#53170)). Every boot import chain that reaches this
+#   file (engine -> data_parallel_controller -> scheduler ->
+#   dllm.mixin.scheduler) raises ModuleNotFoundError: the sole
+#   FAILED in test/registered/unit/server_args (TestAccessKeyRedaction.
+#   test_startup_log_and_repr, 558P/1F/611sub at B1). NOT a positional/field-order
+#   defect (B1 dual-parse 9b2/9d2 under CPU and SM120 presets: effective-surface
+#   resolved_dict DIFF=0). B4's fold must either (a) restore the fork module and
+#   its wiring, or (b) adopt #53170's removal and re-plant the admission shape
+#   WITHOUT it -- the decision is B4's per CENSUS "THE key integrate risk".
 from __future__ import annotations
 
 import logging

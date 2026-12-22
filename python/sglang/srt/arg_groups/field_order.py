@@ -546,12 +546,11 @@ POSITIONAL_FIELD_ORDER = (
     "hicache_storage_layer_partition",
     "engram_config",
     "moe_ascend_ops_config",
-    # Fork built-ins (entries 284/288-era): declared on the dataclass like the
-    # rest; listed here so their slots are pinned, not left to extension-field
-    # append order. Merge-#5 B6 re-pin (they were the test's "2 additional
-    # elements" once upstream's own appended block grew past them).
-    "qsa_cache_sharding_size",
-    "hicache_mamba_size_gb",
+    # MERGE-#8 B1: the two entries-284/288-era fork fields that sat here
+    # (qsa_cache_sharding_size, hicache_mamba_size_gb) were re-promoted to the
+    # marked TAIL block below -- merge-#8's payload inserted upstream fields
+    # around the merge-#6/7-era tail slots, and this file's own append rule says
+    # our names must not displace upstream's slots (entry-325 pattern).
     "cp_kv_layout",
     "enable_prefill_weight_versions",
     "uocr_doc_split",
@@ -561,15 +560,12 @@ POSITIONAL_FIELD_ORDER = (
     "paged_experts_enable_disk",
     "disable_normalize_embedding",
     "log_schedule_decisions",
-    # Fork built-ins (merge-#6 B6 re-pin): fields the fork re-planted INTO the
-    # tuple's middle shifted upstream's explicit tail slots (532-536 pins +
-    # the legacy slice in test_server_args.py). Promoted to true tail slots
-    # per this file's own append rule, same order among themselves; nothing
-    # positional ever addressed them before their upstream neighbours, so
-    # only the pinned tail block shifts back.
-    "enable_linear_lossless_verify",
-    "hicache_async_ready_sync",
-    "hicache_storage_prefetch_host_capacity_wait_ms",
+    # MERGE-#8 B1: the three merge-#6-B6-era fork fields that sat here
+    # (enable_linear_lossless_verify, hicache_async_ready_sync,
+    # hicache_storage_prefetch_host_capacity_wait_ms -- entry 336's flip keeps
+    # hicache_async_ready_sync default-ON via BooleanOptionalAction, its field
+    # declaration and CLI surface untouched) moved to the TAIL block at the end
+    # of the tuple; only positional slots, never their types/defaults.
     "speculative_dspark_lm_head_dtype",
     "speculative_dflash_draft_kv_ring",
     "media_url_timeout",
@@ -618,20 +614,12 @@ POSITIONAL_FIELD_ORDER = (
     "prefill_delayer_kv_high_watermark",
     "disable_mamba_decode_tracking",
     "allowed_local_media_paths",
-    # Fork built-ins (merge-#7 ports-2A re-pin): ports commit 209d3c1954 inserted
-    # this hicache field into the tuple's MIDDLE, shifting the fork's pinned tail
-    # slots (524-528 in test_server_args.py) by one. Promoted to a true tail slot
-    # per this file's append rule -- the field's type, default (0), its Arg(help=)
-    # in fields/memory.py and the hicache_hook validator are all UNTOUCHED; only
-    # its positional slot moved, so existing positional constructor calls hold.
-    # TODO(merge8): entry=B1 (server_args positional zone). merge-#8 UNION-ed the
-    #   fork tail slot (hicache_mamba_l3_snapshot_interval, appended after the
-    #   ports-2A re-pin) with upstream's 19 new tail fields; 622 entries, no dupes.
-    #   ORDER is NOT golden yet: B1 MUST reconcile FIELD_ORDER against the merged
-    #   server_args/arg_groups dataclass declaration order and the 490 positional
-    #   pins in test/registered/unit/server_args/test_server_args.py. entry-336's
-    #   hicache_async_ready_sync survived at its slot; entry-230/325 relocation rules apply.
-    "hicache_mamba_l3_snapshot_interval",
+    # MERGE-#8 B1: the merge-#7 ports-2A tail field (hicache_mamba_l3_snapshot_-
+    #   interval -- ports commit 209d3c1954 re-pin) moved to the TAIL block at
+    #   the end of the tuple; upstream's merge-#8 payload appended 19 new fields
+    #   after it, so keeping it here would displace THEIR slots. Its type,
+    #   default (0), Arg(help=) in fields/memory.py and the hicache_hook
+    #   validator are UNTOUCHED; only the positional slot moves.
     "disaggregation_decode_radix_cache_prompt_only",
     "checkpoint_prepare_on_startup",
     "lm_head_vp_size",
@@ -651,5 +639,31 @@ POSITIONAL_FIELD_ORDER = (
     "speculative_token_map_size",
     "speculative_token_map_record",
     "speculative_token_map_record_path",
+    # MERGE-#8 B1 RECONCILED TAIL (this wave): the six fork built-ins promoted
+    # out of upstream's 540-615 slot range to the true tail, per this file's
+    # append rule and the entry-325/entry-315 relocation precedent (same fix
+    # class as merge-#6 B6-C2 and merge-#7 B6). The head of the tuple is now
+    # BYTE-IDENTICAL to upstream f044fe7574's 616-entry order, so no upstream
+    # field is displaced by our names; the fork's positional anchors stay at
+    # 94-96 (disable_attn_tp_gather / enable_p2p_check / device) and 524-528
+    # (grpc_response_timeout_secs .. enable_megamoe_for_layernorm_sp) exactly as
+    # pinned by test/registered/unit/server_args/test_server_args.py. Order among
+    # the six preserves their fork-relative declaration sequence:
+    #   1. qsa_cache_sharding_size                     (entries 284/288 era)
+    #   2. hicache_mamba_size_gb                       (entries 284/288 era)
+    #   3. enable_linear_lossless_verify               (merge-#6 B6 tail)
+    #   4. hicache_async_ready_sync                    (entry 294 ship, entry 336
+    #                                                   DEFAULT FLIP to ON rides
+    #                                                   the field, not the slot)
+    #   5. hicache_storage_prefetch_host_capacity_wait_ms (merge-#6 B6 tail)
+    #   6. hicache_mamba_l3_snapshot_interval          (merge-#7 ports-2A tail)
+    # Field types, defaults, Arg(help=) surfaces and validators are UNTOUCHED --
+    # only positional slots moved, so existing positional constructor calls hold.
+    "qsa_cache_sharding_size",
+    "hicache_mamba_size_gb",
+    "enable_linear_lossless_verify",
+    "hicache_async_ready_sync",
+    "hicache_storage_prefetch_host_capacity_wait_ms",
+    "hicache_mamba_l3_snapshot_interval",
 )
 # fmt: on
