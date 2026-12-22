@@ -254,6 +254,11 @@ class _MockTokenizerManager:
     """Minimal mock that satisfies OpenAIServingChat."""
 
     def __init__(self):
+        # merge-#8 closeout re-plant (merge-#7 B2 dropped fork line): the
+        # serving_base._preprocess offload reads
+        # tokenizer_manager.preprocess_executor.run(...) (entry 277); a mock
+        # standing in for the manager must carry it.
+        self.preprocess_executor = PreprocessExecutor()
         self.mm_processor = None
         self.model_config = Mock(is_multimodal=False, vocab_size=32000)
         self.server_args = Mock(

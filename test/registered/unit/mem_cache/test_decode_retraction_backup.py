@@ -66,6 +66,17 @@ from sglang.test.tree_slots import tree_slots_of
 register_cuda_ci(est_time=13, stage="base-b", runner_config="1-gpu-small")
 register_amd_ci(est_time=20, stage="base-b", runner_config="1-gpu-small-amd")
 
+# merge-#8 closeout re-plant (merge-#7 B3-era fork gate; the take-upstream flip
+# kept the decorated methods but dropped this definition — 10 F821s, NameError
+# at class creation on any device-less collector).
+# These fixtures build real MHATokenToKVPool buffers on device="cuda"; the
+# file is registered for CUDA CI only (register_cuda_ci above), so gating on
+# accelerator visibility loses no CPU-CI coverage.
+_requires_cuda_pool = unittest.skipUnless(
+    torch.cuda.is_available(),
+    "KV pool fixture allocates on device='cuda' (needs a visible GPU)",
+)
+
 
 class _LayoutHostPool(HostKVCache):
     """A host pool whose backups copy nothing, on a shared host layout if given."""

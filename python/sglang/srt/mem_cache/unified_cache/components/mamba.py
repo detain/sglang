@@ -974,7 +974,13 @@ class MambaComponent(TreeComponent):
         count = self._skipped_checkpoint_count
         if count == 1 or count % 1000 == 0:
             ct = self.component_type
-            allocator = self.cache.req_to_token_pool.mamba_allocator
+            # merge-#8 fold: the kv stack's RequestTable carries no mamba
+            # allocator — the state band lives on the chain allocator; the
+            # classic HybridReqToTokenPool still carries its own (entry 197
+            # shape). Read whichever the cache is wired to.
+            allocator = getattr(
+                self.cache.req_to_token_pool, "mamba_allocator", None
+            ) or getattr(self.cache.token_to_kv_pool_allocator, "mamba_allocator", None)
             logger.warning(
                 "Skipping Mamba checkpoint: no slot available after eviction "
                 "for request %s at seqlen %s (%d skipped so far). Pool: available=%d "
@@ -985,8 +991,11 @@ class MambaComponent(TreeComponent):
                 req.kv.mamba_last_track_seqlen,
                 count,
                 allocator.available_size(),
-                self.tree_core.component_evictable_size_[ct],
-                self.tree_core.component_protected_size_[ct],
+                # accessor methods exist on both tree cores (the trailing-_
+                # dict is python-core-only; the merge-#8 rust adapter exposes
+                # the call surface — closeout fix of the fork diagnostic).
+                self.tree_core.component_evictable_size(ct),
+                self.tree_core.component_protected_size(ct),
             )
 
     def _state(self):

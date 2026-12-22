@@ -18,9 +18,10 @@ Two kernels cover the token range:
 The accumulation order depends on the token count's bucket, so the logits of a token may differ in the last bits
 between batch sizes.
 """
-# TODO(merge8): entry=B? zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~108 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_kernels_ops_gemm_tlx_router_gemm.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+# merge-#8 disposition: take-upstream final. The fork's 108-line delta vs the
+# merge base was the merge-#7 CASCADE-1 format sweep (token-multiset diff vs the
+# base == 0, proven at closeout); no fork semantics. gfx950/ROCm-foreign for the
+# NVIDIA prod arms.
 
 from __future__ import annotations
 
@@ -93,7 +94,16 @@ def mfma_config(T: int, E: int, K: int):
 
 
 @triton.jit
-def gemv_tile(X, W, row, offs_n, stride_x, K: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr):
+def gemv_tile(
+    X,
+    W,
+    row,
+    offs_n,
+    stride_x,
+    K: tl.constexpr,
+    BLOCK_N: tl.constexpr,
+    BLOCK_K: tl.constexpr,
+):
     """The logits of the experts ``offs_n`` for one row: whole fp32 weight rows reduced with fp32 FMAs."""
     acc = tl.zeros([BLOCK_N], dtype=tl.float32)
     for k0 in tl.static_range(0, K, BLOCK_K):
@@ -105,8 +115,20 @@ def gemv_tile(X, W, row, offs_n, stride_x, K: tl.constexpr, BLOCK_N: tl.constexp
 
 
 @triton.jit
-def mfma_tile(X, W, rows, m_mask, offs_n, pid_k, stride_x, K: tl.constexpr, K_PER_SPLIT: tl.constexpr,
-              BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr):
+def mfma_tile(
+    X,
+    W,
+    rows,
+    m_mask,
+    offs_n,
+    pid_k,
+    stride_x,
+    K: tl.constexpr,
+    K_PER_SPLIT: tl.constexpr,
+    BLOCK_M: tl.constexpr,
+    BLOCK_N: tl.constexpr,
+    BLOCK_K: tl.constexpr,
+):
     """Split ``pid_k``'s partial logits of a row tile: three exact bf16 products per weight element on the MFMA."""
     acc = tl.zeros([BLOCK_M, BLOCK_N], dtype=tl.float32)
     for kk in range(0, K_PER_SPLIT, BLOCK_K):
@@ -128,18 +150,42 @@ def mfma_tile(X, W, rows, m_mask, offs_n, pid_k, stride_x, K: tl.constexpr, K_PE
 
 
 @triton.jit
-def _gemv_kernel(X, W, OUT, stride_x, N: tl.constexpr, K: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
-                 ROW64: tl.constexpr):
+def _gemv_kernel(
+    X,
+    W,
+    OUT,
+    stride_x,
+    N: tl.constexpr,
+    K: tl.constexpr,
+    BLOCK_N: tl.constexpr,
+    BLOCK_K: tl.constexpr,
+    ROW64: tl.constexpr,
+):
     pid_n = tl.program_id(0)
     row = tl.program_id(1).to(tl.int64) if ROW64 else tl.program_id(1)
     offs_n = pid_n * BLOCK_N + tl.arange(0, BLOCK_N)
-    tl.store(OUT + row * N + offs_n, gemv_tile(X, W, row, offs_n, stride_x, K, BLOCK_N, BLOCK_K))
+    tl.store(
+        OUT + row * N + offs_n,
+        gemv_tile(X, W, row, offs_n, stride_x, K, BLOCK_N, BLOCK_K),
+    )
 
 
 @triton.jit
-def _mfma_kernel(X, W, P, M, stride_x, N: tl.constexpr, K: tl.constexpr, K_PER_SPLIT: tl.constexpr,
-                 BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr, ROW64: tl.constexpr,
-                 ACCUM_K: tl.constexpr):
+def _mfma_kernel(
+    X,
+    W,
+    P,
+    M,
+    stride_x,
+    N: tl.constexpr,
+    K: tl.constexpr,
+    K_PER_SPLIT: tl.constexpr,
+    BLOCK_M: tl.constexpr,
+    BLOCK_N: tl.constexpr,
+    BLOCK_K: tl.constexpr,
+    ROW64: tl.constexpr,
+    ACCUM_K: tl.constexpr,
+):
     pid_n = tl.program_id(0)
     pid_k = tl.program_id(1)
     pid_m = tl.program_id(2)
@@ -151,11 +197,36 @@ def _mfma_kernel(X, W, P, M, stride_x, N: tl.constexpr, K: tl.constexpr, K_PER_S
         groups: tl.constexpr = K_PER_SPLIT // ACCUM_K
         acc = tl.zeros([BLOCK_M, BLOCK_N], dtype=tl.float32)
         for group in range(groups):
-            partial = mfma_tile(X, W, rows, m_mask, offs_n, pid_k * groups + group, stride_x, K, ACCUM_K, BLOCK_M,
-                                BLOCK_N, BLOCK_K)
+            partial = mfma_tile(
+                X,
+                W,
+                rows,
+                m_mask,
+                offs_n,
+                pid_k * groups + group,
+                stride_x,
+                K,
+                ACCUM_K,
+                BLOCK_M,
+                BLOCK_N,
+                BLOCK_K,
+            )
             acc = libdevice.add_rn(acc, partial)
     else:
-        acc = mfma_tile(X, W, rows, m_mask, offs_n, pid_k, stride_x, K, K_PER_SPLIT, BLOCK_M, BLOCK_N, BLOCK_K)
+        acc = mfma_tile(
+            X,
+            W,
+            rows,
+            m_mask,
+            offs_n,
+            pid_k,
+            stride_x,
+            K,
+            K_PER_SPLIT,
+            BLOCK_M,
+            BLOCK_N,
+            BLOCK_K,
+        )
     out_rows = (pid_k * M + rows).to(tl.int64) if ROW64 else pid_k * M + rows
     tl.store(P + out_rows[:, None] * N + offs_n[None, :], acc, mask=m_mask[:, None])
 
@@ -185,13 +256,43 @@ def router_gemm_partials(x, weight, out=None):
     if splits == 1:
         if out is None:
             out = torch.empty(T, E, device=x.device, dtype=torch.float32)
-        _mfma_kernel[grid](x, weight, out, T, x.stride(0), E, K, K, block_m, block_n, block_k, row64, 0,
-                           num_warps=num_warps, num_stages=num_stages)
+        _mfma_kernel[grid](
+            x,
+            weight,
+            out,
+            T,
+            x.stride(0),
+            E,
+            K,
+            K,
+            block_m,
+            block_n,
+            block_k,
+            row64,
+            0,
+            num_warps=num_warps,
+            num_stages=num_stages,
+        )
         return out, 1
     partials = torch.empty(splits, T, E, device=x.device, dtype=torch.float32)
     row64 = row64 or splits * T * E >= INT32_OFFSETS
-    _mfma_kernel[grid](x, weight, partials, T, x.stride(0), E, K, K // splits, block_m, block_n, block_k, row64, 0,
-                       num_warps=num_warps, num_stages=num_stages)
+    _mfma_kernel[grid](
+        x,
+        weight,
+        partials,
+        T,
+        x.stride(0),
+        E,
+        K,
+        K // splits,
+        block_m,
+        block_n,
+        block_k,
+        row64,
+        0,
+        num_warps=num_warps,
+        num_stages=num_stages,
+    )
     return partials, splits
 
 

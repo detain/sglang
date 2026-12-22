@@ -4,9 +4,6 @@ Every implementation takes this rank's ``[rows, local_width]`` slice and returns
 ``[rows, world_size * local_width]`` with the ranks' slices side by side, the
 layout ``GroupCoordinator.all_gather(dim=-1)`` produces.
 """
-# TODO(merge8): entry=B? zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_srt_distributed_device_communicators_vocab_gather.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 
 from __future__ import annotations
 
@@ -187,7 +184,9 @@ class NVLinkVocabGather(VocabGather):
     def _pull(self, local: torch.Tensor, out: torch.Tensor) -> torch.Tensor:
         from sglang.kernels.ops.communication import nvlink_comm
 
-        nvlink_comm.all_gather_pull(self.comm, local, out, out_mc_ptr=self.pull_mc_ptr)
+        nvlink_comm.all_gather_pull(
+            self.comm, self._kernel_input(local), out, out_mc_ptr=self.pull_mc_ptr
+        )
         full = _unstack(out, self.world_size)
         # the transpose copies except at one row, where it would alias the
         # shared buffer that the next call overwrites
@@ -462,14 +461,22 @@ def make_vocab_gather(
     ``prefer_pcie_ipc``), the NCCL ring otherwise. ``symm_rows`` is the row
     capacity of the NVLink gather's symmetric-memory output for slices past
     the push slot, and of the PCIe-IPC workspace; None sizes it for the
-    server's largest batch, 0 leaves those slices to NCCL."""
+    server's largest batch, 0 leaves those slices to NCCL.
+    ``push_slot_bytes`` None takes the push slot of the group's custom
+    all-reduce."""
     if group is None or group.world_size == 1:
         return LocalVocabGather()
     nccl = NcclVocabGather(group)
     if symm_rows is None:
         symm_rows = _default_symm_rows()
     lease = (
-        _nvlink_lease(group, local_width=local_width, dtype=dtype, symm_rows=symm_rows)
+        _nvlink_lease(
+            group,
+            local_width=local_width,
+            dtype=dtype,
+            symm_rows=symm_rows,
+            push_slot_bytes=push_slot_bytes,
+        )
         if prefer_nvlink
         else None
     )

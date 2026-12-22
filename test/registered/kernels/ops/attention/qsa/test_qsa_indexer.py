@@ -662,6 +662,7 @@ def test_cross_prefix_group_matches_in_chunk_compress(
     pending ring; the result must equal the same group compressed with every
     member in one chunk. A second, aligned row in the batch is unaffected."""
     from sglang.srt.layers.attention.qsa.metadata import (
+        QSA_RING_GROUPS,
         build_group_ring_slots,
         build_pending_ring_slots,
         build_rope_position_matrix,
@@ -756,6 +757,10 @@ def test_cross_prefix_group_matches_in_chunk_compress(
         sequence_lengths=seq_lens,
         logical_positions=logical,
         compress_ratio=RATIO,
+        # merge-#8 re-anchor: B5 made the extend-DUMP modulo a required kwarg
+        # (#55678/#55679 composition); this device leg threads the stride
+        # identity (ratio x the two-group floor) its FakePool rows hold.
+        ring_size=RATIO * QSA_RING_GROUPS,
         is_extend=True,
     )
     indexer.update_key_state_and_compress(
@@ -819,6 +824,9 @@ def test_verify_windows_compress_committed_keys(num_groups):
             sequence_lengths=positions + 1,
             logical_positions=positions,
             compress_ratio=RATIO,
+            # merge-#8 re-anchor (required ring_size kwarg, B5 #55679 fold):
+            # is_extend=False makes the modulo inert; stride identity anyway.
+            ring_size=RATIO * num_groups,
             is_extend=False,
             num_groups=num_groups,
         )

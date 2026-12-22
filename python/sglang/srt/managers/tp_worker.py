@@ -589,12 +589,14 @@ class TpModelWorker(BaseTpWorker):
             self.hicache_layer_transfer_counter.set_consumer(consumer_index)
 
     def get_worker_info(self):
-        # The runner already reports logical DCP capacity.
+        # merge-#8 keep-fork (the #43527 pair, re-planted at closeout): the
+        # runner already accounts for DCP and page-interleave capacity — the
+        # configurator prices allocator.size as LOGICAL (see
+        # KVCacheConfigurator.logical_token_capacity), so re-multiplying by
+        # page_interleave_shard_size here double-counts the widening.
         allocator = self.model_runner.token_to_kv_pool_allocator
         kv_shard_size = page_interleave_shard_size(allocator)
-        kv_capacity = (
-            self.model_runner.effective_logical_max_total_num_tokens * kv_shard_size
-        )
+        kv_capacity = self.model_runner.effective_logical_max_total_num_tokens
         if is_cp_sharded_padded():
             kv_capacity = from_cp_sharded(kv_capacity)
         # Not an error: a deployment that never sends max-length requests may

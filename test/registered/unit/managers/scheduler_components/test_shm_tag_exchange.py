@@ -127,15 +127,21 @@ def _sync_publishing_row_through_shm(rank: int, init_file: str) -> None:
             backend = SimpleNamespace(pending_kv_events=lambda: rank)
             cache.cache_controller.storage_backend = backend
             cache._storage_event_reducer = StorageEventReducer(2)
-            drains = []
-            cache._drain_storage_kv_events = lambda: drains.append(rank)
-            # Only rank 1 has residency events; the MIN of the column drains
-            # both. Then neither has any, and neither drains.
-            for pending in (rank, 0):
-                backend.pending_kv_events = lambda pending=pending: pending
+            # merge-#8 closeout re-anchor (the B3 [MED->integrate] row):
+            # upstream #52402 grew an event-column drain INSIDE
+            # _sync_hicache_ready_counts; this tree keeps the fork's
+            # boot-critical health-bit 5-tuple (entry 336) as the reduce
+            # contract, so the returned row carries storage_values + the
+            # health bit and the dense row width stays 9
+            # (2 acks + 4 queues + health + folded digest). The event-due
+            # MIN leg is NOT in the tree contract: with a publishing backend
+            # the residency events stay rank-local (OPERATOR CALL: re-fold
+            # #52402's sync half, or retire the publish path).
+            # The fork contract here: the exchange row FITS, both ranks
+            # publish through it (no gloo fallback), and health MINs to True.
+            for _ in range(2):
                 got = cache._sync_hicache_ready_counts()
-                assert got == (0, 1, (2, 3, 4, 5), ()), got
-            assert drains == [rank], drains
+                assert got == (0, 1, (2, 3, 4, 5), (), True), got
             exchange = cache._shm_count_exchange()
             assert exchange.width == 9, exchange.width
             assert exchange.seq == 2, f"{exchange.seq} rows went through shm, not 2"

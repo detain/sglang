@@ -1,7 +1,4 @@
 """Logical DCP capacities must agree across validation, admission and telemetry."""
-# TODO(merge8): entry=B? zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~108 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
-#   /tmp/opencode/merge8-dossier/replant/test_registered_unit_managers_test_dcp_logical_capacity.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 
 import unittest
 from types import SimpleNamespace as NS
@@ -140,6 +137,110 @@ class TestDcpLogicalCapacity(CustomTestCase):
         self.assertEqual(info[0], 64 * 3)
         self.assertEqual(info[4], 64 * 3)
         self.assertEqual(info[5], 64 * 3 - 6)
+
+    def test_configurator_to_worker_converts_capacity_once(self):
+        # merge-#8 keep-fork re-plant (the #43527 pair; take-theirs had silently
+        # dropped both this and test_scheduler_consumers_receive_logical_capacity,
+        # leaving the tp_worker double-widening regression unnoticed).
+        for dcp_size, shard_size in ((1, 1), (4, 1), (1, 4)):
+            with self.subTest(dcp_size=dcp_size, shard_size=shard_size):
+                worker = self.make_worker(dcp_size)
+                runner = worker.model_runner
+                cfg = runner.kv_cache_configurator
+                allocator = None
+                if shard_size > 1:
+                    allocator = PageInterleavePoolAllocator(
+                        size=64,
+                        physical_page_size=4,
+                        shard_size=shard_size,
+                        dtype=torch.int64,
+                        device="cpu",
+                        kvcache=None,
+                        need_sort=False,
+                    )
+                sizes = NS(
+                    max_total_num_tokens=64,
+                    max_running_requests=8,
+                    full_max_total_num_tokens=None,
+                    swa_max_total_num_tokens=None,
+                )
+                pools = NS(
+                    token_to_kv_pool_allocator=allocator,
+                    token_to_kv_pool=runner.token_to_kv_pool,
+                    req_to_token_pool=runner.req_to_token_pool,
+                    unified_memory_pool=None,
+                    # #46970x: _init_pools returns the routed StateStorage;
+                    # these non-mamba stubs carry none.
+                    state=None,
+                )
+                cfg.kv_cache_dtype = torch.float32
+                cfg.device, cfg.gpu_id = "cpu", 0
+                cfg.spec_algorithm = NS(is_none=lambda: True)
+                cfg.req_to_token_pool = runner.req_to_token_pool
+                cfg.token_to_kv_pool_allocator = allocator
+                # In-window seam: configure() now forwards the request-slot
+                # sampling pool; the server binds it after pool init, the
+                # sparse __new__ harness states it explicitly so configure()
+                # forwards instead of building one from stub shapes.
+                cfg.sampling_params_pool = NS()
+                # merge-#8 closeout re-anchor: _resolve_memory_pool_config now
+                # returns (config, sparse_kv_hbm_sizing) — the single-value form
+                # was the fork-era seam this kit was cut against.
+                with (
+                    patch.object(
+                        KVCacheConfigurator,
+                        "_resolve_memory_pool_config",
+                        return_value=(sizes, None),
+                    ),
+                    patch.object(
+                        KVCacheConfigurator, "_derive_pool_sizes", return_value=sizes
+                    ),
+                    patch.object(
+                        KVCacheConfigurator, "_init_pools", return_value=pools
+                    ),
+                    patch(
+                        "sglang.srt.mem_cache.kv_cache_configurator.get_available_gpu_memory",
+                        return_value=0,
+                    ),
+                ):
+                    result = cfg.configure(pre_model_load_memory=0)
+                self.assertEqual(result.max_total_num_tokens, 64)
+                runner.max_total_num_tokens = result.max_total_num_tokens
+                runner.token_to_kv_pool_allocator = result.token_to_kv_pool_allocator
+                logical = 64 * dcp_size * shard_size
+                self.assertEqual(runner.logical_max_total_num_tokens, logical)
+                info = TpModelWorker.get_worker_info(worker)
+                self.assertEqual(info[0], logical)
+                self.assertEqual(info[4], logical)
+
+    def test_scheduler_consumers_receive_logical_capacity(self):
+        class SchedulerState(NS):
+            def __getattr__(self, name):
+                return None
+
+        state = SchedulerState(
+            max_total_num_tokens=256,
+            tree_cache=NS(waiting_storage_span=lambda: None),
+        )
+        # init_pool_stats_observer now routes through the _observed_storage
+        # helper (in-window extraction); bind the real method onto the stub.
+        state._observed_storage = lambda: Scheduler._observed_storage(state)
+        # Pool stats observe capacity through the storage seam (#46970x); the
+        # shape's token_capacity must be the logical count, NOT re-widened.
+        with patch("sglang.srt.managers.scheduler.kv_storage_of") as storage_of:
+            Scheduler.init_pool_stats_observer(state)
+        self.assertEqual(storage_of.call_args.kwargs["shape"].token_capacity, 256)
+        # The invariant checker no longer receives a capacity kwarg (it
+        # derives through storage/pool-stats); assert the removed seam does
+        # not resurrect a second widening.
+        with patch(
+            "sglang.srt.managers.scheduler.SchedulerInvariantChecker"
+        ) as checker:
+            Scheduler.init_invariant_checker(state)
+        self.assertNotIn("max_total_num_tokens", checker.call_args.kwargs)
+        with patch("sglang.srt.managers.scheduler.SchedulerLoadInquirer") as inquirer:
+            Scheduler.init_load_inquirer(state)
+        self.assertEqual(inquirer.call_args.kwargs["max_total_num_tokens"], 256)
 
     def test_decision_worker_reserves_one_output_token(self):
         """Decision keeps full context when KV fits and stays schedulable on a fixed pool."""

@@ -10,6 +10,7 @@ from sglang.srt.configs.beam import BeamConfig
 from sglang.srt.configs.embedding_model_spec import resolve_embedding_model_spec
 from sglang.srt.entrypoints.openai.protocol import ClassifyRequest
 from sglang.srt.entrypoints.openai.serving_classify import OpenAIServingClassify
+from sglang.srt.managers.preprocess_executor import PreprocessExecutor
 from sglang.srt.model_executor.forward_mode import ForwardMode
 from sglang.srt.models.beam import BeamForTokenClassification
 from sglang.srt.runtime_context import get_context
@@ -116,6 +117,11 @@ class _BeamTokenizerManager:
         self.served_model_name = "reflection/Iris-Content-Guard"
         self.model_path = "/models/iris-content-guard"
         self.server_args = None
+        # merge-#8 closeout: serving_base._preprocess offloads request
+        # conversion through tokenizer_manager.preprocess_executor (entry 277);
+        # this stand-in (upstream-era file, auto-merged) carried no such
+        # attribute -> AttributeError class, same as the serving_chat mock.
+        self.preprocess_executor = PreprocessExecutor()
         self.request_logger = SimpleNamespace(log_requests=False)
         self.requests = []
 

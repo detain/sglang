@@ -12,9 +12,6 @@
 # limitations under the License.
 # ==============================================================================
 """Utilities for Prometheus Metrics Collection."""
-# TODO(merge8): entry=B? zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~81 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_srt_observability_metrics_collector.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 
 from __future__ import annotations
 
@@ -762,13 +759,28 @@ class SchedulerMetricsCollector(_StatLoggerDIMixin):
                 "sglang:hicache_host_total_tokens",
                 "Total capacity of the host KV cache in tokens.",
             )
-            self.hicache_host_mamba_used_states = recent_gauge(
-                "sglang:hicache_host_mamba_used_states",
-                "Number of state slots currently used in the host Mamba cache (hybrid-SSM models only).",
+            # merge-#8 keep-fork (entry 219): mamba/swa host pools have their
+            # own capacity and eviction pressure. Sidecar pools reuse another
+            # pool's indices; no series. One series per pool with a {pool}
+            # label replaces the base's mamba-only pair (hicache_pool_stats.py
+            # walks the HostPoolGroup to produce these).
+            self.hicache_host_pool_used_tokens = Gauge(
+                name="sglang:hicache_host_pool_used_tokens",
+                documentation="Tokens currently used in each host cache pool "
+                "that allocates its own slots (kv, mamba, swa, ...); one "
+                "mamba token is one state checkpoint slot. Sidecar pools "
+                "that reuse another pool's indices are not reported.",
+                labelnames=list(labels.keys()) + ["pool"],
+                multiprocess_mode="mostrecent",
             )
-            self.hicache_host_mamba_total_states = recent_gauge(
-                "sglang:hicache_host_mamba_total_states",
-                "Total capacity of the host Mamba cache in state slots (hybrid-SSM models only).",
+            self.hicache_host_pool_total_tokens = Gauge(
+                name="sglang:hicache_host_pool_total_tokens",
+                documentation="Total capacity in tokens of each host cache "
+                "pool that allocates its own slots (kv, mamba, swa, ...). "
+                "Sidecar pools that reuse another pool's indices are not "
+                "reported.",
+                labelnames=list(labels.keys()) + ["pool"],
+                multiprocess_mode="mostrecent",
             )
 
         # =================================================================
@@ -2173,9 +2185,11 @@ class StorageMetricsCollector(_StatLoggerDIMixin):
         labels: Dict[str, str],
     ):
         from prometheus_client import Counter as _PromCounter
+        from prometheus_client import Gauge as _PromGauge
         from prometheus_client import Histogram as _PromHistogram
 
         Counter = self._counter_cls or _PromCounter
+        Gauge = self._gauge_cls or _PromGauge
         Histogram = self._histogram_cls or _PromHistogram
 
         self.labels = labels

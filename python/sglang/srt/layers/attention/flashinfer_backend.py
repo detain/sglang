@@ -1698,7 +1698,14 @@ class FlashInferAttnBackend(AttentionBackend):
                 cache_loc = KVWriteLoc.for_layer(
                     forward_batch,
                     layer,
-                    swa_loc=self.forward_metadata.swa_out_cache_loc,
+                    # merge-#8 closeout repair: the fork shipped this site with
+                    # a kwarg KVWriteLoc.for_layer never accepted (dormant on
+                    # prod: the dequant-workspace+spec branch is not booted;
+                    # red in every CPU battery since the era). Compose it like
+                    # the three other store sites in this file.
+                    window_locs=window_write_locs(
+                        self.runner_ids, self.forward_metadata.swa_out_cache_loc
+                    ),
                 ).loc
                 if cache_loc is None:
                     raise RuntimeError(f"NVFP4 {phase} requires KV write locations.")

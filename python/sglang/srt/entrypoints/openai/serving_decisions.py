@@ -5,7 +5,17 @@ import json
 import logging
 import math
 import string
-from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Tuple
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Awaitable,
+    Callable,
+    Dict,
+    Iterator,
+    List,
+    Optional,
+    Tuple,
+)
 
 import msgspec
 from fastapi import Request
@@ -454,7 +464,9 @@ class OpenAIServingDecisions(OpenAIServingBase):
         lora_path: Optional[str] = None,
         read_kwargs: Optional[Dict[str, Any]] = None,
     ):
-        prompts, label_token_ids, image_data = await _encode_all(adapted_request)
+        prompts, label_token_ids, image_data = await _encode_all(
+            adapted_request, preprocess=self._preprocess
+        )
         if self.question_encoder is None:
             result = await self.tokenizer_manager.score_prompts(
                 prompts=prompts,
@@ -538,15 +550,32 @@ def render_text(value: Optional[DecisionText]) -> str:
 
 async def _encode_all(
     encoded: Iterator[EncodedQuestion],
+    preprocess: Optional[Callable[..., Awaitable[Any]]] = None,
 ) -> Tuple[List[List[int]], List[List[int]], List[List[ImageData]]]:
-    """Collect prompt and label ids, letting other requests run between questions."""
+    """Collect prompt and label ids, letting other requests run between questions.
+
+    merge-#8 closeout re-plant (entry 277): with a ``preprocess`` offload (the
+    serving_base one), each question's render+tokenize is its own
+    preprocessing job on the sglang-preprocess worker, and other requests'
+    jobs queue between them; without one (callers that never had the offload)
+    the loop keeps the merged inline shape with an explicit yield.
+    """
     prompts, label_token_ids, image_data = [], [], []
-    for prompt_ids, label_ids, images in encoded:
+    if preprocess is None:
+        for prompt_ids, label_ids, images in encoded:
+            prompts.append(prompt_ids)
+            label_token_ids.append(label_ids)
+            image_data.append(images)
+            # Yield between questions to keep other requests moving.
+            await asyncio.sleep(0)
+        return prompts, label_token_ids, image_data
+    # Each question renders and tokenizes the whole input, so each is its own
+    # preprocessing job, and other requests' jobs queue between them.
+    while (item := await preprocess(next, encoded, None)) is not None:
+        prompt_ids, label_ids, images = item
         prompts.append(prompt_ids)
         label_token_ids.append(label_ids)
         image_data.append(images)
-        # Yield between questions to keep other requests moving.
-        await asyncio.sleep(0)
     return prompts, label_token_ids, image_data
 
 

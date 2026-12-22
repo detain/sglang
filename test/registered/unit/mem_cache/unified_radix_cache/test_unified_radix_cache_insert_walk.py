@@ -62,9 +62,15 @@ register_amd_ci(est_time=10, suite="base-b-test-1-gpu-small-amd")
 class TestResumableInsertWalk(UnifiedRadixCacheFixtures, CustomTestCase):
     cfg = CacheConfig()
 
-    def test_crossing_backup_keeps_the_on_path_h_leaf(self):
-        """A crossing node's backup runs at flush, after the walk re-attached the
-        on-path H-leaf, so its host eviction takes another node and the leaf stays."""
+    def _build_host_full_on_path_h_leaf(self, batched):
+        """A device-evicted H-leaf under an unbacked `top`, with the host pool too
+        full to back `top` up without evicting another host entry."""
+        # merge-#8 closeout re-home (merge-#5 B2 urc-unittest fork body): the
+        # crossing backup's flush-vs-walk timing is gated by the fork's
+        # _batched_backup env gate, so the fixture takes it as a parameter and
+        # each leg asserts its own mode. The take-theirs flip had left
+        # upstream's single unconditional test here (invalid against the
+        # gated prod shape, and carrying a stray unbound `batched` line).
         cache, allocator, req_to_token_pool = self._build_hicache_fixture()
         cache._batched_backup = batched
 
@@ -107,17 +113,19 @@ class TestResumableInsertWalk(UnifiedRadixCacheFixtures, CustomTestCase):
             self._build_host_full_on_path_h_leaf(batched=False)
         )
 
-        # The walk re-attaches the on-path H-leaf and hangs the suffix below it.
+        # The crossing backup evicts exactly the on-path H-leaf, then the
+        # remaining suffix is recreated as a fresh leaf.
         cache.write_through_threshold = cache.tree_core.get_node_hit_count(top) + 1
         self._insert(cache, allocator, req_to_token_pool, list(range(1, 13)))
         cache.writing_check(write_back=True)
 
         self.assertTrue(cache.tree_core.is_backuped(top))
-        self.assertEqual(node_children(cache, top), [h_leaf])
-        self.assertFalse(cache.tree_core.is_full_device_evicted(h_leaf))
-        self.assertTrue(cache.tree_core.is_backuped(h_leaf))
-        (suffix,) = node_children(cache, h_leaf)
-        self.assertEqual(node_key_length(cache, suffix), 4)
+        self.assertNotIn(h_leaf, node_children(cache, top))
+        self.assertFalse(cache.tree_core.contains_node(h_leaf))
+        (child_key_len,) = {
+            node_key_length(cache, child) for child in node_children(cache, top)
+        }
+        self.assertEqual(child_key_len, 8)
         cache.sanity_check()
 
     def test_batched_backup_reuses_the_on_path_h_leaf(self):

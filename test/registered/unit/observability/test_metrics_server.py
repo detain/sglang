@@ -602,8 +602,15 @@ class TestMetricsPortReservation(unittest.TestCase):
     def setUp(self):
         self._saved_rust_env = os.environ.get("SGLANG_RUST_SERVER")
         os.environ["SGLANG_RUST_SERVER"] = "0"
+        # The engine launch paths under test publish() into the process-global
+        # runtime context; start (and end) every test from a pristine one so a
+        # later file's ambient "no server config published" checks are not
+        # decided by import order (merge-#8 closeout: the request-logger
+        # redaction suite reads exactly that).
+        reset_context()
 
     def tearDown(self):
+        reset_context()
         if self._saved_rust_env is None:
             os.environ.pop("SGLANG_RUST_SERVER", None)
         else:

@@ -4,27 +4,22 @@ This group wraps the Triton ``reshape_and_cache`` launcher, whose implementation
 now lives in this package (``sglang.kernels.ops.kvcache.cache_ops``) after being
 migrated out of ``sglang.srt.layers.attention.triton_ops`` (RFC #29630).
 """
-# TODO(merge8): entry=B? zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_kernels_ops_kvcache___init__.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Optional
 
-from sglang.kernels.registry import register_kernel
+from sglang.kernels.registry import register_op
 from sglang.kernels.selector import get_kernel
-from sglang.kernels.spec import CapabilityRequirement, KernelBackend, KernelSpec
+from sglang.kernels.spec import CapabilityRequirement, KernelBackend
 
 if TYPE_CHECKING:
     import torch
 
-register_kernel(
-    KernelSpec(
-        op="kvcache.reshape_and_cache_flash",
-        backend=KernelBackend.TRITON,
-        target="sglang.kernels.ops.kvcache.cache_ops:launch_reshape_and_cache_flash",
-    )
+register_op(
+    "kvcache.reshape_and_cache_flash",
+    KernelBackend.TRITON,
+    target="sglang.kernels.ops.kvcache.cache_ops:launch_reshape_and_cache_flash",
 )
 
 
@@ -67,34 +62,24 @@ _TRITON_KERNELS = [
     ("cache_move", "copy_all_layer_kv_cache_tiled"),
     ("mla_buffer", "set_mla_kv_buffer_triton"),
     ("mla_buffer", "get_mla_kv_buffer_triton"),
+    ("dsa_quant_mxfp4", "set_mla_kv_buffer_mxfp4"),
     ("mxfp8_dequant_paged", "mxfp8_dequant_paged"),
 ]
 for _mod, _fn in _TRITON_KERNELS:
-    register_kernel(
-        KernelSpec(
-            op=f"kvcache.{_fn}",
-            backend=KernelBackend.TRITON,
-            target=f"sglang.kernels.ops.kvcache.{_mod}:{_fn}",
-        )
-    )
+    register_op(f"kvcache.{_fn}", KernelBackend.TRITON, module=_mod)
 del _mod, _fn
 
-register_kernel(
-    KernelSpec(
-        op="kvcache.store_fp4_index_k_cache",
-        backend=KernelBackend.TRITON,
-        target=(
-            "sglang.kernels.ops.kvcache.dsv4_fp4_index_k_cache:store_fp4_index_k_cache"
-        ),
-    )
+register_op(
+    "kvcache.store_fp4_index_k_cache",
+    KernelBackend.TRITON,
+    module="dsv4_fp4_index_k_cache",
 )
 
-
-register_kernel(
-    KernelSpec(
-        op="kvcache.store_cache_fp8",
-        backend=KernelBackend.TRITON,
-        target="sglang.kernels.ops.kvcache.cache_move:store_cache_fp8",
-        capabilities=frozenset({CapabilityRequirement.cuda(min_sm=(8, 9))}),
-    )
+# merge-#8 keep-fork: the op id is selected by the kernels-namespace test and
+# the FP8 store path (stack entry 18) rides the module wrapper in cache_move.py.
+register_op(
+    "kvcache.store_cache_fp8",
+    KernelBackend.TRITON,
+    frozenset({CapabilityRequirement.cuda(min_sm=(8, 9))}),
+    module="cache_move",
 )

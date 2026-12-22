@@ -121,6 +121,10 @@ class TestBuildPendingRingSlots(unittest.TestCase):
             sequence_lengths=torch.tensor(lengths, dtype=torch.long),
             logical_positions=positions,
             compress_ratio=RATIO,
+            # merge-#8 B3/B5 clamp keeps the extend-DUMP modulo <= the stride
+            # (ratio * num_groups), so the dump never spills into a neighbour's
+            # rows; this kit threads that stride-max value.
+            ring_size=RATIO * num_groups,
             num_groups=num_groups,
             is_extend=is_extend,
         )
@@ -142,6 +146,10 @@ class TestBuildPendingRingSlots(unittest.TestCase):
             sequence_lengths=torch.tensor([8, 8, 8, 8]),
             logical_positions=torch.tensor(positions),
             compress_ratio=RATIO,
+            # merge-#8: ring_size is the now-required DUMP modulo (B3 clamp/B5
+            # repair); this leg pins the is_extend=False arm, so the value is
+            # inert and takes the stride identity of the default ring.
+            ring_size=RATIO * QSA_RING_GROUPS,
             is_extend=False,
         )
         want = pending_ring_slot(
@@ -160,10 +168,15 @@ class TestBuildPendingRingSlots(unittest.TestCase):
         )
 
     def test_extend_dump_stays_in_the_inert_region(self):
-        """Non-pending extend tokens dump into rows ``[0, ratio)``.
+        """Non-pending extend tokens dump into rows ``[0, ring_size)``.
 
-        Request slot 0 is never allocated, so that region is inert. It must stay
-        disjoint from every allocated request's range at any N.
+        Request slot 0 is never allocated, so that region is inert. The
+        merge-#8 clamp (qsa_kv_pool: ring_size = min(upstream's pow2,
+        ratio * num_groups)) bounds the dump at the stride, which is exactly
+        the head of the first allocated request — the pin is
+        ``dumped < capacity``, the disjointness bound that survives the clamp
+        (the pre-merge bound was the stricter ``[0, ratio)`` because the fork
+        had ring == stride == ratio at one group).
         """
         # request 1, sequence length 8 -> pending tail starts at position 8.
         positions = [0, 3, 4, 8, 9]
@@ -175,7 +188,7 @@ class TestBuildPendingRingSlots(unittest.TestCase):
                 capacity = RATIO * num_groups
                 dumped = slots[:3]  # positions 0, 3, 4 are before the pending tail
                 pending = slots[3:]  # positions 8, 9 are the pending group
-                self.assertTrue(bool((dumped < RATIO).all()))
+                self.assertTrue(bool((dumped < capacity).all()))
                 self.assertTrue(bool((pending >= capacity).all()))
 
     def test_extend_pending_tail_matches_plain_formula(self):

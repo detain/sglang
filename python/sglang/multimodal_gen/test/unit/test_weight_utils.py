@@ -2,6 +2,7 @@
 """Unit tests for multimodal weight-loading utilities."""
 
 import fnmatch
+import importlib.util
 import json
 import os
 import shutil
@@ -13,7 +14,6 @@ from threading import Barrier
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-import pytest
 import torch
 from huggingface_hub import constants, parse_local_safetensors_file_metadata
 from huggingface_hub.errors import LocalEntryNotFoundError
@@ -47,6 +47,15 @@ from sglang.multimodal_gen.runtime.weights.source import (
 from sglang.test.test_utils import CustomTestCase
 
 _DIST_STREAMER_MOD = "runai_model_streamer.distributed_streamer.distributed_streamer"
+
+# merge-#8 closeout: the fork-era wheel guard rode _write_pipeline (inert — a
+# decorator there marks no test), so a .venv8 seat without runai_model_streamer
+# went RED. Re-homed onto the three methods that import the wheel in-body;
+# test_noop_when_library_missing_attribute (the graceful-absence leg) stays live.
+_REQUIRES_RUNAI = unittest.skipUnless(
+    importlib.util.find_spec("runai_model_streamer") is not None,
+    "requires runai_model_streamer (the class under test patches its module)",
+)
 
 
 class TestPrecisionVariantSelection(unittest.TestCase):
@@ -310,10 +319,6 @@ class TestDitParameterCount(CustomTestCase):
                 self.assertEqual(hub_download.called, use_modelscope == "0")
 
 
-@pytest.mark.skipif(
-    importlib.util.find_spec("runai_model_streamer") is None,
-    reason="requires runai_model_streamer (the class under test patches its module)",
-)
 def _write_pipeline(root: Path) -> None:
     """A Diffusers layout: a 58-byte DiT, a 16-byte encoder and weightless parts."""
     _write_sharded_transformer(root)
@@ -425,6 +430,15 @@ class TestCheckpointComponentSizes(CustomTestCase):
             snapshot_download.call_args.kwargs["allow_patterns"],
             ["FL2VA/model_index.json"],
         )
+
+    def test_uncached_repo_is_unsized(self):
+        # merge-#8 closeout re-plant: the fork-era member lost to the file's
+        # take-upstream flip (the tree class otherwise never exercises the
+        # uncached-repo refusal arm of checkpoint_component_sizes).
+        with patch(_SNAPSHOT_DOWNLOAD, side_effect=LocalEntryNotFoundError("miss")):
+            self.assertIsNone(
+                checkpoint_component_sizes("org/model", subfolder=None, revision=None)
+            )
 
     def test_partial_download_other_formats_or_quantized_weights_are_unsized(self):
         cases = {
@@ -630,6 +644,7 @@ class TestCheckpointComponentSizes(CustomTestCase):
             )
 
 
+@_REQUIRES_RUNAI
 class TestDisableRunaiStreamerRankDiscoveryCollective(unittest.TestCase):
     def test_never_touches_torch_distributed_even_when_initialized(self):
         from runai_model_streamer.distributed_streamer.distributed_streamer import (
