@@ -3,6 +3,9 @@
 QSA intentionally does not inherit the NSA metadata abstraction. This module
 contains only fields and transforms consumed by the indexer.
 """
+# TODO(merge8): entry=B5 zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
+#   /tmp/opencode/merge8-dossier/replant/python_sglang_srt_layers_attention_qsa_metadata.py.{ours-dropped,theirs}.txt
+#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 
 from __future__ import annotations
 
@@ -182,9 +185,6 @@ class QSAIndexerMetadata(msgspec.Struct, frozen=True):
 
     def get_seqlens_int32(self) -> torch.Tensor:
         return self.sequence_lengths.to(torch.int32)
-
-    def get_token_slot_table(self) -> torch.Tensor:
-        return self.token_slot_table
 
     def get_seqlens_expanded(self) -> torch.Tensor:
         return self.get_seqlens_int32().index_select(
@@ -421,6 +421,7 @@ def build_pending_ring_slots(
     sequence_lengths: torch.Tensor,
     logical_positions: torch.Tensor,
     compress_ratio: int,
+    ring_size: int,
     is_extend: bool,
     num_groups: int = QSA_RING_GROUPS,
 ) -> torch.Tensor:
@@ -441,7 +442,7 @@ def build_pending_ring_slots(
     if is_extend:
         lengths = sequence_lengths.long()[rows]
         pending = positions >= (lengths // compress_ratio) * compress_ratio
-        slots = torch.where(pending, slots, positions % compress_ratio)
+        slots = torch.where(pending, slots, positions % ring_size)
     return slots
 
 

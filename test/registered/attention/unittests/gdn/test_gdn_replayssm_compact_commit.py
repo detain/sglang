@@ -3,13 +3,7 @@ import sys
 import pytest
 import torch
 
-if not torch.cuda.is_available():
-    pytest.skip(
-        "the ReplaySSM commit kernel and its ring fixtures require CUDA (register_cuda_ci; CPU CI never runs this file)",
-        allow_module_level=True,
-    )
-
-from sglang.kernels.ops.attention.fla.gdn_replayssm_spec_decode import (
+from sglang.kernels.ops.attention.linear.gdn_replayssm_spec_decode import (
     commit_gdn_replayssm_circular,
 )
 from sglang.test.ci.ci_register import register_cuda_ci

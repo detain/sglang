@@ -1,3 +1,6 @@
+# TODO(merge8): entry=B2 zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~41 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
+#   /tmp/opencode/merge8-dossier/replant/python_sglang_srt_entrypoints_openai_serving_tokenize.py.{ours-dropped,theirs}.txt
+#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 import logging
 from http import HTTPStatus
 from typing import List, Optional, Union
@@ -13,6 +16,9 @@ from sglang.srt.entrypoints.openai.protocol import (
 )
 from sglang.srt.entrypoints.openai.serving_base import OpenAIServingBase
 from sglang.srt.entrypoints.openai.serving_chat import OpenAIServingChat
+from sglang.srt.hf_transformers.mistral_utils import (
+    uses_mistral_common_image_placeholders,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +57,27 @@ class OpenAIServingTokenize(OpenAIServingBase):
             ):
                 max_model_len = self.tokenizer_manager.model_config.context_len
 
-            if request.messages is None and not isinstance(request.prompt, (str, list)):
+            if request.messages is not None:
+                token_ids = await self._tokenize_chat_request(request)
+                tokens = token_ids
+                count = len(token_ids)
+            elif isinstance(request.prompt, str):
+                token_ids = tokenizer.encode(
+                    request.prompt,
+                    add_special_tokens=request.add_special_tokens,
+                )
+                tokens = token_ids
+                count = len(token_ids)
+            elif isinstance(request.prompt, list):
+                token_ids_list = [
+                    tokenizer.encode(
+                        text, add_special_tokens=request.add_special_tokens
+                    )
+                    for text in request.prompt
+                ]
+                tokens = token_ids_list
+                count = [len(ids) for ids in token_ids_list]
+            else:
                 return self.create_error_response(
                     f"Invalid prompt type: {type(request.prompt)}. Expected str or List[str]."
                 )
@@ -70,25 +96,7 @@ class OpenAIServingTokenize(OpenAIServingBase):
                 status_code=HTTPStatus.INTERNAL_SERVER_ERROR,
             )
 
-    def _tokenize_request(
-        self, request: TokenizeRequest
-    ) -> tuple[Union[List[int], List[List[int]]], Union[int, List[int]]]:
-        if request.messages is not None:
-            token_ids = self._tokenize_chat_request(request)
-            return token_ids, len(token_ids)
-        tokenizer = self.tokenizer_manager.tokenizer
-        if isinstance(request.prompt, str):
-            token_ids = tokenizer.encode(
-                request.prompt, add_special_tokens=request.add_special_tokens
-            )
-            return token_ids, len(token_ids)
-        token_ids_list = [
-            tokenizer.encode(text, add_special_tokens=request.add_special_tokens)
-            for text in request.prompt
-        ]
-        return token_ids_list, [len(ids) for ids in token_ids_list]
-
-    def _tokenize_chat_request(self, request: TokenizeRequest) -> List[int]:
+    async def _tokenize_chat_request(self, request: TokenizeRequest) -> List[int]:
         if self.chat_serving is None:
             raise ValueError("Chat template tokenization requires a template manager.")
 
@@ -113,12 +121,24 @@ class OpenAIServingTokenize(OpenAIServingBase):
                     "assistant turn."
                 )
 
+        self.chat_serving._prepare_reasoning_effort(chat_request)
         is_multimodal = self.tokenizer_manager.model_config.is_multimodal
         processed_messages = self.chat_serving._process_messages(
             chat_request, is_multimodal
         )
 
         prompt_ids = processed_messages.prompt_ids
+        uses_image_placeholders = uses_mistral_common_image_placeholders(
+            uses_mistral_common=self.chat_serving._uses_mistral_common_tokenizer,
+            lossy_round_trip=self.chat_serving._prompt_text_round_trip_is_lossy,
+            image_data=processed_messages.image_data,
+            video_data=processed_messages.video_data,
+            audio_data=processed_messages.audio_data,
+        )
+        if uses_image_placeholders and isinstance(prompt_ids, list):
+            return await self._expand_image_placeholders(
+                prompt_ids, processed_messages.image_data
+            )
         if isinstance(prompt_ids, list) and (
             prompt_ids or not processed_messages.prompt
         ):
@@ -133,6 +153,21 @@ class OpenAIServingTokenize(OpenAIServingBase):
             )
 
         raise ValueError("Failed to render chat messages into token ids.")
+
+    async def _expand_image_placeholders(
+        self, prompt_ids: List[int], image_data
+    ) -> List[int]:
+        mm_processor = self.tokenizer_manager.mm_processor
+        if mm_processor is None:
+            raise ValueError(
+                "Image chat tokenization requires the multimodal processor."
+            )
+        mm_inputs = await mm_processor.process_mm_data_async(
+            image_data=image_data,
+            input_text=prompt_ids,
+            request_obj=None,
+        )
+        return mm_inputs.input_ids
 
 
 class OpenAIServingDetokenize(OpenAIServingBase):

@@ -1,3 +1,7 @@
+# TODO(merge8): entry=B4 — restored by merge-#8: the auto-merge silently DELETED this fork-inherited spec.py + __init__.py
+#   (ours==base, upstream removed the file when adding the deepseek_v41/ subdir), yet fork importers
+#   (beam_search/kimi_k31_dflash/rocm_muse_spark/dspark_accept) still bind nvidia.spec. B4/B6 decide
+#   redirect-to-deepseek_v41 vs keep-in-tree. Not on the qwen 9b/9d prod boot path (engine imports clean).
 # SPDX-License-Identifier: Apache-2.0
 """Megakernel spec contract and the lazy per-architecture registry."""
 

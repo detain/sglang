@@ -4,6 +4,7 @@
 logical QSA selections through ``req_to_token`` and reads the paged KV pool
 directly, avoiding both the packed scratch copy and a flash-attn dependency.
 """
+# TODO(merge8): entry=B5 resolution=keep-fork (PURE a6acbb9 file). Upstream theirs-delta to FOLD by B5 from /tmp/opencode/merge8-dossier/replant/python_sglang_srt_layers_attention_qsa_sparse_attn.py.theirs.txt. CROSS-FILE coherence with upstream-adopted callers NOT guaranteed at the merge tip (boot FORBIDDEN, merge-#7 law); integrate + battery-pin before boot.
 
 import logging
 from functools import lru_cache

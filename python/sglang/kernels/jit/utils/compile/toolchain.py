@@ -10,6 +10,9 @@ number.
 Only tvm-ffi's *locations* are still consumed — its headers, its shared library,
 and ``tvm_ffi.load_module`` for loading the result.
 """
+# TODO(merge8): entry=B? zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
+#   /tmp/opencode/merge8-dossier/replant/python_sglang_kernels_jit_utils_compile_toolchain.py.{ours-dropped,theirs}.txt
+#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 
 from __future__ import annotations
 
@@ -25,7 +28,13 @@ from typing import List, Tuple
 import torch
 
 from sglang.kernels.jit.utils.arch import CompileArch, get_compile_arch
-from sglang.kernels.jit.utils.common import cache_once, is_hip_runtime, is_sail_runtime
+from sglang.kernels.jit.utils.common import (
+    cache_once,
+    is_hip_runtime,
+    is_musa_runtime,
+    is_sail_runtime,
+    rocm_gcn_arch_name,
+)
 from sglang.srt.environ import envs
 
 logger = logging.getLogger(__name__)
@@ -180,6 +189,17 @@ def cuda_lib_dir() -> str:
 
 
 @cache_once
+def musa_home() -> str:
+    for candidate in (os.environ.get("MUSA_HOME"), "/usr/local/musa"):
+        if candidate and os.path.isfile(os.path.join(candidate, "bin", "mcc")):
+            return candidate
+    mcc_path = shutil.which("mcc")
+    if mcc_path is not None:
+        return os.path.dirname(os.path.dirname(mcc_path))
+    raise RuntimeError("MUSA runtime requested but mcc was not found")
+
+
+@cache_once
 def rocm_home() -> str:
     """ROCm install root, resolved the way tvm-ffi resolves it."""
     return os.environ.get("ROCM_HOME") or os.environ.get("ROCM_PATH") or "/opt/rocm"
@@ -323,12 +343,7 @@ def gpu_arch_name() -> str:
     """
     if not is_hip_runtime():
         return get_compile_arch().target_name
-    try:
-        device = torch.cuda.current_device()
-        return str(torch.cuda.get_device_properties(device).gcnArchName)
-    except Exception:
-        logger.warning("Cannot detect ROCm gcnArchName; the JIT cache target degrades.")
-        return "unknown"
+    return rocm_gcn_arch_name()
 
 
 @cache_once
@@ -351,7 +366,9 @@ def tvm_ffi_paths() -> Tuple[Tuple[str, ...], str, str]:
     return includes, str(lib.parent), lib.stem.removeprefix("lib")
 
 
-def target_flags(arch: CompileArch | None = None) -> List[str]:
+def target_flags(
+    arch: CompileArch | None = None, *, with_device: bool = True
+) -> List[str]:
     """The device flags that pin the build to ``arch`` (CUDA; default: this GPU).
 
     Emitted from the architecture sglang already detected, rather than left to
@@ -367,8 +384,11 @@ def target_flags(arch: CompileArch | None = None) -> List[str]:
             )
         return [f"--gpu-architecture={sail_arch}"]
     if is_hip_runtime():
-        return [f"--offload-arch={gpu_arch_name()}"]
+        # The HIP probe can fail where a host-only (c++) build still works.
+        return [f"--offload-arch={gpu_arch_name()}"] if with_device else []
     arch = arch or get_compile_arch()
+    if is_musa_runtime():
+        return [f"--offload-arch=mp_{arch.major}{arch.minor}"]
     target = f"{arch.major}{arch.minor}{arch.suffix}"
     return [f"-gencode=arch=compute_{target},code=sm_{target}"]
 
@@ -386,6 +406,8 @@ def base_cxx_flags() -> List[str]:
 def base_cuda_flags() -> List[str]:
     if is_hip_runtime():
         return ["-fPIC", "-D__HIP_PLATFORM_AMD__=1", "-fno-gpu-rdc"]
+    if is_musa_runtime():
+        return ["-fPIC", "-x", "musa"]
     return ["-Xcompiler", "-fPIC"]
 
 
@@ -393,6 +415,10 @@ def base_include_paths() -> List[str]:
     includes, _, _ = tvm_ffi_paths()
     if is_hip_runtime():
         return [*includes, f"{rocm_home()}/include"]
+    if is_musa_runtime():
+        from torchada.cuda_compat import cuda_compat_include_dir
+
+        return [cuda_compat_include_dir(), *includes, f"{toolkit_home()}/include"]
     return list(includes)
 
 
@@ -415,6 +441,8 @@ def base_link_flags(*, with_device: bool) -> List[str]:
         ]
     if is_hip_runtime():
         return flags + [f"-L{rocm_home()}/lib", "-lamdhip64"]
+    if is_musa_runtime():
+        return flags + [f"-L{toolkit_home()}/lib", "-lmusart"]
     return flags + [f"-L{cuda_lib_dir()}", _cudart_link_flag()]
 
 

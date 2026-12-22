@@ -17,10 +17,13 @@ So the fallback must key on output dtype and K (>= 256), independent of any
 ``format_ue8m0`` scale attribute. These tests pin that exactly, mocking the
 backend selector and the two GEMM implementations so they run on CPU CI.
 """
+# TODO(merge8): entry=B6 zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~64 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
+#   /tmp/opencode/merge8-dossier/replant/test_registered_unit_layers_quantization_test_flashinfer_trtllm_fp8_fallback.py.{ours-dropped,theirs}.txt
+#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 
 from sglang.test.ci.ci_register import register_cpu_ci
 
-register_cpu_ci(est_time=11, suite="base-a-test-cpu")
+register_cpu_ci(est_time=13, suite="base-a-test-cpu")
 
 import functools
 import unittest
@@ -99,59 +102,79 @@ class TestFlashinferTrtllmFp8Fallback(CustomTestCase):
         trtllm_spy.assert_not_called()
 
 
-# Re-homed (merge-#6 B2, SM120-FP8-KV fail-loud entry-313 fold): the fork's
-# dispatch-contract suite that the take-upstream resolution dropped.
-class TestBlockSizeDispatch(CustomTestCase):
-    """Non-128-wide K blocks dispatch to Triton regardless of --fp8-gemm-backend;
-    128-wide blocks keep the backend choice."""
+class TestFlashinferPrequantizedInput(CustomTestCase):
+    """A pre-quantized ``(fp8 q, (m, k // 128) scales)`` input goes to the GEMM
+    as is, in the scale layout each FlashInfer backend reads, and never through
+    the quantizer again."""
 
-    def test_128_wide_k_blocks_keep_the_backend_choice(self):
-        for name in ("triton", "deep_gemm"):
-            with (
-                self.subTest(backend=name),
-                patch.object(
-                    fp8_utils, "FP8_GEMM_RUNNER_BACKEND", Fp8GemmRunnerBackend(name)
-                ),
-            ):
-                if name == "deep_gemm" and not deep_gemm_wrapper.ENABLE_JIT_DEEPGEMM:
-                    # "Keep the backend choice" only means something when the
-                    # backend exists. This file is a register_cpu_ci test, and on
-                    # a device-less runner _compute_enable_deep_gemm() returns
-                    # False (get_device_sm() == 0 < 90), so the dispatcher's real
-                    # contract here is to refuse the request loudly rather than
-                    # quietly run Triton -- pin that instead of asserting a
-                    # selection this lane cannot make.
-                    with self.assertRaisesRegex(RuntimeError, "DeepGEMM"):
-                        dispatch_w8a8_block_fp8_linear()
-                    continue
-                default = dispatch_w8a8_block_fp8_linear()
-                self.assertIs(dispatch_w8a8_block_fp8_linear([128, 128]), default)
-                self.assertIs(dispatch_w8a8_block_fp8_linear([1, 128]), default)
-                fn = dispatch_w8a8_block_fp8_linear([32, 32], act_scale_ue8m0=True)
-                self.assertIsInstance(fn, functools.partial)
-                self.assertIs(fn.func, triton_w8a8_block_fp8_linear)
-                self.assertEqual(fn.keywords, {"act_scale_ue8m0": True})
+    def _invoke(self, backend, k, input_scale):
+        q = torch.zeros((M, k), dtype=torch.float8_e4m3fn)
+        weight = torch.zeros((N, k), dtype=torch.float32)
+        weight_scale = torch.zeros((N // 128, k // 128), dtype=torch.float32)
 
-    def test_method_dispatches_on_the_effective_block_size(self):
-        # An MXFP8 checkpoint converted to block-fp8 at load time is a [128, 128]
-        # weight; dispatching on the pre-conversion [1, 32] would pick Triton.
+        triton_spy = MagicMock(return_value=torch.zeros((M, N), dtype=torch.bfloat16))
+        gemm_spy = MagicMock(return_value=torch.zeros((M, N), dtype=torch.bfloat16))
+        quant_spy = MagicMock()
+
         with (
             patch.object(
-                fp8_utils, "FP8_GEMM_RUNNER_BACKEND", Fp8GemmRunnerBackend.TRITON
+                fp8_utils,
+                "_get_flashinfer_groupwise_backend",
+                return_value=backend,
+                create=True,
             ),
-            patch.object(fp8, "_mxfp8_to_block_fp8_required", True),
+            patch.object(fp8_utils, "gemm_fp8_nt_groupwise", gemm_spy, create=True),
+            patch.object(fp8_utils, "triton_w8a8_block_fp8_linear", triton_spy),
+            patch.object(fp8_utils, "sglang_per_token_group_quant_fp8", quant_spy),
         ):
-            method = Fp8LinearMethod(
-                Fp8Config(
-                    is_checkpoint_fp8_serialized=True,
-                    use_mxfp8=True,
-                    weight_block_size=[1, 32],
-                    scale_fmt="ue8m0",
-                )
+            out = fp8_utils.flashinfer_gemm_w8a8_block_fp8_linear_with_fallback(
+                q, weight, BLOCK_SIZE, weight_scale, input_scale=input_scale
             )
-            self.assertTrue(method.convert_mxfp8_to_block)
-            self.assertIs(method.w8a8_block_fp8_linear, triton_w8a8_block_fp8_linear)
-            self.assertFalse(method.block_fp8_as_mxfp8)
+        quant_spy.assert_not_called()
+        self.assertEqual(out.dtype, torch.bfloat16)
+        return q, triton_spy, gemm_spy
+
+    @staticmethod
+    def _scales(k, *, column_major):
+        scales = torch.arange(M * (k // 128), dtype=torch.float32).view(M, k // 128)
+        return scales.t().contiguous().t() if column_major else scales
+
+    def test_cutlass_takes_mn_major_scales(self):
+        for column_major in (False, True):
+            with self.subTest(column_major=column_major):
+                scales = self._scales(512, column_major=column_major)
+                q, triton_spy, gemm_spy = self._invoke("cutlass", 512, scales)
+                triton_spy.assert_not_called()
+                (a, _, x_scale, _), kwargs = gemm_spy.call_args
+                self.assertEqual(a.data_ptr(), q.data_ptr())
+                self.assertTrue(x_scale.is_contiguous())
+                self.assertTrue(torch.equal(x_scale, scales.t()))
+                self.assertEqual(kwargs["out_dtype"], torch.bfloat16)
+
+    def test_trtllm_takes_column_major_scales(self):
+        for column_major in (False, True):
+            with self.subTest(column_major=column_major):
+                scales = self._scales(512, column_major=column_major)
+                q, triton_spy, gemm_spy = self._invoke("trtllm", 512, scales)
+                triton_spy.assert_not_called()
+                (a, _, x_scale, _), kwargs = gemm_spy.call_args
+                self.assertEqual(a.data_ptr(), q.data_ptr())
+                self.assertEqual(x_scale.stride(), (1, M))
+                self.assertTrue(torch.equal(x_scale, scales))
+                self.assertEqual(kwargs["out_dtype"], torch.bfloat16)
+
+    def test_trtllm_small_k_falls_back_with_row_major_scales(self):
+        scales = self._scales(128, column_major=True)
+        q, triton_spy, gemm_spy = self._invoke("trtllm", 128, scales)
+        gemm_spy.assert_not_called()
+        (a, _, _, _, x_scale, _), _ = triton_spy.call_args
+        self.assertEqual(a.data_ptr(), q.data_ptr())
+        self.assertTrue(x_scale.is_contiguous())
+        self.assertTrue(torch.equal(x_scale, scales))
+
+    def test_rejects_scales_of_the_wrong_shape(self):
+        with self.assertRaises(AssertionError):
+            self._invoke("cutlass", 512, torch.zeros((M, 3), dtype=torch.float32))
 
 
 if __name__ == "__main__":

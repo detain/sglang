@@ -1,5 +1,8 @@
 """Qwen4 PLE verify padding must not overwrite live request state, and an aborted
 forward leaves no prefetch pending."""
+# TODO(merge8): entry=B5 zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~65 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
+#   /tmp/opencode/merge8-dossier/replant/test_registered_unit_models_test_qwen4_ple_verify.py.{ours-dropped,theirs}.txt
+#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 
 import unittest
 from contextlib import contextmanager
@@ -17,6 +20,57 @@ from sglang.test.ci.ci_register import register_cpu_ci
 from sglang.test.test_utils import CustomTestCase
 
 register_cpu_ci(est_time=5, suite="base-a-test-cpu")
+
+
+class TestQwen4QSAIdle(CustomTestCase):
+    def test_padded_idle_after_prefill_projects_zeros_without_sparse_work(self):
+        # A draft rank can still have the prior prefill's request mapping.
+        # No indexer or sparse kernel may consume it on padded IDLE rows.
+        def live_indices(hidden, positions, batch):
+            self.assertIsNone(batch._original_forward_mode)
+            return positions[:, None]
+
+        def sparse_attention(q, k, v, batch, topk_indices):
+            return q[:, :6] + topk_indices
+
+        layer = SimpleNamespace(
+            is_qsa=True,
+            q_size=6,
+            kv_fp4_quant=False,
+            alt_stream=None,
+            _prepare_qkv_gate=lambda **kw: (kw["hidden_states"], None, None, None),
+            _compute_qsa_topk_indices=live_indices,
+            attn=sparse_attention,
+            o_proj=lambda x: (x + 1, None),
+        )
+        batch = ForwardBatch(
+            forward_mode=ForwardMode.EXTEND,
+            batch_size=1,
+            input_ids=torch.arange(8),
+            req_pool_indices=torch.tensor([0]),
+            seq_lens=torch.tensor([8]),
+            out_cache_loc=torch.arange(8),
+            seq_lens_sum=8,
+        )
+        forward = qwen4_exp.Qwen4ExpAttentionDecoderLayer.self_attention
+        with patch.object(qwen4_exp, "_shards_rows_over_cp", return_value=False):
+            live = forward(layer, torch.arange(8), torch.ones(8, 8), batch)
+        torch.testing.assert_close(live, (torch.arange(8.0) + 2)[:, None].expand(8, 6))
+
+        batch._original_forward_mode = ForwardMode.IDLE
+        layer.alt_stream = object()
+        for mode in (
+            ForwardMode.IDLE,
+            ForwardMode.EXTEND,
+            ForwardMode.TARGET_VERIFY,
+            ForwardMode.DECODE,
+        ):
+            batch.forward_mode = mode
+            for rows in (0, 3):
+                with self.subTest(mode=mode, rows=rows):
+                    hidden = torch.full((rows, 8), float("nan"), dtype=torch.bfloat16)
+                    output = forward(layer, torch.arange(rows), hidden, batch)
+                    torch.testing.assert_close(output, hidden.new_ones(rows, 6))
 
 
 class TestQwen4PLEVerifyPadding(CustomTestCase):
@@ -219,13 +273,7 @@ class TestQwen4ExpAbortedForward(CustomTestCase):
         model = qwen4_exp.Qwen4ExpModel.__new__(qwen4_exp.Qwen4ExpModel)
         torch.nn.Module.__init__(model)
         model.layers = [_FailingLayer(), SimpleNamespace(ple=ple)]
-        # Fork forward-shape reads the PR-base fixture predates (B5 fold): the
-        # packed-ngram flag and the prepare_ple_rows prewarm hook. start_layer/
-        # end_layer stay underscored: qwen3_5.py exposes them as properties
-        # over _start_layer/_end_layer from make_pp_layers.
         model._start_layer, model._end_layer = 0, 2
-        model.use_packed_ple_ngram = False
-        model.prepare_ple_rows = lambda *args, **kwargs: None
         model.has_ple = True
         model.ple_ngram_size = model.ple_ngram_eos_token_id = None
         model.pp_group = SimpleNamespace(is_first_rank=True, is_last_rank=True)

@@ -386,9 +386,9 @@ POSITIONAL_FIELD_ORDER = (
     "max_lora_rank",
     "lora_target_modules",
     "lora_paths",
-    "max_loaded_loras",
-    "max_loras_per_batch",
-    "lora_eviction_policy",
+    "max_host_loras",
+    "max_device_loras",
+    "device_lora_eviction_policy",
     "lora_backend",
     "max_lora_chunk_size",
     "experts_shared_outer_loras",
@@ -589,7 +589,7 @@ POSITIONAL_FIELD_ORDER = (
     "elastic_ep_retiree_lifecycle",
     "elastic_ep_reuse_cuda_graph",
     "enable_dsa_fp4_indexer",
-    "kda_dwdp_size",
+    "dense_dwdp_size",
     "weight_cache_transport",
     "uniboost_gamma",
     "enable_uniboost_gamma_ada",
@@ -603,10 +603,6 @@ POSITIONAL_FIELD_ORDER = (
     "cuda_graph_persistence_config",
     "enable_hi_engram",
     "hi_engram_config",
-    "shortest_prefill_boundary_halving_chunks",
-    "shortest_prefill_boundary_decay_start_chunks",
-    "shortest_prefill_budget_min_ratio",
-    "shortest_prefill_budget_doubling_chunks",
     "inkling2_loop_num_passes",
     "inkling2_loop_share_cache",
     "inkling2_tool_call_author_name_mode",
@@ -628,6 +624,32 @@ POSITIONAL_FIELD_ORDER = (
     # per this file's append rule -- the field's type, default (0), its Arg(help=)
     # in fields/memory.py and the hicache_hook validator are all UNTOUCHED; only
     # its positional slot moved, so existing positional constructor calls hold.
+    # TODO(merge8): entry=B1 (server_args positional zone). merge-#8 UNION-ed the
+    #   fork tail slot (hicache_mamba_l3_snapshot_interval, appended after the
+    #   ports-2A re-pin) with upstream's 19 new tail fields; 622 entries, no dupes.
+    #   ORDER is NOT golden yet: B1 MUST reconcile FIELD_ORDER against the merged
+    #   server_args/arg_groups dataclass declaration order and the 490 positional
+    #   pins in test/registered/unit/server_args/test_server_args.py. entry-336's
+    #   hicache_async_ready_sync survived at its slot; entry-230/325 relocation rules apply.
     "hicache_mamba_l3_snapshot_interval",
+    "disaggregation_decode_radix_cache_prompt_only",
+    "checkpoint_prepare_on_startup",
+    "lm_head_vp_size",
+    "enable_flashindexer",
+    "training_free_loop",
+    "shared_experts_dwdp_size",
+    "max_running_requests_cap",
+    "dsv41_lora_can_fuse_wqa_wkv",
+    "mm_preprocessing_device",
+    "_allow_legacy_dspine",
+    "metrics_server_port",
+    "kv_cache_dtype_skip_layers",
+    "enable_xpu_monokernel",
+    "mm_decode_slots",
+    "gc_freeze_after_batches",
+    "gc_freeze_every_batches",
+    "speculative_token_map_size",
+    "speculative_token_map_record",
+    "speculative_token_map_record_path",
 )
 # fmt: on

@@ -4,6 +4,9 @@ This group wraps the Triton ``reshape_and_cache`` launcher, whose implementation
 now lives in this package (``sglang.kernels.ops.kvcache.cache_ops``) after being
 migrated out of ``sglang.srt.layers.attention.triton_ops`` (RFC #29630).
 """
+# TODO(merge8): entry=B? zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
+#   /tmp/opencode/merge8-dossier/replant/python_sglang_kernels_ops_kvcache___init__.py.{ours-dropped,theirs}.txt
+#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 
 from __future__ import annotations
 

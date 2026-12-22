@@ -1,4 +1,7 @@
 """Correctness coverage for Qwen4 packed-varlen PLE short convolution."""
+# TODO(merge8): entry=B5 zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
+#   /tmp/opencode/merge8-dossier/replant/test_registered_kernels_ops_mamba_test_qwen4_short_conv.py.{ours-dropped,theirs}.txt
+#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 
 import unittest
 from types import SimpleNamespace

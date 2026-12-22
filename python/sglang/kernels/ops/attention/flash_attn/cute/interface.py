@@ -1,4 +1,7 @@
 # Copyright (c) 2025, Jay Shah, Ganesh Bikshandi, Ying Zhang, Vijay Thakkar, Pradeep Ramani, Tri Dao.
+# TODO(merge8): entry=B5 zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
+#   /tmp/opencode/merge8-dossier/replant/python_sglang_kernels_ops_attention_flash_attn_cute_interface.py.{ours-dropped,theirs}.txt
+#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 import math
 import os
 from dataclasses import dataclass
@@ -1859,6 +1862,7 @@ def _flash_attn_fwd(
             lse.transpose(-1, -2) if lse is not None else None,
             cu_seqlens_q,
             seqused_q,
+            max_seqlen_q=max_seqlen_q,
         )
     if (
         not fake_mode
@@ -2488,6 +2492,7 @@ def _compile_fwd_combine(
         mNumSplitsDynamic,
         mVarlenBatchIdx,
         mSemaphore,
+        Int32(1) if has_cu_seqlens else None,
         cute.runtime.make_fake_stream(use_tvm_ffi_env_stream=True),
         options="--enable-tvm-ffi",
     )
@@ -2532,6 +2537,8 @@ def _flash_attn_fwd_combine(
     num_splits_dynamic_ptr: Optional[torch.Tensor] = None,
     varlen_batch_idx: Optional[torch.Tensor] = None,
     semaphore_to_reset: Optional[torch.Tensor] = None,
+    *,
+    max_seqlen_q: Optional[int] = None,
 ) -> None:
     """Forward combine kernel for split attention computation.
 
@@ -2549,7 +2556,7 @@ def _flash_attn_fwd_combine(
         seqused: Used sequence lengths for each batch
         num_splits_dynamic_ptr: Dynamic number of splits per batch
         semaphore_to_reset: Semaphore for synchronization
-        k_block_size: Block size for head dimension
+        max_seqlen_q: Upper bound on each packed query length, including on graph replay.
 
     Returns:
         None
@@ -2591,6 +2598,10 @@ def _flash_attn_fwd_combine(
             *compile_key, use_pdl=use_pdl
         )
     if not is_fake_mode():
+        grid_q = None
+        if cu_seqlens is not None:
+            total_q = out_partial.shape[1]
+            grid_q = Int32(min(max_seqlen_q or total_q, total_q))
         _flash_attn_fwd_combine.compile_cache[compile_key](
             out_partial,
             lse_partial,
@@ -2601,6 +2612,7 @@ def _flash_attn_fwd_combine(
             num_splits_dynamic_ptr,
             varlen_batch_idx,
             semaphore_to_reset,
+            grid_q,
         )
 
 

@@ -4,6 +4,9 @@ Every implementation takes this rank's ``[rows, local_width]`` slice and returns
 ``[rows, world_size * local_width]`` with the ranks' slices side by side, the
 layout ``GroupCoordinator.all_gather(dim=-1)`` produces.
 """
+# TODO(merge8): entry=B? zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
+#   /tmp/opencode/merge8-dossier/replant/python_sglang_srt_distributed_device_communicators_vocab_gather.py.{ours-dropped,theirs}.txt
+#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 
 from __future__ import annotations
 
@@ -154,12 +157,19 @@ class NVLinkVocabGather(VocabGather):
     def gather_stacked(self, local: torch.Tensor) -> torch.Tensor:
         # Compact argmax partials need rank-major output, no symmetric pull buffer.
         if (
-            local.is_contiguous()
-            and local.shape[1] * local.element_size() % 16 == 0
+            local.shape[1] * local.element_size() % 16 == 0
             and local.nbytes <= self.slot_bytes
         ):
             return self._push_stacked(local)
         return self.fallback.gather_stacked(local)
+
+    @staticmethod
+    def _kernel_input(local: torch.Tensor) -> torch.Tensor:
+        # Storage offsets and strides can differ across ranks. Fix them locally
+        # so every rank still enters the same collective.
+        if local.is_contiguous() and local.data_ptr() % 16 == 0:
+            return local
+        return local.clone(memory_format=torch.contiguous_format)
 
     def _push(self, local: torch.Tensor) -> torch.Tensor:
         return _unstack(self._push_stacked(local), self.world_size)
@@ -171,7 +181,7 @@ class NVLinkVocabGather(VocabGather):
         gathered = torch.empty(
             (self.world_size * rows, width), dtype=local.dtype, device=local.device
         )
-        nvlink_comm.all_gather_push(self.comm, local, gathered)
+        nvlink_comm.all_gather_push(self.comm, self._kernel_input(local), gathered)
         return gathered
 
     def _pull(self, local: torch.Tensor, out: torch.Tensor) -> torch.Tensor:
@@ -381,10 +391,18 @@ def _count_ranks(group, ok: bool) -> int:
     return int(count.item())
 
 
-def _nvlink_lease(group, *, local_width: int, dtype: torch.dtype, symm_rows: int):
+def _nvlink_lease(
+    group,
+    *,
+    local_width: int,
+    dtype: torch.dtype,
+    symm_rows: int,
+    push_slot_bytes: Optional[int],
+):
     from sglang.srt.distributed.device_communicators.symm_workspace import (
         V2_PUSH_SLOT,
         WorkspaceRequest,
+        is_multicast_supported,
         request_group_workspace,
     )
 
@@ -398,17 +416,20 @@ def _nvlink_lease(group, *, local_width: int, dtype: torch.dtype, symm_rows: int
     # the kernels move 16-byte vectors along the row
     if local_width % (128 // torch.finfo(dtype).bits) != 0:
         return None
+    # a request is allocated at finalize even when nothing uses it
+    if not is_multicast_supported(group.cpu_group, group.device):
+        return None
     # the pull path needs semaphores; any request gets at least one per SM
     lease = request_group_workspace(
         group,
         WorkspaceRequest(
             owner="vocab_gather",
-            push_slot_bytes=V2_PUSH_SLOT,
+            push_slot_bytes=(
+                V2_PUSH_SLOT if push_slot_bytes is None else push_slot_bytes
+            ),
             semaphores=int(symm_rows > 0),
         ),
     )
-    if lease is None or not lease.has_multicast:
-        return None
     return lease
 
 
@@ -433,6 +454,7 @@ def make_vocab_gather(
     prefer_nvlink: bool = True,
     prefer_pcie_ipc: bool = False,
     symm_rows: Optional[int] = None,
+    push_slot_bytes: Optional[int] = None,
 ) -> VocabGather:
     """The gather for ``group``: local for a group of one, NVLink when the
     group's symmetric workspace has multicast (and ``prefer_nvlink``),

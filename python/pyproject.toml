@@ -48,6 +48,14 @@ dependencies = [
   "IPython",
   "kernels>=0.14.1,<0.15",
   "llguidance>=1.7.6,<2.0.0",
+  # TODO(merge8): entry=B2 WHEEL-OWE. merge-#8 adopted upstream's function_call/rust_server
+  #   code which HARD-imports meteorjson at module scope (reached from sglang.srt.server_args),
+  #   so the declaration rides here -- but meteorjson is ABSENT from the prod venv. ENTRY-310
+  #   ENV-class precedent. OPERATOR MUST `pip install "meteorjson>=3.13.0,<4"` INTO THE PROD
+  #   VENV BEFORE THE NEXT BOOT; until then importing sglang.srt.server_args raises
+  #   ModuleNotFoundError and boot HALTS. This is NOT a pin-version change (mistral_common
+  #   stays fork-current >=1.11.5; upstream's >=1.13.0 bump NOT adopted per PIN LAW).
+  "meteorjson>=3.13.0,<4",
   "mistral_common>=1.11.5",
   "modelscope",
   "msgspec",

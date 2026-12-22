@@ -1,3 +1,4 @@
+# TODO(merge8): entry=B4 resolution=keep-fork (PURE a6acbb9 file). Upstream theirs-delta to FOLD by B4 from /tmp/opencode/merge8-dossier/replant/python_sglang_srt_utils_numa_utils.py.theirs.txt. CROSS-FILE coherence with upstream-adopted callers NOT guaranteed at the merge tip (boot FORBIDDEN, merge-#7 law); integrate + battery-pin before boot.
 from __future__ import annotations
 
 import atexit

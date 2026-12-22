@@ -10,8 +10,8 @@ import inspect
 import math
 import time
 import weakref
-from collections.abc import Callable
-from contextlib import ExitStack, contextmanager
+from collections.abc import Callable, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field, fields
 from enum import Enum
 from functools import lru_cache
@@ -20,11 +20,6 @@ from typing import Any
 import torch
 import torch.nn as nn
 
-# Re-planted at merge-#6 B1 (stack entry 310-B1): the fork-kept seam carried the
-# superseded mount/unmount function generation -- every name it imported resolves
-# NOWHERE in the merged kernel tree (kernels PEP-562 _EXPORTS has zero mount_* keys;
-# proven by runtime probe). Upstream's site-object generation (eb73a50b1d) is what
-# the merged dits, helios_denoising.py and the quality-fusion tests all consume.
 from sglang.kernels.ops.diffusion import (
     FLUX2_NVFP4_SWIGLU_QUANT,
     FUSED_GATE_RMSNORM,
@@ -41,18 +36,13 @@ from sglang.kernels.ops.diffusion import (
     QWEN_IMAGE_ADDED_QKV,
     SANA_VIDEO2_SOFTMAX_ATTENTION,
     SANA_VIDEO_LINEAR_ATTENTION,
+    VIDU_S3_FUSED_OPS,
+    VIDU_S3_REFINER_SAGE_ATTENTION,
     WAN_ROCM_FLYDSL_NORM_SCALE_SHIFT,
     QualityGatedFusion,
 )
 from sglang.multimodal_gen import envs
-from sglang.multimodal_gen.configs.pipeline_configs.base import (
-    ModelTaskType,
-    PipelineConfig,
-    STA_Mode,
-)
-
-# merge-#6 B1 seam closed (stack entry 310-B1): upstream's standalone STA_Mode
-# import was dropped here because the kept grouped import above already binds it.
+from sglang.multimodal_gen.configs.pipeline_configs.base import STA_Mode
 from sglang.multimodal_gen.configs.pipeline_configs.flux import (
     Flux2PipelineConfig,
     FluxPipelineConfig,
@@ -61,6 +51,7 @@ from sglang.multimodal_gen.configs.pipeline_configs.zimage import ZImagePipeline
 from sglang.multimodal_gen.configs.sample.sampling_params import (
     quality_allows,
     resolve_skip_softmax_params,
+    resolve_step_precision,
 )
 from sglang.multimodal_gen.configs.task_type import ModelTaskType, get_request_task_type
 from sglang.multimodal_gen.runtime.breakable_cuda_graph import (
@@ -126,21 +117,37 @@ from sglang.multimodal_gen.runtime.layers.attention.STA_configuration import (
     configure_sta,
     save_mask_search_results,
 )
-from sglang.multimodal_gen.runtime.managers.forward_context import set_forward_context
+from sglang.multimodal_gen.runtime.layers.quantization.step_precision import (
+    install_step_precision_linears,
+    set_high_precision_linear,
+)
+from sglang.multimodal_gen.runtime.managers.forward_context import (
+    DENOISING_LOOP_STATE,
+    set_forward_context,
+)
 from sglang.multimodal_gen.runtime.managers.memory_managers.component_manager import (
     ComponentUse,
-)
-from sglang.multimodal_gen.runtime.managers.memory_managers.component_residency_strategies import (
-    is_fsdp_managed_module,
 )
 from sglang.multimodal_gen.runtime.managers.memory_managers.layerwise_offload import (
     LayerwiseOffloadableModuleMixin,
     is_layerwise_offloaded_module,
     streams_layers_every_forward,
 )
+from sglang.multimodal_gen.runtime.managers.memory_managers.residency.strategies import (
+    is_fsdp_managed_module,
+)
+from sglang.multimodal_gen.runtime.observability.nvtx_pytorch_hooks import (
+    maybe_nvtx_range,
+)
+from sglang.multimodal_gen.runtime.observability.perf_logger import StageProfiler
+from sglang.multimodal_gen.runtime.observability.profiler import SGLDiffusionProfiler
 from sglang.multimodal_gen.runtime.pipelines_core.component_loading import (
     load_transformer_if_needed,
     register_loaded_transformer,
+)
+from sglang.multimodal_gen.runtime.pipelines_core.preview import (
+    LatentPreviewer,
+    flow_denoised_estimate,
 )
 from sglang.multimodal_gen.runtime.pipelines_core.schedule_batch import Req
 from sglang.multimodal_gen.runtime.pipelines_core.stages.base import (
@@ -163,13 +170,14 @@ from sglang.multimodal_gen.runtime.platforms import (
     AttentionBackendEnum,
     current_platform,
 )
-from sglang.multimodal_gen.runtime.post_training.rollout_denoising_mixin import (
-    RolloutDenoisingMixin,
+from sglang.multimodal_gen.runtime.post_training.rollout_hooks import (
+    finalize_rollout_if_enabled,
+    init_rollout_env_if_enabled,
+    prepare_rollout_if_enabled,
+    rollout_step_kwargs,
 )
 from sglang.multimodal_gen.runtime.server_args import ServerArgs
 from sglang.multimodal_gen.runtime.utils.logging_utils import init_logger
-from sglang.multimodal_gen.runtime.utils.nvtx_pytorch_hooks import maybe_nvtx_range
-from sglang.multimodal_gen.runtime.utils.perf_logger import StageProfiler
 from sglang.multimodal_gen.runtime.utils.precision import (
     autocast_context as precision_autocast_context,
 )
@@ -179,7 +187,6 @@ from sglang.multimodal_gen.runtime.utils.precision import (
 from sglang.multimodal_gen.runtime.utils.precision import (
     resolve_precision,
 )
-from sglang.multimodal_gen.runtime.utils.profiler import SGLDiffusionProfiler
 from sglang.multimodal_gen.runtime.utils.torch_compile import (
     CompiledModuleRegistry,
     apply_inductor_config,
@@ -197,11 +204,6 @@ _BATCHED_CFG_MARGIN_BYTES = 1 * 1024**3
 # to "high". No entry is tier "exact": the default must keep running the same
 # kernels it runs today, so a by-construction bit-exact fast path has to come
 # with a BitExactFusionGate before it can move there.
-# Re-planted at merge-#6 B1 (stack entry 310-B1): the fork-kept seam retained the
-# superseded (tier, description, mount, unmount) table -- its function names
-# resolve nowhere in the merged kernel tree. Upstream's (tier, site) generation
-# (eb73a50b1d) is byte-restored here; it also brings the WAN_ROCM_FLYDSL
-# NORM_SCALE_SHIFT site the fork table predates.
 _QUALITY_FUSION_HANDLERS: tuple[tuple[str, QualityGatedFusion], ...] = (
     # quantizes FC2's input before the reference BF16 intermediate exists
     ("high", FLUX2_NVFP4_SWIGLU_QUANT),
@@ -221,20 +223,59 @@ _QUALITY_FUSION_HANDLERS: tuple[tuple[str, QualityGatedFusion], ...] = (
     ("lossless", LINGBOT_VIDEO_GATED_RESIDUAL),
     ("lossless", HELIOS_GATED_RESIDUAL),
     ("lossless", MINIMAX_H3_NORM_MODULATE),
+    ("lossless", VIDU_S3_FUSED_OPS),
     # the first attention GEMM takes BF16 inputs where the reference
     # promotes them to FP32
     ("high", SANA_VIDEO_LINEAR_ATTENTION),
     # the anchor layers' SDPA takes BF16 inputs where the reference promotes
     # them to FP32, so the probabilities round to BF16 before the PV GEMM
     ("high", SANA_VIDEO2_SOFTMAX_ATTENTION),
+    # INT8 Q/K and FP8 P/V in the refiner's self-attention
+    ("high", VIDU_S3_REFINER_SAGE_ATTENTION),
 )
+
+
+def _model_quality_fusions(
+    transformer: nn.Module,
+) -> Sequence[tuple[str, QualityGatedFusion]]:
+    """Skip ordinary families only when none of the model's modules has a marker."""
+    markers = {fusion.marker_attr for _, fusion in _QUALITY_FUSION_HANDLERS}
+    classes = set()
+    for module in transformer.modules():
+        cls = type(module)
+        if cls not in classes:
+            # A custom lookup can synthesize a marker outside these namespaces.
+            if (
+                cls.__getattribute__ is not object.__getattribute__
+                or cls.__getattr__ is not nn.Module.__getattr__
+                or any(not markers.isdisjoint(vars(base)) for base in cls.__mro__)
+            ):
+                return _QUALITY_FUSION_HANDLERS
+            classes.add(cls)
+        if any(
+            not markers.isdisjoint(namespace)
+            for namespace in (
+                vars(module),
+                module._parameters,
+                module._buffers,
+                module._modules,
+            )
+        ):
+            return _QUALITY_FUSION_HANDLERS
+
+    # Specialized handlers may invalidate cached state even without a local site.
+    return [
+        (tier, fusion)
+        for tier, fusion in _QUALITY_FUSION_HANDLERS
+        if type(fusion) is not QualityGatedFusion
+    ]
 
 
 def toggle_quality_fusions(transformers: list[nn.Module | None], quality: str) -> None:
     """Mount the fusions ``quality`` allows on each transformer, unmount the rest."""
     mounted_fusions: set[str] = set()
     for transformer in filter(None, transformers):
-        for tier, fusion in _QUALITY_FUSION_HANDLERS:
+        for tier, fusion in _model_quality_fusions(transformer):
             if quality_allows(quality, tier):
                 if fusion.mount(transformer):
                     mounted_fusions.add(fusion.name)
@@ -253,7 +294,7 @@ def _ensure_tensor_model_output(model_output):
 
 @dataclass(slots=True)
 class DenoisingContext:
-    """Mutable state for one request's denoising loop."""
+    """Loop-scoped state shared across the denoising skeleton and its hooks."""
 
     scheduler: Any
     extra_step_kwargs: dict[str, Any]
@@ -284,12 +325,13 @@ class DenoisingContext:
         return getattr(self, key, default)
 
     def to_kwargs(self) -> dict[str, Any]:
+        """Return a shallow field mapping for derived context construction."""
         return {item.name: getattr(self, item.name) for item in fields(self)}
 
 
 @dataclass(slots=True)
 class DenoisingStepState:
-    """Prepared values for one request at one denoising step."""
+    """Per-step hot-path state computed once and reused within a denoising step."""
 
     step_index: int
     t_host: torch.Tensor
@@ -308,6 +350,7 @@ REQUEST_SWITCHABLE_ATTENTION_BACKENDS = frozenset(
         AttentionBackendEnum.TORCH_SDPA,
         AttentionBackendEnum.SAGE_ATTN,
         AttentionBackendEnum.SAGE_ATTN_3,
+        AttentionBackendEnum.FP8_FA_SM120,
     }
 )
 
@@ -323,72 +366,7 @@ class DualTransformerExecutionMode(str, Enum):
     PAIRED_PER_STEP = "paired_per_step"
 
 
-@dataclass(slots=True)
-class DenoisingStepWorkItem:
-    req: Req
-    denoising_context: DenoisingContext
-    current_step: DenoisingStepState
-
-
-class DenoisingStepPackingError(ValueError):
-    pass
-
-
-@dataclass(slots=True)
-class PackedStepGroup:
-    """Persistent packed state for one continuous-batching membership.
-
-    Built once when membership changes and reused for every step.
-    """
-
-    member_ids: tuple[str, ...]
-    row_slices: tuple[slice, ...]
-    row_counts: tuple[int, ...]
-    total_rows: int
-    # Row count after batch-size bucketing; equals total_rows if bucketing is off.
-    padded_rows: int
-    branch_kwargs: tuple[dict[str, Any], ...]
-    branch_is_conditional: tuple[bool, ...]
-    # Merged cond/uncond kwargs for single-forward CFG; None if folded per branch.
-    folded_kwargs: dict[str, Any] | None
-    guidance: torch.Tensor | None
-    # Persistent packed latents; packed groups always step through the
-    # vectorized solver (there is no per-request scheduler.step fallback).
-    packed_latents: torch.Tensor | None
-    solver: Any | None
-    current_model: Any
-    model_phase_key: Any
-    target_dtype: torch.dtype
-    autocast_enabled: bool
-    attn_metadata: Any | None
-    forward_batch: Req
-    uses_wan_ti2v_timesteps: bool
-    # Maps packed row to member index; None for one row per member.
-    row_index: torch.Tensor | None
-    # True when CFG combine is vectorized over the packed batch.
-    vectorized_combine: bool
-    # Per-row valid sequence lengths for cross-resolution (varlen) packing;
-    # None when all rows share one sequence length.
-    varlen_row_seq_lens: tuple[int, ...] | None = None
-
-    def slice_prediction(
-        self, prediction: torch.Tensor | tuple[torch.Tensor, ...], index: int
-    ) -> torch.Tensor | tuple[torch.Tensor, ...]:
-        row_slice = self.row_slices[index]
-        if isinstance(prediction, tuple):
-            return tuple(item[row_slice] for item in prediction)
-        return prediction[row_slice]
-
-    def matches_members(self, states: list[Any]) -> bool:
-        if len(states) != len(self.member_ids):
-            return False
-        return all(
-            state.request_id == member_id
-            for state, member_id in zip(states, self.member_ids)
-        )
-
-
-class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
+class DenoisingStage(PipelineStage):
     """
     Stage for running the denoising loop in diffusion pipelines.
 
@@ -396,14 +374,13 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
     the initial noise into the final output.
     """
 
+    # (StepPrecision, {high/low: (backend, stage backend)}, layers) of the
+    # running request, or None
+    _step_precision: tuple | None = None
+
     @property
     def role_affinity(self):
         return RoleType.DENOISER
-
-    def default_workload_iterations(
-        self, batch: Req, num_inference_steps: int
-    ) -> int | None:
-        return num_inference_steps
 
     def __init__(
         self, transformer, scheduler, pipeline=None, transformer_2=None, vae=None
@@ -411,10 +388,6 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
         super().__init__()
         self.transformer = transformer
         self.transformer_2 = transformer_2
-        # Tag MoE experts (Wan2.2) so TeaCache picks per-expert coefficients.
-        if transformer_2 is not None:
-            transformer._teacache_expert_tag = "high"
-            transformer_2._teacache_expert_tag = "low"
         # cache-dit state (for delayed mounting and idempotent control)
         self._cache_dit_enabled = False
         # Per-request Cache-DiT overrides for the batch being executed
@@ -590,6 +563,13 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
                     moved.append(module)
         return moved
 
+    def _explicit_dit_layerwise_offload(self) -> bool:
+        """True when the user asked for layerwise DiT residency, not a compile-only window."""
+        args = self.server_args
+        if args.dit_layerwise_offload:
+            return True
+        return bool(getattr(args, "is_dit_layerwise_offload_selected", False))
+
     def _maybe_torch_compile(self, module: object) -> None:
         """
         Compile a module with torch.compile, and enable inductor overlap tweak if available.
@@ -670,10 +650,9 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
         self._maybe_override_attention_backend(
             batch, force_fa_for_self_attention=skip_softmax_params is not None
         )
+        self._prepare_step_precision(batch)
         self._maybe_toggle_quality_fusions(batch)
         self._maybe_enable_cache_dit(num_inference_steps, batch)
-        # Reset per request: the MoE low-noise boundary expert never sees
-        # step 0 to self-reset (handled inside _reset_dit_cache_states).
         self._reset_dit_cache_states(batch)
         for transformer in filter(None, [self.transformer, self.transformer_2]):
             self._maybe_torch_compile(transformer)
@@ -756,6 +735,108 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
             "; FA for self-attention" if force_fa_for_self_attention else "",
             len(layers),
         )
+
+    def _prepare_step_precision(self, batch: Req) -> None:
+        """Resolve the request's step_precision and build what its steps use.
+
+        Raises before denoising when the schedule cannot run; every backend a
+        step switches to is built here, so the per-step flips cannot fail.
+        """
+        self._step_precision = None
+        sampling_params = batch.sampling_params
+        params = sampling_params.step_precision
+        if params is None:
+            if sampling_params.quality != "high":
+                return
+            params = self.server_args.pipeline_config.high_quality_step_precision
+            if params is None:
+                return
+            # The model's default must not fail requests on a server that
+            # cannot switch per step; the request runs without it.
+            try:
+                self._build_step_precision(batch, resolve_step_precision(params))
+            except ValueError as error:
+                logger.warning_once(
+                    "Not using the model's high_quality_step_precision: %s", error
+                )
+            return
+        self._build_step_precision(batch, resolve_step_precision(params))
+
+    def _build_step_precision(self, batch: Req, spec) -> None:
+        stage = type(self)
+        if not all(
+            getattr(stage, name) is getattr(DenoisingStage, name)
+            for name in ("forward", "_denoise", "_run_denoising_loop")
+        ):
+            raise ValueError(
+                f"{stage.__name__} runs its own denoising loop, which does not "
+                "switch precision per step"
+            )
+        if batch.sampling_params.skip_softmax_params is not None:
+            raise ValueError("step_precision cannot run with skip_softmax_params")
+        if spec.high_precision_linear and (
+            self.server_args.enable_breakable_cuda_graph
+            or self.server_args.enable_torch_compile
+        ):
+            raise ValueError(
+                "step_precision.high_precision_linear switches GEMMs per step, "
+                "which CUDA graphs and torch.compile bake in"
+            )
+        layers = self._request_switchable_attention_layers()
+        targets = {}
+        for role, name in (
+            ("high", spec.high_precision_attention),
+            ("low", spec.low_precision_attention),
+        ):
+            if name is not None:
+                target = self._parse_attention_backend_override(name)
+                targets[role] = (
+                    target,
+                    self._validate_attention_backend_override(target, layers),
+                )
+        for target, _ in targets.values():
+            for layer in layers:
+                prepare_attention_backend_override(layer, target)
+        if spec.high_precision_linear and not install_step_precision_linears(
+            filter(None, [self.transformer, self.transformer_2])
+        ):
+            raise ValueError(
+                "step_precision.high_precision_linear needs FP8 linears, e.g. "
+                "--component-quantizations transformer=fp8 or an FP8 checkpoint"
+            )
+        self._step_precision = (spec, targets, layers)
+
+    def _apply_step_precision(self, step_index: int, num_steps: int) -> None:
+        """Switch attention and FP8 linears to this step's precision."""
+        if self._step_precision is None:
+            return
+        spec, targets, layers = self._step_precision
+        high = spec.is_high_precision(step_index, num_steps)
+        target, stage_backend = targets.get(
+            "high" if high else "low",
+            (self._attention_backend_active_override, None),
+        )
+        for layer in layers:
+            apply_attention_backend_override(layer, target)
+        self.attn_backend = stage_backend or self._request_attn_backend
+        set_high_precision_linear(high and spec.high_precision_linear)
+
+    @contextmanager
+    def _step_precision_scope(self):
+        """Hand the request's own backend back after the loop, raised or not."""
+        if self._step_precision is None:
+            yield
+            return
+        self._request_attn_backend = self.attn_backend
+        try:
+            yield
+        finally:
+            for layer in self._step_precision[2]:
+                apply_attention_backend_override(
+                    layer, self._attention_backend_active_override
+                )
+            self.attn_backend = self._request_attn_backend
+            set_high_precision_linear(False)
 
     def _parse_attention_backend_override(
         self, name: str | None
@@ -856,14 +937,23 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
         quality = getattr(batch.sampling_params, "quality", "lossless")
         if quality == self._mounted_quality:
             return
-        # Re-planted at merge-#6 B1 onto upstream's site-object toggle (stack
-        # entry 310-B1); the fork's _mounted_quality memoization -- load-bearing
-        # for the breakable-CUDA-graph runner key below -- is preserved.
         toggle_quality_fusions([self.transformer, self.transformer_2], quality)
         self._mounted_quality = quality
 
     def _cache_dit_dual_model_name(self) -> str:
         return "wan2.2"
+
+    def _cache_dit_has_separate_cfg(self, batch: Req) -> bool:
+        """Whether CFG runs as separate cond/uncond transformer calls per step."""
+        return (
+            batch.do_classifier_free_guidance
+            and not self.server_args.enable_cfg_parallel
+        )
+
+    def _cache_dit_joint_cfg_decision(self) -> bool:
+        """Whether one forward carries the whole CFG pair (see
+        ``enable_cache_on_transformer``)."""
+        return False
 
     def _cache_dit_requested(self) -> bool:
         """Request-independent server default (init-time decisions only)."""
@@ -1096,11 +1186,7 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
         self._cache_dit_request_overrides = resolve_cache_dit_request_overrides(
             batch.sampling_params.cache_dit_params
         )
-        has_separate_cfg = (
-            requested
-            and batch.do_classifier_free_guidance
-            and not self.server_args.enable_cfg_parallel
-        )
+        has_separate_cfg = requested and self._cache_dit_has_separate_cfg(batch)
         desired_key = (
             (
                 cache_dit_overrides_key(self._cache_dit_request_overrides),
@@ -1227,6 +1313,7 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
                 sp_group=sp_group,
                 tp_group=tp_group,
                 has_separate_cfg=has_separate_cfg,
+                joint_cfg_decision=self._cache_dit_joint_cfg_decision(),
             )
             logger.info(
                 "cache-dit enabled on transformer (steps=%d, Fn=%d, Bn=%d, rdt=%.3f)",
@@ -1341,13 +1428,18 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
         if freshly_loaded:
             register_loaded_transformer(self, server_args, pipeline)
 
-        if batch.rollout:
-            self._maybe_prepare_rollout(batch)
+        prepare_rollout_if_enabled(
+            batch=batch, pipeline_config=server_args.pipeline_config
+        )
 
         # Prepare extra step kwargs for scheduler
         extra_step_kwargs = self.prepare_extra_func_kwargs(
             scheduler.step,
-            {"generator": batch.generator, "eta": batch.eta, "batch": batch},
+            {
+                "generator": batch.generator,
+                "eta": batch.eta,
+                **rollout_step_kwargs(batch),
+            },
         )
 
         # Setup precision and autocast settings
@@ -1522,14 +1614,6 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
         self, ctx: DenoisingContext, batch: Req, server_args: ServerArgs
     ) -> None:
         """Prepare scheduler state before entering the shared denoising loop."""
-        if self.attn_backend.get_enum() == AttentionBackendEnum.LITE_ATTENTION:
-            from sglang.multimodal_gen.runtime.layers.attention.backends.lite_attn import (
-                ensure_lite_attention_registry,
-                reset_all_lite_attention_skip_states,
-            )
-
-            ensure_lite_attention_registry()
-            reset_all_lite_attention_skip_states()
         self._reset_scheduler_loop_state(ctx.scheduler)
         ctx.scheduler.set_begin_index(0)
         self._init_cfg_gate_state(ctx, batch, server_args)
@@ -1628,48 +1712,6 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
                     stack.append(wrapped)
         return None
 
-    def _build_denoising_step_state(
-        self,
-        ctx: DenoisingContext,
-        batch: Req,
-        server_args: ServerArgs,
-        step_index: int,
-        t_host: torch.Tensor,
-        timesteps_cpu: torch.Tensor,
-        attn_metadata_override: Any | None = None,
-        use_attn_metadata_override: bool = False,
-    ) -> DenoisingStepState:
-        """Build state for one denoising step."""
-        t_int = int(t_host.item())
-        t_device = ctx.timesteps[step_index]
-        current_model, current_guidance_scale = self._select_and_manage_model(
-            t_int=t_int,
-            boundary_timestep=ctx.boundary_timestep,
-            server_args=server_args,
-            batch=batch,
-        )
-        if use_attn_metadata_override:
-            # Reuse step-invariant metadata built at admission.
-            attn_metadata = attn_metadata_override
-        else:
-            attn_metadata = self._prepare_step_attn_metadata(
-                ctx=ctx,
-                batch=batch,
-                server_args=server_args,
-                step_index=step_index,
-                t_int=t_int,
-                timesteps_cpu=timesteps_cpu,
-            )
-        return DenoisingStepState(
-            step_index=step_index,
-            t_host=t_host,
-            t_device=t_device,
-            t_int=t_int,
-            current_model=current_model,
-            current_guidance_scale=current_guidance_scale,
-            attn_metadata=attn_metadata,
-        )
-
     def _prepare_step_state(
         self,
         ctx: DenoisingContext,
@@ -1679,14 +1721,31 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
         t_host: torch.Tensor,
         timesteps_cpu: torch.Tensor,
     ) -> DenoisingStepState:
-        """Compatibility wrapper for model-specific denoising subclasses."""
-        return self._build_denoising_step_state(
-            ctx,
-            batch,
-            server_args,
-            step_index,
-            t_host,
-            timesteps_cpu,
+        """Build the per-step state shared by the loop and model-specific hooks."""
+        t_int = int(t_host.item())
+        t_device = ctx.timesteps[step_index]
+        current_model, current_guidance_scale = self._select_and_manage_model(
+            t_int=t_int,
+            boundary_timestep=ctx.boundary_timestep,
+            server_args=server_args,
+            batch=batch,
+        )
+        attn_metadata = self._prepare_step_attn_metadata(
+            ctx=ctx,
+            batch=batch,
+            server_args=server_args,
+            step_index=step_index,
+            t_int=t_int,
+            timesteps_cpu=timesteps_cpu,
+        )
+        return DenoisingStepState(
+            step_index=step_index,
+            t_host=t_host,
+            t_device=t_device,
+            t_int=t_int,
+            current_model=current_model,
+            current_guidance_scale=current_guidance_scale,
+            attn_metadata=attn_metadata,
         )
 
     def _prepare_step_attn_metadata(
@@ -1699,6 +1758,8 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
         timesteps_cpu: torch.Tensor,
     ) -> Any | None:
         """Build attention metadata for the current denoising step."""
+        # Keep attention metadata preparation overridable so model-specific stages
+        # can preserve their original semantics without duplicating step state setup.
         return self._build_attn_metadata(
             step_index,
             batch,
@@ -1734,7 +1795,7 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
         inner ``predict_noise`` / ``scheduler_step`` NVTX markers emitted
         below; mirror them in the override if those markers are needed.
         """
-        use_nvtx = ctx.extra.get("use_nvtx", self.current_use_nvtx)
+        use_nvtx = self.current_use_nvtx
         # 1. Prepare latent inputs in the model's compute dtype.
         latent_model_input = ctx.latents.to(ctx.target_dtype)
         if batch.image_latent is not None:
@@ -1746,6 +1807,7 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
                 [latent_model_input, batch.image_latent], dim=1
             ).to(ctx.target_dtype)
 
+        # 2. Expand the timestep to the shape expected by the current model.
         timestep = self.expand_timestep_before_forward(
             batch,
             server_args,
@@ -1755,6 +1817,7 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
             ctx.reserved_frames_mask,
         )
 
+        # 3. Apply scheduler-side input scaling before the model forward.
         latent_model_input = ctx.scheduler.scale_model_input(
             latent_model_input, step.t_device
         )
@@ -1791,8 +1854,13 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
             )[0]
             if latents.dtype != latents_dtype and latents.device.type == "mps":
                 latents = latents.to(latents_dtype)
+            if ctx.extra.get("preview_due"):
+                ctx.extra["preview_x0"] = flow_denoised_estimate(
+                    ctx.scheduler, ctx.latents, noise_pred
+                )
             ctx.latents = latents
 
+        # 6. Re-apply any model-specific latent constraints after the update.
         ctx.latents = self.post_forward_for_ti2v_task(
             batch,
             server_args,
@@ -1800,6 +1868,23 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
             ctx.latents,
             ctx.z,
         )
+
+    def _send_preview(
+        self,
+        ctx: DenoisingContext,
+        batch: Req,
+        previewer: LatentPreviewer,
+        step_index: int,
+    ) -> None:
+        """Hand the denoised estimate, in decode layout, to the previewer."""
+        latents = ctx.extra.pop("preview_x0", None)
+        if latents is None:
+            # a model-specific step or scheduler: the current latents instead,
+            # copied since a step may update them in place
+            latents = ctx.latents.clone()
+        latents, _ = self._postprocess_sp_latents(batch, latents, None)
+        latents = self.server_args.pipeline_config.post_denoising_loop(latents, batch)
+        previewer.submit(step_index, latents)
 
     def _record_trajectory(
         self,
@@ -1861,6 +1946,8 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
         *args,
         **kwargs,
     ):
+        # what the models kept for this loop is freed before decode
+        batch.extra.pop(DENOISING_LOOP_STATE, None)
         # Gather results if using sequence parallelism
         if trajectory_latents:
             trajectory_tensor = torch.stack(trajectory_latents, dim=1)
@@ -2023,8 +2110,6 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
             current_model: the next active dit
         """
         manager = self._component_residency_manager
-        if manager is None:
-            return
 
         component_name = manager.component_name_for_module(current_model, current_phase)
         phase = str(batch.extra.get("ltx2_phase", current_phase))
@@ -2119,9 +2204,13 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
                 for module in moved:
                     module.to(device)
             return
-        # prepare for first real request: restore the user-configured residency
-        for module in self._offloaded_dit_modules_for_compile:
-            module.disable_offload()
+        # Compile-only offload is undone so the real request is GPU-resident.
+        # An explicit layerwise request must stay enabled: disable_offload()
+        # clears manager.enabled, and the next use-site then raises
+        # ComponentResidencyError (Wan transformer_2).
+        if not self._explicit_dit_layerwise_offload():
+            for module in self._offloaded_dit_modules_for_compile:
+                module.disable_offload()
         # clear the list for avoid overhead during real request
         self._offloaded_dit_modules_for_compile.clear()
         # The warmup traced the offload hooks, whose graph breaks inside the
@@ -2129,1408 +2218,6 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
         # this request compiles whole graphs from the cached autotune results.
         torch._dynamo.reset()
         yield
-
-    @torch.no_grad()
-    def prepare_denoising_context(
-        self,
-        batch: Req,
-        server_args: ServerArgs,
-        *,
-        open_progress_bar: bool = False,
-    ) -> DenoisingContext:
-        ctx = self._prepare_denoising_loop(batch, server_args)
-        if batch.rollout:
-            self._maybe_init_denoising_env_collection(
-                batch=batch,
-                pipeline_config=server_args.pipeline_config,
-                image_kwargs=ctx.image_kwargs,
-                pos_cond_kwargs=ctx.pos_cond_kwargs,
-                neg_cond_kwargs=ctx.neg_cond_kwargs,
-                guidance=ctx.guidance,
-            )
-        self._before_denoising_loop(ctx, batch, server_args)
-        timesteps_cpu = ctx.timesteps.cpu()
-        ctx.extra["timesteps_cpu"] = timesteps_cpu
-        ctx.extra["denoising_start_time"] = time.time()
-        ctx.extra["use_nvtx"] = self._apply_nvtx_gate(ctx.is_warmup)
-        if open_progress_bar:
-            progress_manager = self.progress_bar(
-                total=ctx.num_inference_steps, batch=batch
-            )
-            ctx.extra["progress_manager"] = progress_manager
-            ctx.extra["progress_bar"] = progress_manager.__enter__()
-        return ctx
-
-    def prepare_denoising_step_state(
-        self,
-        ctx: DenoisingContext,
-        batch: Req,
-        server_args: ServerArgs,
-        step_index: int,
-        attn_metadata_override: Any | None = None,
-        use_attn_metadata_override: bool = False,
-    ) -> DenoisingStepState:
-        timesteps_cpu = ctx.extra.get("timesteps_cpu")
-        if timesteps_cpu is None:
-            timesteps_cpu = ctx.timesteps.cpu()
-            ctx.extra["timesteps_cpu"] = timesteps_cpu
-        return self._build_denoising_step_state(
-            ctx,
-            batch,
-            server_args,
-            step_index,
-            timesteps_cpu[step_index],
-            timesteps_cpu,
-            attn_metadata_override=attn_metadata_override,
-            use_attn_metadata_override=use_attn_metadata_override,
-        )
-
-    @torch.no_grad()
-    def run_single_denoising_step(
-        self,
-        ctx: DenoisingContext,
-        step: DenoisingStepState,
-        batch: Req,
-        server_args: ServerArgs,
-    ) -> None:
-        with torch.autocast(
-            device_type=current_platform.device_type,
-            dtype=ctx.target_dtype,
-            enabled=ctx.autocast_enabled,
-        ):
-            self._run_denoising_step(ctx, step, batch, server_args)
-        self._record_trajectory(ctx, step, batch, server_args)
-
-    def _update_denoising_progress(
-        self, ctx: DenoisingContext, step_index: int
-    ) -> None:
-        progress_bar = ctx.extra.get("progress_bar")
-        if progress_bar is None:
-            return
-        timesteps_cpu = ctx.extra.get("timesteps_cpu")
-        num_timesteps = int(timesteps_cpu.shape[0]) if timesteps_cpu is not None else 0
-        if step_index == num_timesteps - 1 or (
-            (step_index + 1) > ctx.num_warmup_steps
-            and (step_index + 1) % ctx.scheduler.order == 0
-        ):
-            progress_bar.update()
-
-    def close_denoising_progress(self, ctx: DenoisingContext) -> None:
-        progress_manager = ctx.extra.pop("progress_manager", None)
-        ctx.extra.pop("progress_bar", None)
-        if progress_manager is not None:
-            progress_manager.__exit__(None, None, None)
-
-    def cleanup_denoising_context(self, ctx: DenoisingContext) -> None:
-        try:
-            self._finish_active_component_use()
-        finally:
-            self.close_denoising_progress(ctx)
-
-    @torch.no_grad()
-    def _run_unpacked_denoising_steps(
-        self,
-        states: list[Any],
-        server_args: ServerArgs,
-    ) -> None:
-        for state in states:
-            ctx = state.denoising_context
-            step = state.current_step
-            use_nvtx = ctx.extra.get("use_nvtx", self.current_use_nvtx)
-            step_marker = f"denoising_step_{step.step_index}_t{step.t_host.item():.4g}"
-            with (
-                maybe_nvtx_range(step_marker, use_nvtx),
-                StageProfiler(
-                    f"denoising_step_{step.step_index}",
-                    logger=logger,
-                    metrics=state.req.metrics,
-                    perf_dump_path_provided=state.req.perf_dump_path is not None,
-                    record_as_step=True,
-                ),
-            ):
-                self.run_single_denoising_step(
-                    ctx,
-                    step,
-                    state.req,
-                    server_args,
-                )
-                self._update_denoising_progress(
-                    ctx,
-                    step.step_index,
-                )
-                if not ctx.is_warmup:
-                    self.step_profile()
-
-    @torch.no_grad()
-    def run_denoising_steps_for_requests(
-        self,
-        states: list[Any],
-        server_args: ServerArgs,
-        packed_group: PackedStepGroup | None = None,
-    ) -> PackedStepGroup | None:
-        """Run one denoising step for selected states.
-
-        Reuse ``packed_group`` if it still matches; otherwise build a new one
-        or fall back to per-request execution. Returns the group used, or None.
-        """
-        if len(states) <= 1:
-            self._run_unpacked_denoising_steps(states, server_args)
-            return None
-
-        group = packed_group
-        if group is not None and not self._packed_group_still_valid(group, states):
-            group = None
-        if group is None:
-            try:
-                group = self.build_packed_step_group(states, server_args)
-            except DenoisingStepPackingError as exc:
-                from sglang.multimodal_gen.runtime.pipelines_core.fallback_diagnostics import (
-                    fallback_diagnostics,
-                )
-
-                fallback_diagnostics.record(
-                    "step-packing",
-                    type(server_args.pipeline_config).__name__,
-                    str(exc),
-                )
-                self._run_unpacked_denoising_steps(states, server_args)
-                return None
-
-        with ExitStack() as stack:
-            for state in states:
-                step = state.current_step
-                use_nvtx = state.denoising_context.extra.get(
-                    "use_nvtx", self.current_use_nvtx
-                )
-                stack.enter_context(
-                    maybe_nvtx_range(
-                        f"denoising_step_{step.step_index}_t{step.t_host.item():.4g}",
-                        use_nvtx,
-                    )
-                )
-                stack.enter_context(
-                    StageProfiler(
-                        f"denoising_step_{step.step_index}",
-                        logger=logger,
-                        metrics=state.req.metrics,
-                        perf_dump_path_provided=state.req.perf_dump_path is not None,
-                        record_as_step=True,
-                    )
-                )
-            self._run_packed_group_step(group, states, server_args)
-        for state in states:
-            self._update_denoising_progress(
-                state.denoising_context,
-                state.current_step.step_index,
-            )
-            if not state.denoising_context.is_warmup:
-                self.step_profile()
-        return group
-
-    def _packed_group_still_valid(
-        self, group: PackedStepGroup, states: list[Any]
-    ) -> bool:
-        """Check whether a cached PackedStepGroup can be reused."""
-        if not group.matches_members(states):
-            return False
-        first_step = states[0].current_step
-        if first_step is None:
-            return False
-        # Two-expert pipelines (e.g. Wan2.2) switch models mid-schedule.
-        if first_step.current_model is not group.current_model:
-            return False
-        for state in states:
-            step = state.current_step
-            if step is None or step.current_model is not group.current_model:
-                return False
-            gate_state = state.denoising_context.extra.get("cfg_gate_state")
-            if gate_state and gate_state.get("active"):
-                return False
-        return True
-
-    @torch.no_grad()
-    def finish_denoising_context(
-        self,
-        ctx: DenoisingContext,
-        batch: Req,
-        server_args: ServerArgs,
-    ) -> None:
-        timesteps_cpu = ctx.extra.get("timesteps_cpu")
-        if timesteps_cpu is None:
-            timesteps_cpu = ctx.timesteps.cpu()
-        num_timesteps = int(timesteps_cpu.shape[0])
-
-        try:
-            denoising_start_time = ctx.extra.get("denoising_start_time")
-            if (
-                denoising_start_time is not None
-                and num_timesteps > 0
-                and not ctx.is_warmup
-            ):
-                self.log_info(
-                    "average time per step: %.4f seconds",
-                    (time.time() - denoising_start_time) / num_timesteps,
-                )
-
-            self._finish_active_component_use()
-
-            if batch.rollout:
-                self._postprocess_rollout_outputs(
-                    batch=batch,
-                    latents=ctx.latents,
-                    num_inference_steps=num_timesteps,
-                    final_timestep=timesteps_cpu.new_zeros(()),
-                    server_args=server_args,
-                )
-            self._finalize_denoising_loop(ctx, batch, server_args)
-        finally:
-            self.close_denoising_progress(ctx)
-
-    def _model_phase_name(self, model: Any) -> str:
-        """Name the DiT phase for per-request cache snapshots."""
-        transformer_2 = getattr(self, "transformer_2", None)
-        if transformer_2 is not None and model is transformer_2:
-            return "transformer_2"
-        return "transformer"
-
-    def _packed_teacache_allowed(
-        self, states: list[Any], server_args: ServerArgs
-    ) -> bool:
-        """Whether TeaCache members may run packed via a per-row plan."""
-        teacache_states = [
-            state for state in states if getattr(state.req, "enable_teacache", False)
-        ]
-        if not teacache_states:
-            return True
-        if not (
-            getattr(server_args, "cb_allow_step_caches", True)
-            and getattr(server_args, "cb_packed_teacache", False)
-        ):
-            return False
-        for state in teacache_states:
-            step = state.current_step
-            model = getattr(step, "current_model", None) if step is not None else None
-            if not getattr(model, "supports_packed_teacache", False):
-                return False
-            if not hasattr(state, "teacache_state"):
-                # Only coordinator-managed states carry per-request snapshots.
-                return False
-            if should_apply_wan_ti2v(state.req, server_args):
-                return False
-        return True
-
-    def _build_packed_teacache_plan(
-        self, group: PackedStepGroup, states: list[Any]
-    ) -> Any | None:
-        """Build the per-row TeaCache plan for one packed step, or None."""
-        if group.varlen_row_seq_lens is not None or group.uses_wan_ti2v_timesteps:
-            return None
-        if not any(getattr(state.req, "enable_teacache", False) for state in states):
-            return None
-        from sglang.multimodal_gen.runtime.cache.teacache import (
-            TeaCachePackedMember,
-            TeaCachePackedPlan,
-            resolve_teacache_phase_state,
-        )
-
-        phase = self._model_phase_name(group.current_model)
-        members = []
-        for index, state in enumerate(states):
-            req = state.req
-            teacache_params = getattr(req, "teacache_params", None)
-            member_state = None
-            if (
-                getattr(req, "enable_teacache", False)
-                and teacache_params is not None
-                and hasattr(state, "teacache_state")
-            ):
-                phase_states = state.teacache_state
-                if phase_states is None:
-                    phase_states = {}
-                    state.teacache_state = phase_states
-                member_state = resolve_teacache_phase_state(
-                    phase_states, phase, create=True
-                )
-            members.append(
-                TeaCachePackedMember(
-                    row_slice=group.row_slices[index],
-                    state=member_state,
-                    step_index=int(state.current_step.step_index),
-                    num_inference_steps=int(
-                        getattr(req, "num_inference_steps", 0) or 0
-                    ),
-                    do_cfg=bool(getattr(req, "do_classifier_free_guidance", False)),
-                    teacache_params=teacache_params,
-                )
-            )
-        plan = TeaCachePackedPlan(members=members)
-        return plan if plan.any_enabled else None
-
-    def can_run_steps_in_one_forward_pass(
-        self, states: list[Any], server_args: ServerArgs
-    ) -> bool:
-        from sglang.multimodal_gen.runtime.pipelines_core.batched_solver import (
-            scheduler_is_batchable,
-        )
-
-        if not states:
-            return False
-        if type(self)._run_denoising_step is not DenoisingStage._run_denoising_step:
-            return False
-        if getattr(server_args, "enable_cfg_parallel", False):
-            return False
-        if not self._packed_teacache_allowed(states, server_args):
-            return False
-        # Packed groups have no per-request scheduler.step() fallback, so only
-        # solver-batchable schedulers (and whole-tensor timesteps) may pack.
-        for state in states:
-            if not scheduler_is_batchable(state.denoising_context.scheduler):
-                return False
-            if should_apply_wan_ti2v(state.req, server_args):
-                return False
-
-        first = states[0]
-        first_step = first.current_step
-        first_ctx = first.denoising_context
-        if first_step is None:
-            return False
-        if first.req.image_latent is not None:
-            return False
-        if (first_ctx.extra.get("cfg_gate_state") or {}).get("active"):
-            return False
-        first_branches = getattr(first_ctx.cfg_policy, "branches", ())
-        if not first_branches:
-            return False
-
-        varlen_allowed = self._varlen_step_packing_allowed(states, server_args)
-        for state in states[1:]:
-            step = state.current_step
-            ctx = state.denoising_context
-            if step is None:
-                return False
-            if not self._can_share_packed_attn_metadata(
-                first_step.attn_metadata,
-                step.attn_metadata,
-            ):
-                return False
-            if step.current_model is not first_step.current_model:
-                return False
-            if state.req.image_latent is not None:
-                return False
-            if not self._can_share_packed_forward_batch_context(first.req, state.req):
-                return False
-            if (ctx.extra.get("cfg_gate_state") or {}).get("active"):
-                return False
-            branches = getattr(ctx.cfg_policy, "branches", ())
-            if len(branches) != len(first_branches):
-                return False
-            if tuple(branch.name for branch in branches) != tuple(
-                branch.name for branch in first_branches
-            ):
-                return False
-            if tuple(branch.is_conditional for branch in branches) != tuple(
-                branch.is_conditional for branch in first_branches
-            ):
-                return False
-            if tuple(ctx.latents.shape[1:]) != tuple(first_ctx.latents.shape[1:]):
-                # Varlen packing tolerates different sequence lengths as long
-                # as rows agree on rank and channel dim ([1, seq, channels]).
-                if not (
-                    varlen_allowed
-                    and ctx.latents.ndim == 3
-                    and first_ctx.latents.ndim == 3
-                    and ctx.latents.shape[2] == first_ctx.latents.shape[2]
-                ):
-                    return False
-            if ctx.latents.dtype != first_ctx.latents.dtype:
-                return False
-            if ctx.latents.device != first_ctx.latents.device:
-                return False
-        return True
-
-    def _varlen_step_packing_block_reason(
-        self, states: list[Any], server_args: ServerArgs
-    ) -> str | None:
-        """Why cross-resolution packing is unavailable, or None when allowed."""
-        if not getattr(server_args, "cb_varlen_packing", False):
-            return "disabled (--cb-varlen-packing false)"
-        if not getattr(
-            server_args.pipeline_config, "supports_varlen_step_packing", False
-        ):
-            return "pipeline does not support varlen step packing"
-        for attr in ("sp_degree", "ulysses_degree", "ring_degree"):
-            if int(getattr(server_args, attr, 1) or 1) != 1:
-                return f"sequence parallelism is unsupported ({attr} != 1)"
-        first_step = states[0].current_step
-        model = getattr(first_step, "current_model", None) if first_step else None
-        if not getattr(model, "supports_varlen_step_packing", False):
-            return "model does not support varlen step packing"
-        # zero_cond_t modulation indexes assume equal per-row sequence sizes.
-        if getattr(model, "zero_cond_t", False):
-            return "zero_cond_t modulation requires equal sequence sizes"
-        if not all(state.denoising_context.latents.ndim == 3 for state in states):
-            return "latents are not [batch, seq, channels] shaped"
-        return None
-
-    def _varlen_step_packing_allowed(
-        self, states: list[Any], server_args: ServerArgs
-    ) -> bool:
-        """Whether cross-resolution sequence packing may be used for states."""
-        reason = self._varlen_step_packing_block_reason(states, server_args)
-        if reason is None:
-            return True
-        if getattr(server_args, "cb_varlen_packing", False):
-            # Varlen was requested but cannot apply; surface why so mixed
-            # resolutions visibly split into separate groups.
-            from sglang.multimodal_gen.runtime.pipelines_core.fallback_diagnostics import (
-                fallback_diagnostics,
-            )
-
-            fallback_diagnostics.record(
-                "varlen-packing",
-                type(server_args.pipeline_config).__name__,
-                reason,
-            )
-        return False
-
-    @staticmethod
-    def _can_share_packed_forward_batch_context(first: Req, current: Req) -> bool:
-        attrs = (
-            "enable_sequence_shard",
-            "did_sp_shard_latents",
-            "sp_video_start_frame",
-        )
-        return all(
-            getattr(first, attr, None) == getattr(current, attr, None) for attr in attrs
-        )
-
-    @staticmethod
-    def _can_share_packed_attn_metadata(first: Any, current: Any) -> bool:
-        """Structural check for sharing attention metadata across packed rows.
-
-        No tensor-value compares (avoids device sync). Non-packable backends
-        are filtered out before this is called.
-        """
-        if first is None or current is None:
-            return first is None and current is None
-        if type(first) is not type(current):
-            return False
-        if type(first).__name__ != "FlashAttentionMetadata":
-            return False
-        for attr in ("cu_seqlens_q", "cu_seqlens_k"):
-            if getattr(first, attr, None) is not None:
-                return False
-            if getattr(current, attr, None) is not None:
-                return False
-        for attr in ("max_seqlen_q", "max_seqlen_k"):
-            if getattr(first, attr, None) != getattr(current, attr, None):
-                return False
-        return True
-
-    @staticmethod
-    def _merge_step_input_value(
-        values: list[Any], *, allow_shared: bool = False, key: str | None = None
-    ) -> Any:
-        """Merge one branch kwarg across requests along the batch dim."""
-        first = values[0]
-        if first is None:
-            if any(value is not None for value in values):
-                raise DenoisingStepPackingError(
-                    "step batch kwargs mix None and non-None values"
-                )
-            return None
-
-        if key == "freqs_cis":
-            return DenoisingStage._merge_rope_cache(values)
-
-        if isinstance(first, torch.Tensor):
-            if any(not isinstance(value, torch.Tensor) for value in values):
-                raise DenoisingStepPackingError(
-                    "step batch kwargs mix tensor and non-tensor values"
-                )
-            if allow_shared and all(
-                tuple(value.shape) == tuple(first.shape)
-                and value.dtype == first.dtype
-                and value.device == first.device
-                and torch.equal(value, first)
-                for value in values
-            ):
-                return first
-            if allow_shared:
-                raise DenoisingStepPackingError(
-                    "step batch shared tensor kwarg values differ"
-                )
-            if key in {
-                "encoder_hidden_states",
-                "encoder_hidden_states_mask",
-                "encoder_attention_mask",
-            } and all(
-                value.ndim >= 2
-                and first.ndim >= 2
-                and tuple(value.shape[2:]) == tuple(first.shape[2:])
-                and value.dtype == first.dtype
-                and value.device == first.device
-                for value in values
-            ):
-                return DenoisingStage._pad_and_cat_text_tensors(values)
-            if all(
-                value.ndim > 0
-                and first.ndim > 0
-                and tuple(value.shape[1:]) == tuple(first.shape[1:])
-                and value.dtype == first.dtype
-                and value.device == first.device
-                for value in values
-            ):
-                return torch.cat(values, dim=0)
-            raise DenoisingStepPackingError(
-                "step batch tensor kwarg is neither batch-concatable nor shared"
-            )
-
-        if isinstance(first, tuple):
-            if any(not isinstance(value, tuple) for value in values):
-                raise DenoisingStepPackingError(
-                    "step batch kwargs mix tuple and non-tuple values"
-                )
-            if any(len(value) != len(first) for value in values):
-                raise DenoisingStepPackingError(
-                    "step batch tuple kwargs have different lengths"
-                )
-            return tuple(
-                DenoisingStage._merge_step_input_value(
-                    [value[index] for value in values],
-                    allow_shared=allow_shared,
-                    key=key,
-                )
-                for index in range(len(first))
-            )
-
-        if isinstance(first, list):
-            if any(not isinstance(value, list) for value in values):
-                raise DenoisingStepPackingError(
-                    "step batch kwargs mix list and non-list values"
-                )
-            if key == "encoder_hidden_states" and all(
-                all(torch.is_tensor(item) for item in value) for value in values
-            ):
-                merged = []
-                for value in values:
-                    merged.extend(value)
-                return merged
-            if key in {"img_shapes", "txt_seq_lens"}:
-                merged = []
-                for value in values:
-                    merged.extend(value)
-                return merged
-            if any(len(value) != len(first) for value in values):
-                raise DenoisingStepPackingError(
-                    "step batch list kwargs have different lengths"
-                )
-            return [
-                DenoisingStage._merge_step_input_value(
-                    [value[index] for value in values],
-                    allow_shared=allow_shared,
-                    key=key,
-                )
-                for index in range(len(first))
-            ]
-
-        if isinstance(first, dict):
-            keys = set(first)
-            if any(
-                not isinstance(value, dict) or set(value) != keys for value in values
-            ):
-                raise DenoisingStepPackingError(
-                    "step batch dict kwargs have different keys"
-                )
-            return {
-                key: DenoisingStage._merge_step_input_value(
-                    [value[key] for value in values],
-                    allow_shared=allow_shared,
-                    key=str(key),
-                )
-                for key in first
-            }
-
-        try:
-            if all(value == first for value in values):
-                return first
-        except Exception:
-            if all(value is first for value in values):
-                return first
-        raise DenoisingStepPackingError(
-            f"step batch scalar kwarg values differ for {type(first).__name__}"
-        )
-
-    @staticmethod
-    def _pad_and_cat_text_tensors(values: list[torch.Tensor]) -> torch.Tensor:
-        max_seq_len = max(int(value.shape[1]) for value in values)
-        padded_values = []
-        for value in values:
-            seq_len = int(value.shape[1])
-            if seq_len < max_seq_len:
-                pad_shape = list(value.shape)
-                pad_shape[1] = max_seq_len - seq_len
-                pad_value = False if value.dtype == torch.bool else 0
-                value = torch.cat(
-                    [value, value.new_full(pad_shape, pad_value)],
-                    dim=1,
-                )
-            padded_values.append(value)
-        return torch.cat(padded_values, dim=0)
-
-    @staticmethod
-    def _merge_rope_cache(values: list[Any]) -> Any:
-        first = values[0]
-        if isinstance(first, torch.Tensor):
-            if any(not isinstance(value, torch.Tensor) for value in values):
-                raise DenoisingStepPackingError(
-                    "step batch RoPE cache mixes tensor and non-tensor values"
-                )
-            if not all(
-                value.ndim == first.ndim
-                and tuple(value.shape[1:]) == tuple(first.shape[1:])
-                and value.dtype == first.dtype
-                and value.device == first.device
-                for value in values
-            ):
-                raise DenoisingStepPackingError(
-                    "step batch RoPE cache tensors are incompatible"
-                )
-            longest = max(values, key=lambda value: int(value.shape[0]))
-            for value in values:
-                if not torch.equal(longest[: value.shape[0]], value):
-                    raise DenoisingStepPackingError(
-                        "step batch RoPE cache tensors differ"
-                    )
-            return longest
-
-        if isinstance(first, tuple):
-            if any(not isinstance(value, tuple) for value in values):
-                raise DenoisingStepPackingError(
-                    "step batch RoPE cache mixes tuple and non-tuple values"
-                )
-            if any(len(value) != len(first) for value in values):
-                raise DenoisingStepPackingError(
-                    "step batch RoPE cache tuples have different lengths"
-                )
-            return tuple(
-                DenoisingStage._merge_rope_cache([value[index] for value in values])
-                for index in range(len(first))
-            )
-
-        if all(value == first for value in values):
-            return first
-        raise DenoisingStepPackingError("step batch RoPE cache values differ")
-
-    @staticmethod
-    def _step_input_can_be_shared(key: str) -> bool:
-        return key in {"freqs_cis", "joint_attention_kwargs"}
-
-    def _merge_step_input_kwargs(self, branch_kwargs: list[dict[str, Any]]) -> dict:
-        keys = tuple(branch_kwargs[0])
-        key_set = set(keys)
-        for kwargs in branch_kwargs[1:]:
-            if set(kwargs) != key_set:
-                raise DenoisingStepPackingError(
-                    "step batch branch kwargs have mismatched keys"
-                )
-        return {
-            key: self._merge_step_input_value(
-                [kwargs[key] for kwargs in branch_kwargs],
-                allow_shared=self._step_input_can_be_shared(key),
-                key=key,
-            )
-            for key in keys
-        }
-
-    @staticmethod
-    def _bucket_target_rows(total_rows: int, server_args: ServerArgs) -> int:
-        """Return the smallest bucket size >= total_rows."""
-        spec = getattr(server_args, "cb_batch_bucket_sizes", None)
-        if not spec:
-            return total_rows
-        if isinstance(spec, str):
-            buckets = sorted(
-                int(item) for item in spec.replace(" ", "").split(",") if item
-            )
-        else:
-            buckets = sorted(int(item) for item in spec)
-        for bucket in buckets:
-            if bucket >= total_rows:
-                return bucket
-        return total_rows
-
-    @staticmethod
-    def _pad_model_rows(tensor: torch.Tensor, target_rows: int) -> torch.Tensor:
-        """Right-pad the batch dim by repeating the last row.
-
-        Repeating a real row (instead of zero-filling) keeps padded rows
-        numerically well-behaved through norms and attention.
-        """
-        pad = target_rows - int(tensor.shape[0])
-        if pad <= 0:
-            return tensor
-        filler = tensor[-1:].expand(pad, *tensor.shape[1:])
-        return torch.cat([tensor, filler], dim=0)
-
-    @classmethod
-    def _pad_kwargs_rows(cls, value: Any, target_rows: int, total_rows: int) -> Any:
-        """Pad merged kwargs to the bucketed row count."""
-        if isinstance(value, torch.Tensor):
-            if value.ndim > 0 and int(value.shape[0]) == total_rows:
-                return cls._pad_model_rows(value, target_rows)
-            return value
-        if isinstance(value, list):
-            if len(value) == total_rows and value:
-                return value + [value[-1]] * (target_rows - total_rows)
-            return value
-        if isinstance(value, tuple):
-            return tuple(
-                cls._pad_kwargs_rows(item, target_rows, total_rows) for item in value
-            )
-        if isinstance(value, dict):
-            return {
-                key: cls._pad_kwargs_rows(item, target_rows, total_rows)
-                for key, item in value.items()
-            }
-        return value
-
-    def _supports_cfg_batch_folding(self, states: list[Any], server_args) -> bool:
-        """Return True if cond/uncond can run as one batched forward pass."""
-        if not getattr(server_args, "cb_fold_cfg_branches", False):
-            return False
-        if not getattr(
-            server_args.pipeline_config, "supports_cfg_batch_folding", False
-        ):
-            return False
-        branches = states[0].denoising_context.cfg_policy.branches
-        if len(branches) < 2:
-            return False
-        # TeaCache keys its cache on is_cfg_negative; such requests never
-        # reach the packed path, but keep the guard for safety.
-        return not any(state.req.enable_teacache for state in states)
-
-    def _fold_branch_kwargs_along_batch(
-        self, branch_kwargs: tuple[dict[str, Any], ...]
-    ) -> dict[str, Any]:
-        """Concatenate branch kwargs along the batch dimension."""
-        return self._merge_step_input_kwargs(list(branch_kwargs))
-
-    @staticmethod
-    def _pad_seq_dim(tensor: torch.Tensor, target_len: int) -> torch.Tensor:
-        """Right-pad dim 1 with zeros up to target_len."""
-        pad = target_len - int(tensor.shape[1])
-        if pad <= 0:
-            return tensor
-        pad_shape = list(tensor.shape)
-        pad_shape[1] = pad
-        return torch.cat([tensor, tensor.new_zeros(pad_shape)], dim=1)
-
-    def _prepare_varlen_branch_kwargs(
-        self,
-        states: list[Any],
-        branch_kwargs_by_index: list[list[dict[str, Any]]],
-    ) -> tuple[list[list[dict[str, Any]]], dict[str, Any]]:
-        """Normalize per-request branch kwargs for cross-resolution packing.
-
-        Pads text embeddings/masks to one shared width, pops per-request RoPE
-        caches (replaced by one concatenated table + per-token positions), and
-        collects the per-row text lengths needed to build those positions.
-        """
-        txt_pad = 0
-        for branch_kwargs in branch_kwargs_by_index:
-            for kwargs in branch_kwargs:
-                ehs = kwargs.get("encoder_hidden_states")
-                if not isinstance(ehs, torch.Tensor) or ehs.ndim != 3:
-                    raise DenoisingStepPackingError(
-                        "varlen packing requires tensor text embeddings"
-                    )
-                txt_pad = max(txt_pad, int(ehs.shape[1]))
-
-        # One rope table per request; rows index it via per-token positions.
-        img_tables: list[torch.Tensor] = []
-        txt_tables: list[torch.Tensor] = []
-        img_offsets: list[int] = []
-        txt_offsets: list[int] = []
-        img_offset = txt_offset = 0
-        for state_index in range(len(states)):
-            img_cache = txt_cache = None
-            for branch_kwargs in branch_kwargs_by_index:
-                freqs = branch_kwargs[state_index].get("freqs_cis")
-                if not (
-                    isinstance(freqs, tuple)
-                    and len(freqs) == 2
-                    and all(
-                        isinstance(item, torch.Tensor) and item.ndim == 2
-                        for item in freqs
-                    )
-                ):
-                    raise DenoisingStepPackingError(
-                        "varlen packing requires 2D cos/sin rope caches"
-                    )
-                if img_cache is None:
-                    img_cache, txt_cache = freqs
-                else:
-                    if tuple(freqs[0].shape) != tuple(img_cache.shape):
-                        raise DenoisingStepPackingError(
-                            "varlen packing branches disagree on image rope cache"
-                        )
-                    # Branch txt caches are prefix-consistent; keep the longest.
-                    if int(freqs[1].shape[0]) > int(txt_cache.shape[0]):
-                        txt_cache = freqs[1]
-            img_tables.append(img_cache)
-            txt_tables.append(txt_cache)
-            img_offsets.append(img_offset)
-            txt_offsets.append(txt_offset)
-            img_offset += int(img_cache.shape[0])
-            txt_offset += int(txt_cache.shape[0])
-
-        normalized: list[list[dict[str, Any]]] = []
-        txt_lens_by_branch: list[list[int]] = []
-        for branch_kwargs in branch_kwargs_by_index:
-            branch_norm: list[dict[str, Any]] = []
-            branch_txt_lens: list[int] = []
-            for state_index, kwargs in enumerate(branch_kwargs):
-                kwargs = dict(kwargs)
-                kwargs.pop("freqs_cis", None)
-                ehs = kwargs["encoder_hidden_states"]
-                rows = int(states[state_index].denoising_context.latents.shape[0])
-                mask = kwargs.get("encoder_hidden_states_mask")
-                if mask is None:
-                    mask = torch.ones(
-                        (int(ehs.shape[0]), int(ehs.shape[1])),
-                        dtype=torch.bool,
-                        device=ehs.device,
-                    )
-                txt_seq_lens = kwargs.get("txt_seq_lens")
-                if isinstance(txt_seq_lens, list) and len(txt_seq_lens) == rows:
-                    branch_txt_lens.extend(int(item) for item in txt_seq_lens)
-                else:
-                    branch_txt_lens.extend([int(ehs.shape[1])] * rows)
-                kwargs["encoder_hidden_states"] = self._pad_seq_dim(ehs, txt_pad)
-                kwargs["encoder_hidden_states_mask"] = self._pad_seq_dim(mask, txt_pad)
-                branch_norm.append(kwargs)
-            normalized.append(branch_norm)
-            txt_lens_by_branch.append(branch_txt_lens)
-
-        varlen_ctx = {
-            "txt_pad": txt_pad,
-            "img_table": torch.cat(img_tables, dim=0),
-            "txt_table": torch.cat(txt_tables, dim=0),
-            "img_offsets": img_offsets,
-            "txt_offsets": txt_offsets,
-            "txt_lens_by_branch": txt_lens_by_branch,
-        }
-        return normalized, varlen_ctx
-
-    @staticmethod
-    def _build_varlen_positions(
-        offsets: list[int],
-        row_lens: list[int],
-        row_state_index: list[int],
-        seq_len: int,
-        device: torch.device,
-    ) -> torch.Tensor:
-        """Flattened [rows * seq_len] rope positions, clamped per row."""
-        arange = torch.arange(seq_len, device=device)
-        rows = [
-            offsets[row_state_index[row]]
-            + torch.clamp(arange, max=max(row_lens[row] - 1, 0))
-            for row in range(len(row_lens))
-        ]
-        return torch.stack(rows).reshape(-1)
-
-    def _inject_varlen_kwargs(
-        self,
-        merged_branch_kwargs: tuple[dict[str, Any], ...],
-        folded_kwargs: dict[str, Any] | None,
-        varlen_ctx: dict[str, Any],
-        row_seq_lens: list[int],
-        row_state_index: list[int],
-        padded_rows: int,
-        device: torch.device,
-    ) -> None:
-        """Add shared rope tables, positions, and image lengths to kwargs."""
-        total_rows = len(row_seq_lens)
-        pad_count = padded_rows - total_rows
-        padded_seq_lens = row_seq_lens + [row_seq_lens[-1]] * pad_count
-        padded_state_index = row_state_index + [row_state_index[-1]] * pad_count
-        max_img_seq = max(row_seq_lens)
-        freqs_cis = (varlen_ctx["img_table"], varlen_ctx["txt_table"])
-
-        img_positions = self._build_varlen_positions(
-            varlen_ctx["img_offsets"],
-            padded_seq_lens,
-            padded_state_index,
-            max_img_seq,
-            device,
-        )
-        txt_positions_by_branch = []
-        for branch_txt_lens in varlen_ctx["txt_lens_by_branch"]:
-            padded_txt_lens = branch_txt_lens + [branch_txt_lens[-1]] * pad_count
-            txt_positions_by_branch.append(
-                self._build_varlen_positions(
-                    varlen_ctx["txt_offsets"],
-                    padded_txt_lens,
-                    padded_state_index,
-                    varlen_ctx["txt_pad"],
-                    device,
-                )
-            )
-
-        for branch_index, kwargs in enumerate(merged_branch_kwargs):
-            attention_kwargs = dict(kwargs.get("attention_kwargs") or {})
-            attention_kwargs["img_rope_positions"] = img_positions
-            attention_kwargs["txt_rope_positions"] = txt_positions_by_branch[
-                branch_index
-            ]
-            kwargs["attention_kwargs"] = attention_kwargs
-            kwargs["freqs_cis"] = freqs_cis
-            kwargs["image_seq_lens"] = list(padded_seq_lens)
-
-        if folded_kwargs is not None:
-            num_branches = len(merged_branch_kwargs)
-            attention_kwargs = dict(folded_kwargs.get("attention_kwargs") or {})
-            attention_kwargs["img_rope_positions"] = img_positions.repeat(num_branches)
-            attention_kwargs["txt_rope_positions"] = torch.cat(txt_positions_by_branch)
-            folded_kwargs["attention_kwargs"] = attention_kwargs
-            folded_kwargs["freqs_cis"] = freqs_cis
-            folded_kwargs["image_seq_lens"] = list(padded_seq_lens) * num_branches
-
-    def build_packed_step_group(
-        self, states: list[Any], server_args: ServerArgs
-    ) -> PackedStepGroup:
-        """Build the persistent packed state for one membership."""
-        if not self.can_run_steps_in_one_forward_pass(states, server_args):
-            raise DenoisingStepPackingError("states are not packable together")
-
-        first = states[0]
-        first_ctx = first.denoising_context
-        first_step = first.current_step
-
-        guidance_values = [state.denoising_context.guidance for state in states]
-        branch_kwargs_by_index: list[list[dict[str, Any]]] = []
-        branch_is_conditional: list[bool] = []
-        row_slices: list[slice] = []
-        row_counts: list[int] = []
-        row_seq_lens: list[int] = []
-        row_state_index: list[int] = []
-        row_offset = 0
-        uses_wan_ti2v = False
-        for state_index, state in enumerate(states):
-            ctx = state.denoising_context
-            req = state.req
-            uses_wan_ti2v = uses_wan_ti2v or should_apply_wan_ti2v(req, server_args)
-            for branch_index, branch in enumerate(ctx.cfg_policy.branches):
-                if len(branch_kwargs_by_index) <= branch_index:
-                    branch_kwargs_by_index.append([])
-                    branch_is_conditional.append(branch.is_conditional)
-                branch_kwargs_by_index[branch_index].append(branch.kwargs)
-            rows = int(ctx.latents.shape[0])
-            row_slices.append(slice(row_offset, row_offset + rows))
-            row_counts.append(rows)
-            if ctx.latents.ndim == 3:
-                row_seq_lens.extend([int(ctx.latents.shape[1])] * rows)
-                row_state_index.extend([state_index] * rows)
-            row_offset += rows
-        total_rows = row_offset
-
-        # Cross-resolution packing: rows keep their own sequence length and
-        # are right-padded to the group max; masks and per-token rope
-        # positions make the padded tail inert.
-        varlen = len(row_seq_lens) == total_rows and len(set(row_seq_lens)) > 1
-        varlen_ctx = None
-        if varlen:
-            if uses_wan_ti2v or not self._varlen_step_packing_allowed(
-                states, server_args
-            ):
-                raise DenoisingStepPackingError(
-                    "mixed latent sequence lengths require varlen packing"
-                )
-            branch_kwargs_by_index, varlen_ctx = self._prepare_varlen_branch_kwargs(
-                states, branch_kwargs_by_index
-            )
-
-        if any(value is None for value in guidance_values):
-            if not all(value is None for value in guidance_values):
-                raise DenoisingStepPackingError(
-                    "step batch mixes guidance tensor presence"
-                )
-            guidance = None
-        else:
-            guidance = torch.cat(guidance_values, dim=0)
-
-        merged_branch_kwargs = tuple(
-            self._merge_step_input_kwargs(branch_kwargs)
-            for branch_kwargs in branch_kwargs_by_index
-        )
-
-        padded_rows = self._bucket_target_rows(total_rows, server_args)
-        if padded_rows != total_rows:
-            merged_branch_kwargs = tuple(
-                self._pad_kwargs_rows(kwargs, padded_rows, total_rows)
-                for kwargs in merged_branch_kwargs
-            )
-            if guidance is not None:
-                guidance = self._pad_model_rows(guidance, padded_rows)
-
-        folded_kwargs = None
-        if not uses_wan_ti2v and self._supports_cfg_batch_folding(states, server_args):
-            try:
-                folded_kwargs = self._fold_branch_kwargs_along_batch(
-                    merged_branch_kwargs
-                )
-            except DenoisingStepPackingError as exc:
-                logger.debug("CFG fold disabled for this group: %s", exc)
-                folded_kwargs = None
-
-        device = first_ctx.latents.device
-        if varlen_ctx is not None:
-            self._inject_varlen_kwargs(
-                merged_branch_kwargs,
-                folded_kwargs,
-                varlen_ctx,
-                row_seq_lens,
-                row_state_index,
-                padded_rows,
-                device,
-            )
-        if all(count == 1 for count in row_counts):
-            row_index = None
-        else:
-            row_index = torch.repeat_interleave(
-                torch.arange(len(states), device=device),
-                torch.tensor(row_counts, device=device),
-            )
-
-        from sglang.multimodal_gen.runtime.pipelines_core.batched_solver import (
-            build_batched_solver,
-        )
-
-        # Packed groups step exclusively through the vectorized solver; the
-        # packability pre-screen guarantees this build succeeds, and a
-        # rejection here is a hard error rather than a silent fallback.
-        solver = build_batched_solver(states, device)
-
-        try:
-            if varlen:
-                max_img_seq = max(row_seq_lens)
-                packed_latents = torch.cat(
-                    [
-                        self._pad_seq_dim(state.denoising_context.latents, max_img_seq)
-                        for state in states
-                    ],
-                    dim=0,
-                )
-            else:
-                packed_latents = torch.cat(
-                    [state.denoising_context.latents for state in states], dim=0
-                )
-        except RuntimeError as exc:
-            raise DenoisingStepPackingError(
-                f"step batch latent packing failed: {exc}"
-            ) from exc
-
-        pipeline_config = server_args.pipeline_config
-        vectorized_combine = (
-            type(pipeline_config).postprocess_cfg_noise
-            is PipelineConfig.postprocess_cfg_noise
-            and type(pipeline_config).slice_noise_pred
-            is PipelineConfig.slice_noise_pred
-            and all(
-                not state.req.cfg_normalization
-                and not state.req.guidance_rescale
-                and type(state.denoising_context.cfg_policy) is CFGPolicy
-                for state in states
-            )
-        )
-
-        return PackedStepGroup(
-            member_ids=tuple(state.request_id for state in states),
-            row_slices=tuple(row_slices),
-            row_counts=tuple(row_counts),
-            total_rows=total_rows,
-            padded_rows=padded_rows,
-            branch_kwargs=merged_branch_kwargs,
-            branch_is_conditional=tuple(branch_is_conditional),
-            folded_kwargs=folded_kwargs,
-            guidance=guidance,
-            packed_latents=packed_latents,
-            solver=solver,
-            current_model=first_step.current_model,
-            model_phase_key=id(first_step.current_model),
-            target_dtype=first_ctx.target_dtype,
-            autocast_enabled=first_ctx.autocast_enabled,
-            attn_metadata=first_step.attn_metadata,
-            forward_batch=first.req,
-            uses_wan_ti2v_timesteps=uses_wan_ti2v,
-            row_index=row_index,
-            vectorized_combine=vectorized_combine,
-            varlen_row_seq_lens=tuple(row_seq_lens) if varlen else None,
-        )
-
-    def _build_packed_timestep(
-        self,
-        group: PackedStepGroup,
-        states: list[Any],
-        server_args: ServerArgs,
-    ) -> torch.Tensor:
-        """Build the per-row timestep tensor for a packed step."""
-        if group.uses_wan_ti2v_timesteps:
-            timesteps = [
-                self.expand_timestep_before_forward(
-                    state.req,
-                    server_args,
-                    state.current_step.t_device,
-                    state.denoising_context.target_dtype,
-                    state.denoising_context.seq_len,
-                    state.denoising_context.reserved_frames_mask,
-                )
-                for state in states
-            ]
-            timestep = torch.cat(timesteps, dim=0)
-        else:
-            timestep = torch.stack([state.current_step.t_device for state in states])
-            if group.row_index is not None:
-                timestep = timestep.index_select(0, group.row_index)
-        return self._pad_model_rows(timestep, group.padded_rows)
-
-    def _packed_forward(
-        self,
-        group: PackedStepGroup,
-        latent_model_input: torch.Tensor,
-        timestep: torch.Tensor,
-        current_timestep: int | None,
-        teacache_plan: Any | None = None,
-    ) -> list[torch.Tensor | tuple[torch.Tensor, ...]]:
-        """Run the packed model forward, folded or per-branch."""
-        with set_forward_context(
-            current_timestep=current_timestep,
-            attn_metadata=group.attn_metadata,
-            forward_batch=group.forward_batch,
-            teacache_plan=teacache_plan,
-        ):
-            if group.folded_kwargs is not None:
-                num_branches = len(group.branch_kwargs)
-                folded_latent = latent_model_input.repeat(
-                    num_branches, *([1] * (latent_model_input.ndim - 1))
-                )
-                folded_timestep = timestep.repeat(
-                    num_branches, *([1] * (timestep.ndim - 1))
-                )
-                folded_guidance = (
-                    group.guidance.repeat(num_branches)
-                    if group.guidance is not None
-                    else None
-                )
-                group.forward_batch.is_cfg_negative = False
-                folded = self._predict_noise(
-                    current_model=group.current_model,
-                    latent_model_input=folded_latent,
-                    timestep=folded_timestep,
-                    target_dtype=group.target_dtype,
-                    guidance=folded_guidance,
-                    **group.folded_kwargs,
-                )
-                rows = group.padded_rows
-
-                def branch_rows(prediction, branch_index):
-                    section = slice(branch_index * rows, (branch_index + 1) * rows)
-                    if isinstance(prediction, tuple):
-                        return tuple(item[section] for item in prediction)
-                    return prediction[section]
-
-                return [
-                    branch_rows(folded, index)
-                    for index in range(len(group.branch_kwargs))
-                ]
-
-            branch_predictions = []
-            for branch_kwargs, is_conditional in zip(
-                group.branch_kwargs,
-                group.branch_is_conditional,
-                strict=True,
-            ):
-                group.forward_batch.is_cfg_negative = not is_conditional
-                branch_predictions.append(
-                    self._predict_noise(
-                        current_model=group.current_model,
-                        latent_model_input=latent_model_input,
-                        timestep=timestep,
-                        target_dtype=group.target_dtype,
-                        guidance=group.guidance,
-                        **branch_kwargs,
-                    )
-                )
-            return branch_predictions
-
-    def _combine_packed_predictions_vectorized(
-        self,
-        group: PackedStepGroup,
-        states: list[Any],
-        branch_predictions: list[torch.Tensor],
-        server_args: ServerArgs,
-    ) -> torch.Tensor:
-        """CFG combine across all packed rows in one kernel."""
-        pos = branch_predictions[0][: group.total_rows]
-        if len(branch_predictions) == 1:
-            return pos
-        neg = branch_predictions[1][: group.total_rows]
-        scales = torch.tensor(
-            [
-                server_args.pipeline_config.get_classifier_free_guidance_scale(
-                    state.req, state.current_step.current_guidance_scale
-                )
-                for state in states
-            ],
-            dtype=pos.dtype,
-            device=pos.device,
-        )
-        if group.row_index is not None:
-            scales = scales.index_select(0, group.row_index)
-        scales = scales.view(-1, *([1] * (pos.ndim - 1)))
-        return neg + scales * (pos - neg)
-
-    def _scatter_packed_latents(
-        self,
-        group: PackedStepGroup,
-        states: list[Any],
-        new_packed: torch.Tensor,
-        server_args: ServerArgs,
-    ) -> None:
-        """Point each request's latents at its rows of the packed buffer."""
-        group.packed_latents = new_packed
-        varlen_lens = group.varlen_row_seq_lens
-        for index, state in enumerate(states):
-            row_slice = group.row_slices[index]
-            latents = new_packed[row_slice]
-            if varlen_lens is not None:
-                latents = latents[:, : varlen_lens[row_slice.start]]
-            state.denoising_context.latents = latents
-            self._record_trajectory(
-                state.denoising_context,
-                state.current_step,
-                state.req,
-                server_args,
-            )
-
-    def _run_packed_group_step(
-        self,
-        group: PackedStepGroup,
-        states: list[Any],
-        server_args: ServerArgs,
-    ) -> None:
-        """Run one denoising step for a packed group."""
-        use_nvtx = any(
-            state.denoising_context.extra.get("use_nvtx", self.current_use_nvtx)
-            for state in states
-        )
-        step_indices = {state.current_step.step_index for state in states}
-        current_timestep = (
-            states[0].current_step.step_index if len(step_indices) == 1 else None
-        )
-
-        # Assemble packed latents and per-row timesteps. Packed groups always
-        # step through the vectorized solver; there is no per-request
-        # scheduler.step() fallback.
-        varlen_lens = group.varlen_row_seq_lens
-        max_seq = max(varlen_lens) if varlen_lens else None
-        packed_latents = group.packed_latents
-        if group.solver is None or packed_latents is None:
-            raise RuntimeError(
-                "packed step group is missing its vectorized solver state; "
-                "non-batchable schedulers must not join packed groups"
-            )
-        latent_model_input = group.solver.scale_model_input(packed_latents).to(
-            group.target_dtype
-        )
-        latent_model_input = self._pad_model_rows(latent_model_input, group.padded_rows)
-        timestep = self._build_packed_timestep(group, states, server_args)
-        teacache_plan = self._build_packed_teacache_plan(group, states)
-
-        # Run one (folded) or per-branch packed forward.
-        with maybe_nvtx_range("predict_noise", use_nvtx):
-            with torch.autocast(
-                device_type=current_platform.device_type,
-                dtype=group.target_dtype,
-                enabled=group.autocast_enabled,
-            ):
-                branch_predictions = self._packed_forward(
-                    group,
-                    latent_model_input,
-                    timestep,
-                    current_timestep,
-                    teacache_plan=teacache_plan,
-                )
-
-        # Combine CFG branches and advance the solver.
-        with maybe_nvtx_range("scheduler_step", use_nvtx):
-            if group.vectorized_combine and all(
-                not isinstance(prediction, tuple) for prediction in branch_predictions
-            ):
-                noise_pred_rows = self._combine_packed_predictions_vectorized(
-                    group, states, branch_predictions, server_args
-                )
-                new_packed = group.solver.step_rows(
-                    noise_pred_rows, packed_latents, states
-                )
-                self._scatter_packed_latents(group, states, new_packed, server_args)
-                return
-
-            noise_preds = []
-            for index, state in enumerate(states):
-                ctx = state.denoising_context
-                step = state.current_step
-                req = state.req
-                predictions = []
-                for branch_prediction in branch_predictions:
-                    sliced_prediction = group.slice_prediction(branch_prediction, index)
-                    if varlen_lens is not None and isinstance(
-                        sliced_prediction, torch.Tensor
-                    ):
-                        # Drop the padded tail of varlen rows.
-                        sliced_prediction = sliced_prediction[
-                            :, : int(ctx.latents.shape[1])
-                        ]
-                    pred_t = _wrap(sliced_prediction)
-                    if len(pred_t) == 1:
-                        pred_t = (
-                            server_args.pipeline_config.slice_noise_pred(
-                                pred_t[0], ctx.latents
-                            ),
-                        )
-                    predictions.append(_unwrap(pred_t))
-                cfg_scale = (
-                    server_args.pipeline_config.get_classifier_free_guidance_scale(
-                        req,
-                        step.current_guidance_scale,
-                    )
-                )
-                noise_pred = ctx.cfg_policy.combine(
-                    predictions,
-                    req,
-                    cfg_scale,
-                    server_args.pipeline_config,
-                    cfg_parallel=False,
-                )
-                if server_args.comfyui_mode:
-                    req.noise_pred = noise_pred
-                noise_preds.append(noise_pred)
-
-            if any(isinstance(noise_pred, tuple) for noise_pred in noise_preds):
-                raise RuntimeError(
-                    "packed step groups require tensor noise predictions; "
-                    "multi-output models must not join packed groups"
-                )
-            if varlen_lens is not None:
-                noise_preds = [
-                    self._pad_seq_dim(noise_pred, max_seq) for noise_pred in noise_preds
-                ]
-            packed_noise_pred = torch.cat(noise_preds, dim=0)
-            new_packed = group.solver.step_rows(
-                packed_noise_pred, packed_latents, states
-            )
-            self._scatter_packed_latents(group, states, new_packed, server_args)
 
     def forward(
         self,
@@ -3549,35 +2236,25 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
         """
         Run the denoising loop.
         """
-        ctx = self.prepare_denoising_context(batch, server_args, open_progress_bar=True)
-        timesteps_cpu = ctx.extra["timesteps_cpu"]
-        try:
-            with maybe_nvtx_range(
-                "denoising_loop", ctx.extra.get("use_nvtx", self.current_use_nvtx)
-            ):
-                for step_index, _t_host in enumerate(timesteps_cpu):
-                    step = self.prepare_denoising_step_state(
-                        ctx,
-                        batch,
-                        server_args,
-                        step_index,
-                    )
-                    if batch.rollout:
-                        batch._rollout_loop_step_index = step_index
-                        self._maybe_append_dit_trajectory_step(
-                            batch=batch,
-                            latents=ctx.latents,
-                            timestep_value=step.t_host,
-                            step_index=step_index,
-                        )
-                    self.run_denoising_steps_for_requests(
-                        [DenoisingStepWorkItem(batch, ctx, step)],
-                        server_args,
-                    )
-        except Exception:
-            self.cleanup_denoising_context(ctx)
-            raise
-        self.finish_denoising_context(ctx, batch, server_args)
+        ctx = self._prepare_denoising_loop(batch, server_args)
+        init_rollout_env_if_enabled(
+            batch=batch,
+            image_kwargs=ctx.image_kwargs,
+            pos_cond_kwargs=ctx.pos_cond_kwargs,
+            neg_cond_kwargs=ctx.neg_cond_kwargs,
+            guidance=ctx.guidance,
+        )
+        timesteps_cpu = self._run_denoising_loop(ctx, batch, server_args)
+
+        # collect rollout outputs before finalization gathers or replaces latents
+        finalize_rollout_if_enabled(
+            batch=batch,
+            latents=ctx.latents,
+            num_inference_steps=len(timesteps_cpu),
+            final_timestep=ctx.timesteps.new_zeros(()),
+            pipeline_config=server_args.pipeline_config,
+        )
+        self._finalize_denoising_loop(ctx, batch, server_args)
         return batch
 
     def _run_denoising_loop(
@@ -3604,6 +2281,7 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
         # below honor this request's is_warmup state. Layer hooks are
         # registered by the residency manager at the use-site.
         use_nvtx = self._apply_nvtx_gate(ctx.is_warmup)
+        previewer = LatentPreviewer.for_request(batch, num_steps=num_timesteps)
 
         with (
             precision_autocast_context(
@@ -3612,11 +2290,13 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
                 enabled=ctx.autocast_enabled,
             ),
             maybe_nvtx_range("denoising_loop", use_nvtx),
+            self._step_precision_scope(),
         ):
             with self.progress_bar(
                 total=ctx.num_inference_steps, batch=batch
             ) as progress_bar:
                 for step_index, t_host in enumerate(timesteps_cpu):
+                    self._apply_step_precision(step_index, num_timesteps)
                     # Use ``:.4g`` so flow-matching schedulers (e.g. FLUX) that
                     # use non-integer timesteps keep their precision in markers.
                     step_marker = f"denoising_step_{step_index}_t{t_host.item():.4g}"
@@ -3638,22 +2318,15 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
                             t_host,
                             timesteps_cpu,
                         )
-                        # Capture the raw (pre-scale, pre-I2V-concat) noisy latent
-                        # x_{t_i} for rollout trajectory collection. Must run
-                        # BEFORE _run_denoising_step so ctx.latents is still the
-                        # pre-step value. Gated on batch.rollout to keep the
-                        # non-rollout path strictly untouched.
-                        if collect_trajectory and batch.rollout:
-                            batch._rollout_loop_step_index = step_index
-                            self._maybe_append_dit_trajectory_step(
-                                batch=batch,
-                                latents=ctx.latents,
-                                timestep_value=step.t_host,
-                                step_index=step_index,
-                            )
+                        preview_due = previewer is not None and previewer.due(
+                            step_index
+                        )
+                        ctx.extra["preview_due"] = preview_due
                         self._run_denoising_step(ctx, step, batch, server_args)
                         if collect_trajectory:
                             self._record_trajectory(ctx, step, batch, server_args)
+                        if preview_due:
+                            self._send_preview(ctx, batch, previewer, step_index)
 
                         self.check_cancelled(batch)
                         if step_index == num_timesteps - 1 or (
@@ -3908,32 +2581,6 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
                 uncond_t = (slice_pred(uncond_t[0], latents),)
             return [_unwrap(cond_t), _unwrap(uncond_t)]
 
-        # LiteAttention requires cond+uncond in a single batch=2 forward so its
-        # double-buffered, batch-indexed temporal skip list keeps the two streams
-        # separate and advances its phase once per timestep. Running the branches
-        # as separate batch=1 passes (below) cross-contaminates the skip masks.
-        # MERGE-7 B1 re-plant (stack entry 310-B1): upstream's batched-serial
-        # path added in-window targets streamed-DiT memory, not this contract.
-        if self._should_batch_cfg_for_lite_attention(
-            server_args, cfg_policy, batch, current_model
-        ):
-            batched = self._try_predict_noise_cfg_batched(
-                current_model=current_model,
-                latent_model_input=latent_model_input,
-                timestep=timestep,
-                batch=batch,
-                timestep_index=timestep_index,
-                attn_metadata=attn_metadata,
-                target_dtype=target_dtype,
-                guidance=guidance,
-                latents=latents,
-                cfg_policy=cfg_policy,
-                cfg_scale=cfg_scale,
-                server_args=server_args,
-            )
-            if batched is not None:
-                return batched
-
         if (
             cfg_gate_state
             and cfg_gate_state["active"]
@@ -4008,178 +2655,6 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
             cfg_scale,
             server_args.pipeline_config,
             cfg_parallel=server_args.enable_cfg_parallel,
-        )
-
-    def _should_batch_cfg_for_lite_attention(
-        self,
-        server_args: ServerArgs,
-        cfg_policy: CFGPolicy,
-        batch: Req,
-        current_model: nn.Module,
-    ) -> bool:
-        """True when standard 2-branch CFG should run as a single batch=2 forward.
-
-        Restricted to the LiteAttention backend, which needs cond+uncond in one
-        batched forward (see ``_predict_noise_with_cfg``). Kept conservative: bails
-        out for cfg-parallel, TeaCache (reads per-branch ``is_cfg_negative``), and
-        any non-standard 2-branch policy, all of which fall back to per-branch.
-        """
-        if not envs.SGLANG_DIFFUSION_LITE_ATTENTION_BATCH_CFG:
-            return False
-        try:
-            if self.attn_backend.get_enum() != AttentionBackendEnum.LITE_ATTENTION:
-                return False
-        except (NotImplementedError, AttributeError):
-            return False
-        if server_args.enable_cfg_parallel:
-            return False
-        if getattr(current_model, "enable_teacache", False):
-            return False
-        if not batch.do_classifier_free_guidance:
-            return False
-        branches = cfg_policy.branches
-        return (
-            type(cfg_policy) is CFGPolicy
-            and len(branches) == 2
-            and branches[0].is_conditional
-            and not branches[1].is_conditional
-        )
-
-    @staticmethod
-    def _double_cfg_tensor(t: Any) -> Any:
-        """Duplicate a shared (both-branch) input along the batch dim to size 2."""
-        if not torch.is_tensor(t):
-            return t
-        if t.dim() == 0:
-            return t.repeat(2)
-        if t.shape[0] == 1:
-            return torch.cat([t, t], dim=0)
-        return t
-
-    def _try_predict_noise_cfg_batched(
-        self,
-        *,
-        current_model: nn.Module,
-        latent_model_input: torch.Tensor,
-        timestep,
-        batch: Req,
-        timestep_index: int,
-        attn_metadata,
-        target_dtype,
-        guidance: torch.Tensor,
-        latents: torch.Tensor,
-        cfg_policy: CFGPolicy,
-        cfg_scale: float,
-        server_args: ServerArgs,
-    ) -> "torch.Tensor | tuple[torch.Tensor, ...] | None":
-        """Run cond+uncond as one ``batch=2`` forward; ``None`` => caller falls back.
-
-        Branch order is ``[conditional, unconditional]`` to match ``CFGPolicy.combine``.
-        Per-sample conditioning tensors (those that differ between branches and
-        carry a unit batch dim) are concatenated along the batch dim; shared
-        tensors/structures (rotary freqs, masks, scalars) are passed through
-        unchanged and broadcast over the batch. Anything that cannot be reconciled
-        returns ``None`` (before the forward) so the per-branch path runs instead.
-        """
-
-        class _CannotBatch(Exception):
-            pass
-
-        def _merge(vp: Any, vn: Any) -> Any:
-            vp_t = torch.is_tensor(vp)
-            vn_t = torch.is_tensor(vn)
-            if vp_t and vn_t:
-                # Per-sample conditioning: unit batch dim on both -> stack.
-                if vp.shape[0] == 1 and vn.shape[0] == 1:
-                    if vp.shape[1:] != vn.shape[1:]:
-                        raise _CannotBatch
-                    return torch.cat([vp, vn], dim=0)
-                # Otherwise it must be a shared, broadcastable tensor (e.g. rotary
-                # freqs with no per-sample batch dim); require it to be identical.
-                if vp.shape == vn.shape and torch.equal(vp, vn):
-                    return vp
-                raise _CannotBatch
-            if vp_t or vn_t:
-                raise _CannotBatch
-            if vp is None and vn is None:
-                return None
-            if isinstance(vp, (list, tuple)) and isinstance(vn, (list, tuple)):
-                if type(vp) is not type(vn) or len(vp) != len(vn):
-                    raise _CannotBatch
-                return type(vp)(_merge(a, b) for a, b in zip(vp, vn))
-            if isinstance(vp, dict) and isinstance(vn, dict):
-                if set(vp) != set(vn):
-                    raise _CannotBatch
-                return {k: _merge(vp[k], vn[k]) for k in vp}
-            try:
-                if bool(vp == vn):
-                    return vp
-            except Exception as exc:
-                raise _CannotBatch from exc
-            raise _CannotBatch
-
-        pos_branch, neg_branch = cfg_policy.branches[0], cfg_policy.branches[1]
-        if set(pos_branch.kwargs) != set(neg_branch.kwargs):
-            return None
-        if latent_model_input.shape[0] != 1:
-            return None
-
-        try:
-            merged_kwargs = {
-                key: _merge(pos_branch.kwargs[key], neg_branch.kwargs[key])
-                for key in pos_branch.kwargs
-            }
-        except _CannotBatch:
-            if not getattr(self, "_la_batched_cfg_fallback_logged", False):
-                logger.warning(
-                    "LiteAttention batched CFG could not merge branch kwargs; "
-                    "falling back to per-branch forwards (skip-list quality may "
-                    "degrade). This is logged once."
-                )
-                self._la_batched_cfg_fallback_logged = True
-            return None
-
-        latent_batched = torch.cat([latent_model_input, latent_model_input], dim=0)
-        timestep_batched = self._double_cfg_tensor(timestep)
-        guidance_batched = self._double_cfg_tensor(guidance)
-
-        # TeaCache is gated off in _should_batch_cfg_for_lite_attention, so the
-        # per-branch flag is irrelevant here; set it deterministically.
-        batch.is_cfg_negative = False
-        with set_forward_context(
-            current_timestep=timestep_index,
-            attn_metadata=attn_metadata,
-            forward_batch=batch,
-        ):
-            raw = self._predict_noise(
-                current_model=current_model,
-                latent_model_input=latent_batched,
-                timestep=timestep_batched,
-                target_dtype=target_dtype,
-                guidance=guidance_batched,
-                **merged_kwargs,
-            )
-
-        out = _wrap(raw)
-        if any(not torch.is_tensor(o) or o.shape[0] != 2 for o in out):
-            raise RuntimeError(
-                "LiteAttention batched CFG expected batch=2 outputs, got shapes "
-                f"{[tuple(o.shape) if torch.is_tensor(o) else type(o) for o in out]}"
-            )
-
-        def _branch_pred(idx: int):
-            pred_t = tuple(o[idx : idx + 1] for o in out)
-            if len(pred_t) == 1:
-                pred_t = (
-                    server_args.pipeline_config.slice_noise_pred(pred_t[0], latents),
-                )
-            return _unwrap(pred_t)
-
-        return cfg_policy.combine(
-            [_branch_pred(0), _branch_pred(1)],
-            batch,
-            cfg_scale,
-            server_args.pipeline_config,
         )
 
     def _build_attn_metadata(
@@ -4408,6 +2883,13 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
                         call_kwargs, current_model=current_model, force_bucket=bucket
                     )
                 )
+            warmup_kwargs_provider = bcg_utils.select_warmup_kwargs_provider(
+                current_model, call_kwargs
+            )
+            if warmup_kwargs_provider is not None:
+                additional_kwargs = warmup_kwargs_provider(call_kwargs, current_model)
+                if additional_kwargs is not None:
+                    runner.capture(**additional_kwargs)
         return runner(
             **self._bcg_pad_prompt_kwargs(call_kwargs, current_model=current_model)
         )
@@ -4446,6 +2928,19 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
             return padder(call_kwargs, current_model, buckets)
         return bcg_utils.pad_masked_prompt_kwargs(call_kwargs, buckets)
 
+    def drop_breakable_cuda_graphs(self, reason: str) -> None:
+        """Disable graphs whose weights changed after capture; serving never re-captures."""
+        dropped = sum(len(runner.entries) for runner in self._bcg_runners.values())
+        for runner in self._bcg_runners.values():
+            runner.reset(disabled_reason=reason)
+        if dropped:
+            logger.warning(
+                "[Diffusion BCG] %s after capture: dropped %d graph(s); "
+                "requests run eager until restart.",
+                reason,
+                dropped,
+            )
+
     def _maybe_get_bcg_runner(self, current_model):
         """Return (lazily creating) the breakable CUDA graph runner for
         ``current_model``, or ``None`` if BCG is disabled / inapplicable.
@@ -4456,11 +2951,8 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
             return None
         # A captured graph bakes in whichever fusions were mounted when it was
         # recorded, and the capture signature only covers the tensors -- so a
-        # runner is per (module, quality level). Warmup runs at the default
-        # level and captures its graphs there; a request at another level
-        # finds an empty runner and the eager fallback runs the fusion set it
-        # actually asked for. Sharing one runner would replay the warmup
-        # level's kernels under a different level's name.
+        # runner is per (module, quality level). An unwarmed level runs eagerly
+        # with its own fusions; a warmed one replays only its own graphs.
         key = (id(current_model), self._mounted_quality)
         runner = self._bcg_runners.get(key)
         if runner is None:
@@ -4468,8 +2960,6 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
                 DiffusionBreakableCudaGraphRunner,
             )
 
-            # Another level already has a runner, so this one arrived after
-            # warmup and will never hold a captured graph.
             served_another_level = any(
                 model_id == id(current_model) for model_id, _ in self._bcg_runners
             )
@@ -4481,9 +2971,8 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
             self._bcg_runners[key] = runner
             if served_another_level:
                 logger.info_once(
-                    "quality=%s has no captured breakable CUDA graphs (warmup "
-                    "captures the server's default level), so its requests run "
-                    "eager.",
+                    "Creating a separate breakable CUDA graph runner for quality=%s; "
+                    "requests without a matching warmup graph run eagerly.",
                     self._mounted_quality,
                 )
         return runner
@@ -4681,6 +3170,3 @@ class DenoisingStage(PipelineStage, RolloutDenoisingMixin):
         result = VerificationResult()
         # result.add_check("latents", batch.latents, [V.is_tensor, V.with_dims(5)])
         return result
-
-
-# TODO(merge5): fold upstream changes dropped for entries 136,137,143 (batch B1); upstream hunks: /tmp/opencode/merge5-dossier/replant/python__sglang__multimodal_gen__runtime__pipelines_core__stages__denoising.py.upstream-side.patch

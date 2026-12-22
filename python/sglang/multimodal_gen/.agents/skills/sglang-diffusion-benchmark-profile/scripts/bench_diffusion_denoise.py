@@ -45,7 +45,6 @@ import argparse
 import hashlib
 import json
 import os
-import re
 import shlex
 import shutil
 import subprocess
@@ -75,6 +74,8 @@ GATED_MODELS = {
     "flux2",
     "flux2-klein",
     "flux2-klein-base",
+    "flux3-base",
+    "flux3-distilled",
     "stable-diffusion-3.5-medium",
 }
 DIFFUSERS_FALLBACK_SIGNALS = (
@@ -118,7 +119,7 @@ def _sha256_file(path: Path) -> str:
 
 
 CATALOG_TABLE_WIDTH = 140
-RESULTS_TABLE_WIDTH = 134
+RESULTS_TABLE_WIDTH = 124
 MODEL_CACHE_MARKER = ".sglang-diffusion-benchmark-cache"
 MODEL_WEIGHT_SUFFIXES = {
     ".bin",
@@ -138,20 +139,6 @@ GENERATED_OUTPUT_SUFFIXES = {
     ".wav",
     ".webp",
 }
-NIGHTLY_PRESET_ORDER = (
-    "flux",
-    "flux2",
-    "qwen",
-    "qwen-edit",
-    "zimage",
-    "wan-t2v",
-    "wan-ti2v",
-    "ltx23-ti2v-two-stage",
-    "ideogram4-fp8",
-    "cosmos3-super-t2v",
-    "wan-i2v",
-    "minimax-h3-t2va",
-)
 
 LINGBOT_VIDEO_PROMPT = json.dumps(
     {
@@ -214,33 +201,38 @@ LINGBOT_WORLD_CONFIG_OVERRIDES = {
 # Each entry produces the same `sglang generate` command as shown in that doc.
 # ---------------------------------------------------------------------------
 MODELS = {
-    # 1. Nightly: flux1_dev_t2i_1024
-    "flux": {
-        "nightly_case_id": "flux1_dev_t2i_1024",
-        "path": "black-forest-labs/FLUX.1-dev",
+    "anima-base": {
+        "nightly_case_id": "anima_base_t2i_1024",
+        "path": "circlestone-labs/Anima-Base-v1.0-Diffusers",
+        "prompt": "masterpiece, best quality, safe, watercolor landscape, a quiet seaside village at sunset",
+        "extra_args": [
+            "--width=1024",
+            "--height=1024",
+            "--performance-mode=speed",
+        ],
+    },
+    "flux3-base": {
+        "nightly_case_id": "flux3_base_t2i_1024",
+        "path": "black-forest-labs/flux-3-image-klein-base",
         "prompt": "A futuristic cyberpunk city at night, neon lights reflecting on wet streets",
         "extra_args": [
             "--width=1024",
             "--height=1024",
-            "--num-gpus=2",
-            "--tp-size=2",
-            "--component-residency=dit=resident",
+            "--component-residency=all=resident",
+            "--attention-backend=fa",
         ],
     },
-    # 2. Nightly: flux2_dev_t2i_1024
-    "flux2": {
-        "nightly_case_id": "flux2_dev_t2i_1024",
-        "path": "black-forest-labs/FLUX.2-dev",
+    "flux3-distilled": {
+        "nightly_case_id": "flux3_distilled_t2i_1024",
+        "path": "black-forest-labs/flux-3-image-klein",
         "prompt": "A futuristic cyberpunk city at night, neon lights reflecting on wet streets",
         "extra_args": [
             "--width=1024",
             "--height=1024",
-            "--num-gpus=2",
-            "--tp-size=2",
-            "--component-residency=dit=resident",
+            "--component-residency=all=resident",
+            "--attention-backend=fa",
         ],
     },
-    # 3. Nightly: qwen_image_2512_t2i_1024
     "qwen": {
         "nightly_case_id": "qwen_image_2512_t2i_1024",
         "path": "Qwen/Qwen-Image-2512",
@@ -252,7 +244,6 @@ MODELS = {
             "--tp-size=2",
         ],
     },
-    # 4. Nightly: qwen_image_edit_2511
     # Requires: <repo>/inputs/diffusion_benchmark/figs/cat.png
     "qwen-edit": {
         "nightly_case_id": "qwen_image_edit_2511",
@@ -266,7 +257,6 @@ MODELS = {
             "--tp-size=2",
         ],
     },
-    # 5. Nightly: zimage_turbo_t2i_1024
     "zimage": {
         "nightly_case_id": "zimage_turbo_t2i_1024",
         "path": "Tongyi-MAI/Z-Image-Turbo",
@@ -278,7 +268,6 @@ MODELS = {
             "--tp-size=2",
         ],
     },
-    # 6. Nightly: wan22_t2v_a14b_720p
     "wan-t2v": {
         "nightly_case_id": "wan22_t2v_a14b_720p",
         "path": "Wan-AI/Wan2.2-T2V-A14B-Diffusers",
@@ -294,7 +283,6 @@ MODELS = {
             "--pin-cpu-memory",
         ],
     },
-    # 7. Nightly: wan22_ti2v_5b_720p
     # Requires: <repo>/inputs/diffusion_benchmark/figs/cat.png
     "wan-ti2v": {
         "nightly_case_id": "wan22_ti2v_5b_720p",
@@ -307,7 +295,6 @@ MODELS = {
             "--num-frames=81",
         ],
     },
-    # 8. Nightly: ltx2.3_twostage_ti2v_2gpus
     # Requires: <repo>/inputs/diffusion_benchmark/figs/cat.png
     "ltx23-ti2v-two-stage": {
         "nightly_case_id": "ltx2.3_twostage_ti2v_2gpus",
@@ -323,7 +310,6 @@ MODELS = {
             "--cfg-parallel-size=2",
         ],
     },
-    # 9. Nightly: ideogram4_fp8_t2i_2gpu
     "ideogram4-fp8": {
         "nightly_case_id": "ideogram4_fp8_t2i_2gpu",
         "path": "ideogram-ai/ideogram-4-fp8",
@@ -336,7 +322,6 @@ MODELS = {
             "--attention-backend=fa",
         ],
     },
-    # 10. Nightly: cosmos3_super_t2v_2gpu
     "cosmos3-super-t2v": {
         "nightly_case_id": "cosmos3_super_t2v_2gpu",
         "path": "nvidia/Cosmos3-Super",
@@ -368,7 +353,6 @@ MODELS = {
             "--tp-size=2",
         ],
     },
-    # 11. Nightly: wan22_i2v_a14b_720p
     # Requires: <repo>/inputs/diffusion_benchmark/figs/cat.png
     "wan-i2v": {
         "nightly_case_id": "wan22_i2v_a14b_720p",
@@ -386,7 +370,6 @@ MODELS = {
             "--pin-cpu-memory",
         ],
     },
-    # 12. Nightly: minimax_h3_t2va_5s
     # MiniMax-H3 owns its temporal canvas through target.duration_seconds, so
     # the model-specific sampling fields are passed through --config instead
     # of generic --width/--height/--num-frames flags.
@@ -426,6 +409,28 @@ MODELS = {
             "fps",
             "num-inference-steps",
         },
+    },
+    "flux": {
+        "path": "black-forest-labs/FLUX.1-dev",
+        "prompt": "A futuristic cyberpunk city at night, neon lights reflecting on wet streets",
+        "extra_args": [
+            "--width=1024",
+            "--height=1024",
+            "--num-gpus=2",
+            "--tp-size=2",
+            "--component-residency=dit=resident",
+        ],
+    },
+    "flux2": {
+        "path": "black-forest-labs/FLUX.2-dev",
+        "prompt": "A futuristic cyberpunk city at night, neon lights reflecting on wet streets",
+        "extra_args": [
+            "--width=1024",
+            "--height=1024",
+            "--num-gpus=2",
+            "--tp-size=2",
+            "--component-residency=dit=resident",
+        ],
     },
     # H3 rejects a 1-step warmup request, hence --warmup-steps=2.
     "fasth3-t2va-vsa": {
@@ -1622,17 +1627,17 @@ def validate_nightly_alignment() -> int:
     cases = {case["id"]: case for case in config["cases"]}
     errors: list[str] = []
 
-    preset_case_ids = [
-        MODELS[model_key].get("nightly_case_id") for model_key in NIGHTLY_PRESET_ORDER
-    ]
+    nightly_presets = {
+        key: preset for key, preset in MODELS.items() if "nightly_case_id" in preset
+    }
+    preset_case_ids = [preset["nightly_case_id"] for preset in nightly_presets.values()]
     if preset_case_ids != list(cases):
         errors.append(
             "Nightly preset order differs from comparison_configs.json: "
             f"skill={preset_case_ids}, ci={list(cases)}"
         )
 
-    for model_key in NIGHTLY_PRESET_ORDER:
-        preset = MODELS[model_key]
+    for model_key, preset in nightly_presets.items():
         case_id = preset["nightly_case_id"]
         case = cases.get(case_id)
         if case is None:
@@ -1725,7 +1730,6 @@ def build_sglang_cmd(
     seed: int = 42,
     save_output: bool = True,
     artifact_dir: Path | None = None,
-    iterations: int = 4,
 ) -> list[str]:
     """
     Build the `sglang generate` command for the given model.
@@ -1807,49 +1811,68 @@ def build_sglang_cmd(
     if perf_dump_path:
         cmd.extend(["--perf-dump-path", perf_dump_path])
 
-    if iterations > 1:
-        # One prompt line per request; the CLI runs them sequentially in one process.
-        prompt_root = (
-            Path(artifact_dir)
-            if artifact_dir is not None
-            else get_output_dir("benchmarks", REPO_ROOT)
-        )
-        prompt_path = (
-            ensure_dir(prompt_root / "generated_prompts")
-            / f"{model_key}_x{iterations}.txt"
-        )
-        prompt_path.write_text("\n".join([cfg["prompt"]] * iterations) + "\n")
-        cmd = [x for x in cmd if not x.startswith("--prompt=")]
-        cmd.append(f"--prompt-file-path={prompt_path}")
-
     return cmd
 
 
-def _iteration_latencies_s(lines: list[str]) -> tuple[list[float], list[float]]:
-    """Per-request denoise and e2e seconds; the perf dump only holds request 1."""
-    ansi = re.compile(r"\x1b\[[0-9;]*m")
-    stage_re = re.compile(
-        r"\[(\w*(?:Denoising|Refinement)Stage)\] finished in ([0-9.]+) seconds"
-    )
-    e2e_re = re.compile(r"generated successfully in ([0-9.]+) seconds")
+DENOISE_STAGE_SUFFIXES = ("DenoisingStage", "DenoiseStage", "RefinementStage")
+DENOISE_SETUP_STAGE_MARKERS = ("BeforeDenoisingStage", "BeforeDenoiseStage")
 
-    denoise: list[float] = []
-    e2e: list[float] = []
-    current = 0.0
-    for raw_line in lines:
-        line = ansi.sub("", raw_line)
-        if "Running pipeline stages:" in line and current:
-            denoise.append(current)
-            current = 0.0
-        stage_match = stage_re.search(line)
-        if stage_match and "BeforeDenoisingStage" not in stage_match.group(1):
-            current += float(stage_match.group(2))
-        e2e_match = e2e_re.search(line)
-        if e2e_match:
-            e2e.append(float(e2e_match.group(1)))
-    if current:
-        denoise.append(current)
-    return denoise, e2e
+
+def _is_denoise_stage_name(step_name: object) -> bool:
+    return (
+        isinstance(step_name, str)
+        and step_name.endswith(DENOISE_STAGE_SUFFIXES)
+        and not any(marker in step_name for marker in DENOISE_SETUP_STAGE_MARKERS)
+    )
+
+
+def _parse_perf_dump(perf_path: Path) -> dict[str, float | None]:
+    with open(perf_path) as f:
+        perf = json.load(f)
+
+    # e2e latency: total_duration_ms (set by PerformanceLogger.dump_benchmark_report)
+    total_ms = perf.get("total_duration_ms")
+    e2e_latency_s = float(total_ms) / 1000.0 if total_ms is not None else None
+
+    # denoise latency: sum all true denoise/refinement stages.
+    # This accepts variants such as "MOVADenoisingStage",
+    # "HeliosChunkedDenoisingStage", "Flux3ImageDenoiseStage", and the LTX-2
+    # two-stage pair "LTX2AVDenoisingStage" + "LTX2RefinementStage", while
+    # excluding setup stages like "QwenImageLayeredBeforeDenoisingStage".
+    denoise_latency_s = None
+    denoise_stage_total_ms = 0.0
+    for step in perf.get("steps", []):
+        step_name = step.get("name")
+        if _is_denoise_stage_name(step_name) and step.get("duration_ms") is not None:
+            denoise_stage_total_ms += float(step["duration_ms"])
+
+    if denoise_stage_total_ms > 0.0:
+        denoise_latency_s = denoise_stage_total_ms / 1000.0
+
+    # fallback: sum all per-step durations from denoise_steps_ms
+    # denoise_steps_ms = [{"step": 0, "duration_ms": 100.5}, ...]
+    if denoise_latency_s is None:
+        denoise_steps = perf.get("denoise_steps_ms", [])
+        if denoise_steps:
+            denoise_latency_s = (
+                sum(s.get("duration_ms", 0.0) for s in denoise_steps) / 1000.0
+            )
+
+    # peak memory: max peak_reserved_mb across all memory checkpoints (→ GB)
+    # memory_checkpoints = {"after_DenoisingStage": {"peak_reserved_mb": 12288.0, ...}}
+    peak_memory_gb = None
+    for snapshot in perf.get("memory_checkpoints", {}).values():
+        peak_mb = snapshot.get("peak_reserved_mb")
+        if peak_mb is not None:
+            candidate = float(peak_mb) / 1024.0
+            if peak_memory_gb is None or candidate > peak_memory_gb:
+                peak_memory_gb = candidate
+
+    return {
+        "e2e_latency_s": e2e_latency_s,
+        "denoise_latency_s": denoise_latency_s,
+        "peak_memory_gb": peak_memory_gb,
+    }
 
 
 def _run_benchmark_once_impl(
@@ -1863,9 +1886,8 @@ def _run_benchmark_once_impl(
     bcg_text_buckets: list[int] | None = None,
     model_cache_dir: Path | None = None,
     cuda_visible_devices: str | None = None,
-    iterations: int = 4,
 ) -> dict:
-    """Run `iterations` requests and return the fastest as the results dict."""
+    """Run a single benchmark pass and return results dict."""
     perf_path = output_dir / f"{model_key}_{label}.json"
 
     cmd = build_sglang_cmd(
@@ -1877,7 +1899,6 @@ def _run_benchmark_once_impl(
         breakable_cuda_graph=breakable_cuda_graph,
         bcg_text_buckets=bcg_text_buckets,
         artifact_dir=output_dir,
-        iterations=iterations,
     )
     output_file_name = f"{model_key}-{label}"
     cmd.extend(
@@ -1935,13 +1956,11 @@ def _run_benchmark_once_impl(
     fallback_detected = False
     bcg_capture_detected = False
     bcg_invalid_signals: set[str] = set()
-    captured: list[str] = []
     assert process.stdout is not None
     try:
         for line in process.stdout:
             print(line, end="")
             lower_line = line.lower()
-            captured.append(line)
             if any(signal in lower_line for signal in DIFFUSERS_FALLBACK_SIGNALS):
                 fallback_detected = True
             if BCG_CAPTURE_SIGNAL in lower_line:
@@ -2031,77 +2050,9 @@ def _run_benchmark_once_impl(
     }
     if perf_path.exists():
         try:
-            with open(perf_path) as f:
-                perf = json.load(f)
-
-            # e2e latency: total_duration_ms (set by PerformanceLogger.dump_benchmark_report)
-            total_ms = perf.get("total_duration_ms")
-            metrics["e2e_latency_s"] = (
-                float(total_ms) / 1000.0 if total_ms is not None else None
-            )
-
-            # denoise latency: sum all true denoise/refinement stages.
-            # This accepts variants such as "MOVADenoisingStage",
-            # "HeliosChunkedDenoisingStage", and the LTX-2 two-stage pair
-            # "LTX2AVDenoisingStage" + "LTX2RefinementStage", while excluding
-            # setup stages like "QwenImageLayeredBeforeDenoisingStage".
-            denoise_latency_s = None
-            denoise_stage_total_ms = 0.0
-            for step in perf.get("steps", []):
-                step_name = step.get("name")
-                if (
-                    isinstance(step_name, str)
-                    and step.get("duration_ms") is not None
-                    and step_name.endswith(("DenoisingStage", "RefinementStage"))
-                    and "BeforeDenoisingStage" not in step_name
-                ):
-                    denoise_stage_total_ms += float(step["duration_ms"])
-
-            if denoise_stage_total_ms > 0.0:
-                denoise_latency_s = denoise_stage_total_ms / 1000.0
-
-            # fallback: sum all per-step durations from denoise_steps_ms
-            # denoise_steps_ms = [{"step": 0, "duration_ms": 100.5}, ...]
-            if denoise_latency_s is None:
-                denoise_steps = perf.get("denoise_steps_ms", [])
-                if denoise_steps:
-                    denoise_latency_s = (
-                        sum(s.get("duration_ms", 0.0) for s in denoise_steps) / 1000.0
-                    )
-            metrics["denoise_latency_s"] = denoise_latency_s
-
-            # peak memory: max peak_reserved_mb across all memory checkpoints (→ GB)
-            # memory_checkpoints = {"after_DenoisingStage": {"peak_reserved_mb": 12288.0, ...}}
-            peak_memory_gb = None
-            for snapshot in perf.get("memory_checkpoints", {}).values():
-                peak_mb = snapshot.get("peak_reserved_mb")
-                if peak_mb is not None:
-                    candidate = float(peak_mb) / 1024.0
-                    if peak_memory_gb is None or candidate > peak_memory_gb:
-                        peak_memory_gb = candidate
-            metrics["peak_memory_gb"] = peak_memory_gb
-
+            metrics.update(_parse_perf_dump(perf_path))
         except (AttributeError, OSError, TypeError, ValueError) as e:
             print(f"  Warning: could not parse perf dump: {e}")
-
-    if iterations > 1:
-        denoise_s, e2e_s = _iteration_latencies_s(captured)
-        metrics["iterations"] = iterations
-        metrics["denoise_iterations_s"] = denoise_s
-        metrics["e2e_iterations_s"] = e2e_s
-        # Request 1 pays compile, so it loses the min without being dropped.
-        if denoise_s:
-            metrics["denoise_latency_s"] = min(denoise_s)
-        if e2e_s:
-            metrics["e2e_latency_s"] = min(e2e_s)
-        if len(denoise_s) != iterations or len(e2e_s) != iterations:
-            metrics["error"] = True
-            print(
-                f"  ERROR: parsed {len(denoise_s)} denoise and {len(e2e_s)} e2e "
-                f"times from stdout, expected {iterations} of each. The log "
-                "format the parser depends on has probably changed; the "
-                "reported latency would be request 1."
-            )
 
     return metrics
 
@@ -2153,7 +2104,6 @@ def run_benchmark_once(
     quality: str = "lossless",
     breakable_cuda_graph: bool = False,
     bcg_text_buckets: list[int] | None = None,
-    iterations: int = 4,
     model_cache_root: Path | None = None,
     seed_model_cache_roots: list[Path] | None = None,
     cleanup_model_cache: bool = False,
@@ -2180,7 +2130,6 @@ def run_benchmark_once(
             quality=quality,
             breakable_cuda_graph=breakable_cuda_graph,
             bcg_text_buckets=bcg_text_buckets,
-            iterations=iterations,
             model_cache_dir=cache_dir,
         )
         exit_reason = "error" if result.get("error") else "success"
@@ -2215,7 +2164,6 @@ def run_quality_bcg_matrix(
     output_dir: Path,
     warmup: bool = True,
     bcg_text_buckets: list[int] | None = None,
-    iterations: int = 4,
     model_cache_root: Path | None = None,
     seed_model_cache_roots: list[Path] | None = None,
     cleanup_model_cache: bool = False,
@@ -2254,7 +2202,6 @@ def run_quality_bcg_matrix(
                 quality=quality,
                 breakable_cuda_graph=breakable_cuda_graph,
                 bcg_text_buckets=(bcg_text_buckets if breakable_cuda_graph else None),
-                iterations=iterations,
                 model_cache_dir=cache_dir,
                 cuda_visible_devices=cuda_visible_devices,
             )
@@ -2297,7 +2244,7 @@ def print_results_table(results: list[dict]):
     print("=" * RESULTS_TABLE_WIDTH)
 
     print(
-        f"{'Model':<24} {'Nightly':<28} {'Label':<31} {'Iters':>6} {'Denoise min(s)':>14} {'E2E min(s)':>10} {'Peak Mem(GB)':>14}"
+        f"{'Model':<24} {'Nightly':<28} {'Label':<31} {'Denoise(s)':>12} {'E2E(s)':>10} {'Peak Mem(GB)':>14}"
     )
     print("-" * RESULTS_TABLE_WIDTH)
 
@@ -2309,17 +2256,13 @@ def print_results_table(results: list[dict]):
         e2e_text = f"{e2e_s:.2f}" if isinstance(e2e_s, float) else "n/a"
         mem_text = f"{peak_mem:.1f}" if isinstance(peak_mem, float) else "n/a"
         print(
-            f"{result['model']:<24} {model_nightly_case_id(result['model']):<28} {result['label']:<31} {result.get('iterations', 1):>6} {denoise_text:>14} {e2e_text:>10} {mem_text:>14}"
+            f"{result['model']:<24} {model_nightly_case_id(result['model']):<28} {result['label']:<31} {denoise_text:>12} {e2e_text:>10} {mem_text:>14}"
         )
 
     print("-" * RESULTS_TABLE_WIDTH)
     print()
     print(
-        "★ Denoise latency = sum of stages ending with DenoisingStage plus any RefinementStage."
-    )
-    print(
-        "  min = fastest of the N requests; request 1 pays compile, so --iterations 1 "
-        "includes it.\n  Peak Mem is always request 1."
+        "★ Denoise latency = sum of DenoisingStage, DenoiseStage and RefinementStage durations."
     )
     print(
         "  Compare two runs with python/sglang/multimodal_gen/benchmarks/compare_perf.py."
@@ -2391,27 +2334,10 @@ def main():
             "and one task-owned model cache."
         ),
     )
-    compile_group = parser.add_mutually_exclusive_group()
-    compile_group.add_argument(
+    parser.add_argument(
         "--torch-compile",
         action="store_true",
         help="Opt in to a torch.compile comparison. Presets run eager by default.",
-    )
-    compile_group.add_argument(
-        "--no-torch-compile",
-        action="store_true",
-        help="Deprecated compatibility flag; eager is already the default.",
-    )
-    parser.add_argument(
-        "--iterations",
-        type=int,
-        default=4,
-        help=(
-            "Sequential requests per benchmark, in one process. Request 1 is "
-            "discarded, so torch.compile and first-shape specialization stay "
-            "out of the result. Pass 1 for a single-shot number that includes "
-            "them."
-        ),
     )
     parser.add_argument(
         "--model-cache-root",
@@ -2456,10 +2382,9 @@ def main():
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     warmup = not args.no_warmup
-    torch_compile = args.torch_compile and not args.no_torch_compile
-    if args.quality_bcg_matrix and torch_compile:
+    if args.quality_bcg_matrix and args.torch_compile:
         parser.error("--quality-bcg-matrix cannot be combined with --torch-compile")
-    if args.breakable_cuda_graph and torch_compile:
+    if args.breakable_cuda_graph and args.torch_compile:
         parser.error("--breakable-cuda-graph cannot be combined with --torch-compile")
     if args.bcg_text_buckets and not (
         args.breakable_cuda_graph or args.quality_bcg_matrix
@@ -2491,7 +2416,6 @@ def main():
                     output_dir,
                     warmup=warmup,
                     bcg_text_buckets=args.bcg_text_buckets,
-                    iterations=args.iterations,
                     model_cache_root=model_cache_root,
                     seed_model_cache_roots=seed_model_cache_roots,
                     cleanup_model_cache=args.cleanup_model_cache,
@@ -2505,11 +2429,10 @@ def main():
                     args.label,
                     output_dir,
                     warmup=warmup,
-                    torch_compile=torch_compile,
+                    torch_compile=args.torch_compile,
                     quality=args.quality,
                     breakable_cuda_graph=args.breakable_cuda_graph,
                     bcg_text_buckets=args.bcg_text_buckets,
-                    iterations=args.iterations,
                     model_cache_root=model_cache_root,
                     seed_model_cache_roots=seed_model_cache_roots,
                     cleanup_model_cache=args.cleanup_model_cache,
@@ -2519,11 +2442,6 @@ def main():
 
     if results:
         print_results_table(results)
-        # The perf dumps cannot carry the per-request arrays; they hold request 1.
-        summary_path = output_dir / f"results_{args.label}.json"
-        with open(summary_path, "w") as f:
-            json.dump(results, f, indent=2, sort_keys=True)
-        print(f"Results JSON → {summary_path}")
 
     print(f"Perf dump JSONs → {output_dir}")
     print(

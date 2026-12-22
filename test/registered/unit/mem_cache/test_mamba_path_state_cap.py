@@ -1,4 +1,7 @@
 """CPU-only unit tests for the per-path Mamba checkpoint cap."""
+# TODO(merge8): entry=B3 zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~71 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
+#   /tmp/opencode/merge8-dossier/replant/test_registered_unit_mem_cache_test_mamba_path_state_cap.py.{ours-dropped,theirs}.txt
+#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 
 from sglang.test.ci.ci_register import (
     register_amd_ci,
@@ -6,7 +9,7 @@ from sglang.test.ci.ci_register import (
     register_cuda_ci,
 )
 
-register_cpu_ci(est_time=10, suite="base-a-test-cpu")
+register_cpu_ci(est_time=2, suite="base-a-test-cpu")
 register_cuda_ci(est_time=13, stage="base-b", runner_config="1-gpu-small")
 register_amd_ci(est_time=30, stage="base-b", runner_config="1-gpu-small-amd")
 
@@ -103,9 +106,7 @@ def _build_unified_chain(cap, length=3):
 
 
 class TestMambaPathStateCap(unittest.TestCase):
-    def test_unified_cache_removes_only_shallow_mamba_state(self):
-        component, nodes, core, cache = _build_unified_chain(cap=2)
-
+    def _evict_path_states(self, component, nodes):
         device_frees = defaultdict(list)
         host_frees = defaultdict(list)
         cache_actions = []
@@ -113,6 +114,12 @@ class TestMambaPathStateCap(unittest.TestCase):
             nodes[-1], device_frees, host_frees, cache_actions
         )
         self.assertEqual(cache_actions, [])
+        return device_frees
+
+    def test_unified_cache_removes_only_shallow_mamba_state(self):
+        component, nodes, core, cache = _build_unified_chain(cap=2)
+
+        device_frees = self._evict_path_states(component, nodes)
 
         self.assertEqual(core.evicted, [nodes[0]])
         self.assertEqual(core.cascaded, [nodes[0]])
@@ -138,13 +145,7 @@ class TestMambaPathStateCap(unittest.TestCase):
         nodes[0].children["fork"] = fork_child
         nodes[1].component_data[ComponentType.MAMBA].lock_ref = 1
 
-        device_frees = defaultdict(list)
-        host_frees = defaultdict(list)
-        cache_actions = []
-        component._evict_excess_path_states(
-            nodes[-1], device_frees, host_frees, cache_actions
-        )
-        self.assertEqual(cache_actions, [])
+        self._evict_path_states(component, nodes)
 
         self.assertEqual(core.evicted, [nodes[2]])
         self.assertIsNotNone(nodes[0].component_data[ComponentType.MAMBA].value)
@@ -157,13 +158,7 @@ class TestMambaPathStateCap(unittest.TestCase):
         mamba_data = nodes[0].component_data[ComponentType.MAMBA]
         mamba_data.host_value = torch.tensor([10])
 
-        device_frees = defaultdict(list)
-        host_frees = defaultdict(list)
-        cache_actions = []
-        component._evict_excess_path_states(
-            nodes[-1], device_frees, host_frees, cache_actions
-        )
-        self.assertEqual(cache_actions, [])
+        self._evict_path_states(component, nodes)
 
         self.assertIsNone(mamba_data.value)
         self.assertIsNotNone(mamba_data.host_value)
@@ -269,6 +264,31 @@ class TestMambaPathStateCap(unittest.TestCase):
                     self.assertEqual(freed_host, [])
                     self.assertIsNotNone(both.host_value)
 
+    def test_unified_cache_preserves_nearest_checkpoint_above_unaligned_fork(self):
+        # h0 -> h1 -> stateless fork -> mid -> tail
+        component, nodes, core, _ = _build_unified_chain(cap=1, length=5)
+        h0, h1, fork, mid, tail = nodes
+        fork.component_data[ComponentType.MAMBA].value = None
+        core.lru_lists[ComponentType.MAMBA].remove_node(fork)
+        core.component_evictable_size_[ComponentType.MAMBA] -= 1
+        sibling = UnifiedTreeNode(core.tree_components)
+        sibling.parent = fork
+        fork.children["sibling"] = sibling
+
+        device_frees = defaultdict(list)
+        host_frees = defaultdict(list)
+        component._evict_excess_path_states(tail, device_frees, host_frees, [])
+
+        self.assertEqual(core.evicted, [h0, mid])
+        self.assertIsNone(h0.component_data[ComponentType.MAMBA].value)
+        self.assertIsNotNone(h1.component_data[ComponentType.MAMBA].value)
+        self.assertIsNone(mid.component_data[ComponentType.MAMBA].value)
+        self.assertIsNotNone(tail.component_data[ComponentType.MAMBA].value)
+        self.assertEqual(
+            [v.item() for v in device_frees[ComponentType.MAMBA]],
+            [0, 3],
+        )
+
 
 @unittest.skipUnless(torch.cuda.is_available(), "mamba pool fixtures need CUDA")
 class TestMambaPathCapWriteThroughOrdering(UnifiedRadixCacheFixtures, CustomTestCase):
@@ -327,9 +347,9 @@ class TestMambaPathCapWriteThroughOrdering(UnifiedRadixCacheFixtures, CustomTest
         self.assertTrue(middle.backuped)
         self.assertIsNotNone(middle.component_data[ComponentType.MAMBA].host_value)
 
-    def test_backup_retry_after_mamba_cap_skips_tombstoned_state(self):
-        """A backup that fails before the cap and retries via the leaf action
-        rebuilds its spec post-cap: KV backs up, the tombstoned mamba arm stays gone."""
+    def test_merged_backup_retry_keeps_the_capped_mamba_state(self):
+        """A retried backup is queued (locked) by the walk, so the path cap spares the
+        ancestor's mamba state and the flush backs it up with the KV."""
         cache, allocator, req_to_token_pool = self._build_hicache_fixture()
         cache.write_through_threshold = 1
         mamba_comp = cache.components[ComponentType.MAMBA]
@@ -337,39 +357,44 @@ class TestMambaPathCapWriteThroughOrdering(UnifiedRadixCacheFixtures, CustomTest
         # A failed write-through leaves the ancestor unbacked with device state.
         with mock.patch.object(cache, "_execute_kv_backup", return_value=None):
             self._insert(cache, allocator, req_to_token_pool, [1, 2])
+            cache.flush_pending_backups()
         ancestor = next(iter(cache.root_node.children.values()))
         self.assertFalse(ancestor.backuped)
         self.assertIsNotNone(ancestor.component_data[ComponentType.MAMBA].value)
 
-        # The walk backup fails again, the cap tombstones the unlocked
-        # ancestor's mamba state, then the leaf-action retry succeeds.
+        # The merged backup of [ancestor, leaf] fails once and the node-by-node
+        # retry succeeds; the queue lock keeps the cap off the ancestor.
         mamba_comp.mamba_max_states_per_path = 1
         real_backup = cache._execute_kv_backup
         attempts = []
 
         def fail_once(*args, **kwargs):
-            attempts.append(args)
+            attempts.append(list(kwargs["node_ids"]))
             if len(attempts) == 1:
                 return None
             return real_backup(*args, **kwargs)
 
         with mock.patch.object(cache, "_execute_kv_backup", side_effect=fail_once):
             self._insert(cache, allocator, req_to_token_pool, [1, 2, 3, 4])
+            cache.flush_pending_backups()
         leaf = next(iter(ancestor.children.values()))
+        self.assertEqual(
+            attempts,
+            [[ancestor.id, leaf.id], [ancestor.id], [leaf.id]],
+        )
         cache.writing_check(write_back=True)
 
-        # Post-cap spec rebuild: no resurrection of the tombstoned mamba state.
         self.assertTrue(ancestor.backuped)
         ancestor_cd = ancestor.component_data[ComponentType.MAMBA]
-        self.assertIsNone(ancestor_cd.value)
-        self.assertIsNone(ancestor_cd.host_value)
+        self.assertIsNotNone(ancestor_cd.value)
+        self.assertIsNotNone(ancestor_cd.host_value)
         self.assertTrue(leaf.backuped)
         self.assertIsNotNone(leaf.component_data[ComponentType.MAMBA].host_value)
         cache.sanity_check()
 
-    def test_batched_backup_retry_keeps_the_capped_mamba_state(self):
-        """A retried backup is queued (locked) by the walk, so the path cap spares the
-        ancestor's mamba state and the flush backs it up with the KV."""
+    def test_backup_includes_same_insert_restamped_mamba(self):
+        """The walked target's backup runs at flush, after the commit hooks, so a
+        mamba value re-stamped by the same insert is backed up with it."""
         cache, allocator, req_to_token_pool = self._build_hicache_fixture()
         cache._batched_backup = True
         cache.write_through_threshold = 1
@@ -438,15 +463,7 @@ class TestMambaPathCapWriteThroughOrdering(UnifiedRadixCacheFixtures, CustomTest
         self.assertTrue(ancestor.backuped)
         ancestor_cd = ancestor.component_data[ComponentType.MAMBA]
         self.assertIsNotNone(ancestor_cd.value)
-        return ancestor_cd
-
-    def test_walk_backup_excludes_same_insert_restamped_mamba(self):
-        """The walked target's backup executes before commit hooks, so a mamba
-        value re-stamped by the same insert stays out of the host backup."""
-        ancestor_cd = self._backup_ancestor_with_same_insert_restamped_mamba(
-            batched=False
-        )
-        self.assertIsNone(ancestor_cd.host_value)
+        self.assertIsNotNone(ancestor_cd.host_value)
 
     def test_batched_backup_includes_same_insert_restamped_mamba(self):
         """The walked target's backup runs at flush, after the commit hooks, so a

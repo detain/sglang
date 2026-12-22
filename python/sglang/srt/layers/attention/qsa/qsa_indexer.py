@@ -1,4 +1,7 @@
 """QSA indexer for Qwen4-Exp checkpoints."""
+# TODO(merge8): entry=B5 zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
+#   /tmp/opencode/merge8-dossier/replant/python_sglang_srt_layers_attention_qsa_qsa_indexer.py.{ours-dropped,theirs}.txt
+#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 
 from __future__ import annotations
 
@@ -31,6 +34,7 @@ from sglang.srt.layers.attention.qsa.metadata import (
 )
 from sglang.srt.layers.attention.qsa.mqa import (
     HAS_TILELANG,
+    _qsa_decode_padded_heads,
     qsa_mqa_decode,
     qsa_mqa_prefill,
     qsa_mqa_prefill_relative,
@@ -51,7 +55,6 @@ from sglang.srt.layers.rotary_embedding.utils import apply_rotary_emb
 from sglang.srt.layers.utils.multi_platform import MultiPlatformOp
 from sglang.srt.mem_cache.qsa_kv_pool import assert_qsa_indices_in_bounds
 from sglang.srt.utils import is_npu
-from sglang.srt.utils.device import is_gfx95_supported
 
 _is_npu = is_npu()
 
@@ -370,6 +373,7 @@ class QSAIndexer(MultiPlatformOp):
             sequence_lengths=metadata.sequence_lengths,
             logical_positions=logical_positions,
             compress_ratio=self.compress_ratio,
+            ring_size=metadata.token_to_kv_pool.qsa_ring_size,
             is_extend=is_extend,
             num_groups=getattr(
                 metadata.token_to_kv_pool, "qsa_num_groups", QSA_RING_GROUPS
@@ -489,7 +493,7 @@ class QSAIndexer(MultiPlatformOp):
                 )
         else:
             # Paged eager rows (speculative fallback) complete at most one
-            # group each; its members are exactly the pending ring window.
+            # group each; the pending ring still holds all of its members.
             group_locs = metadata.compress_group_ring_locs
             if group_locs is None:
                 group_locs = self._group_ring_slots(
@@ -1210,11 +1214,7 @@ class QSAIndexer(MultiPlatformOp):
                 logical_positions,
                 indexer_metadata.compress_member_rows is not None,
             )
-        # The tilelang decode MQA kernel needs query heads in multiples of 8.
-        q_heads_padded = ((self.index_n_heads + 7) // 8) * 8
-        if is_gfx95_supported():
-            # Pad to the kernel's 16-wide MFMA here so the decode wrapper need not copy Q.
-            q_heads_padded = ((self.index_n_heads + 15) // 16) * 16
+        q_heads_padded = _qsa_decode_padded_heads(self.index_n_heads)
         layout = indexer_metadata.prefill_tp_layout
         # project_qk's fused path stores into the pending ring, so a straddling
         # group's prefix-side members have to be copied out ahead of it.

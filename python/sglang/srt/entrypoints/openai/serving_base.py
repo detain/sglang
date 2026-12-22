@@ -5,17 +5,19 @@ import logging
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple, TypeVar, Union
 
-import orjson
+import meteorjson
 from fastapi import HTTPException, Request
-from fastapi.responses import ORJSONResponse, StreamingResponse
+from fastapi.responses import StreamingResponse
 
 from sglang.srt.constants import ROUTING_KEY_HEADER
 from sglang.srt.entrypoints.openai.encoding_dsv32 import DS32EncodingError
 from sglang.srt.entrypoints.openai.protocol import ErrorResponse, OpenAIServingRequest
 from sglang.srt.managers.io_struct import EmbeddingReqInput, GenerateReqInput
 from sglang.srt.observability.req_time_stats import monotonic_time
-from sglang.srt.runtime_context import get_observability
+from sglang.srt.runtime_context import get_observability, get_serving, get_spec
 from sglang.srt.server_args import ServerArgs
+from sglang.srt.speculative.dfly_validation import resolve_hy4_dfly_sampling_defaults
+from sglang.srt.utils.json_response import ORJSONResponse
 
 if TYPE_CHECKING:
     from sglang.srt.managers.tokenizer_manager import TokenizerManager
@@ -23,6 +25,35 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
+
+
+def request_chat_template_error(
+    chat_template_kwargs: Optional[dict],
+    default_chat_template_kwargs: Optional[dict],
+) -> Optional[str]:
+    """Why a request's ``chat_template_kwargs`` may not be rendered, or None.
+
+    ``apply_chat_template`` compiles a ``chat_template`` kwarg in place of the
+    server's template, so a request may carry the key only when the server runs
+    with --trust-request-chat-template, or with the value
+    --default-chat-template-kwargs sets: the server merges that value into
+    requests itself, and it renders nothing new. Every route that merges
+    request kwargs into render kwargs calls this first.
+    """
+    if not chat_template_kwargs or "chat_template" not in chat_template_kwargs:
+        return None
+    defaults = default_chat_template_kwargs or {}
+    if (
+        "chat_template" in defaults
+        and chat_template_kwargs["chat_template"] == defaults["chat_template"]
+    ):
+        return None
+    if get_serving().trust_request_chat_template:
+        return None
+    return (
+        "Request-supplied chat_template is not allowed. Start the server "
+        "with --trust-request-chat-template to permit it."
+    )
 
 
 # Base class for specific endpoint handlers
@@ -38,17 +69,17 @@ class OpenAIServingBase(ABC):
             else None
         )
 
-    async def _preprocess(
-        self, func: Callable[..., T], *args: Any, inline_if_idle: bool = False
-    ) -> T:
-        """Run blocking request preprocessing off the event loop."""
-        return await self.tokenizer_manager.preprocess_executor.run(
-            func, *args, inline_if_idle=inline_if_idle
+    def _resolve_speculative_sampling_defaults(self, request, sampling_params):
+        if get_spec().speculative_algorithm != "DFLY":
+            return sampling_params
+        return resolve_hy4_dfly_sampling_defaults(
+            sampling_params,
+            request_sampling=request.model_dump(
+                include={"temperature", "top_k", "top_p", "min_p"},
+                exclude_unset=True,
+            ),
+            architectures=self.tokenizer_manager.model_config.hf_config.architectures,
         )
-
-    def _is_cheap_to_preprocess(self, request: OpenAIServingRequest) -> bool:
-        """Whether converting ``request`` is too cheap to be worth a thread hop."""
-        return False
 
     def _parse_model_parameter(self, model: str) -> Tuple[str, Optional[str]]:
         """Parse 'base-model:adapter-name' syntax to extract LoRA adapter.
@@ -256,7 +287,7 @@ class OpenAIServingBase(ABC):
         header = get_observability().tokenizer_metrics_custom_labels_header
         try:
             raw_labels = (
-                orjson.loads(raw_request.headers.get(header))
+                meteorjson.loads(raw_request.headers.get(header))
                 if raw_request and raw_request.headers.get(header)
                 else None
             )

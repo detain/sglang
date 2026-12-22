@@ -10,6 +10,9 @@ Draft extend first builds its variable-length row layout, then derives metadata
 from those rows. Multi-step draft builds metadata for all steps in one launch.
 The launchers refresh graph buffers on device before replay.
 """
+# TODO(merge8): entry=B5 zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
+#   /tmp/opencode/merge8-dossier/replant/python_sglang_srt_layers_attention_qsa_graph_metadata.py.{ours-dropped,theirs}.txt
+#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 
 from __future__ import annotations
 

@@ -1,6 +1,5 @@
 """Regression coverage for cold diffusion imports and quantization dispatch."""
 
-import importlib
 import os
 import subprocess
 import sys
@@ -27,6 +26,7 @@ def test_cold_import(module):
             "-c",
             f"import importlib; importlib.import_module('sglang.multimodal_gen.{module}')",
         ],
+        check=False,
         capture_output=True,
         text=True,
         timeout=60,
@@ -36,65 +36,55 @@ def test_cold_import(module):
 
 
 @pytest.mark.parametrize(
-    "method,module,name",
+    "method,name",
     [
-        ("auto-round", "auto_round", "AutoRoundConfig"),
-        ("bitsandbytes", "bitsandbytes", "BitsAndBytesConfig"),
-        ("modelopt", "modelopt_fp8", "ModelOptFp8Config"),
-        ("modelopt_fp8", "modelopt_quant", "ModelOptFp8Config"),
-        ("modelopt_fp4", "modelopt_quant", "ModelOptFp4Config"),
-        ("modelslim", "modelslim", "ModelSlimConfig"),
-        ("fp8", "fp8", "Fp8Config"),
-        ("mxfp4", "mxfp4", "Mxfp4Config"),
-        ("mxfp8", "mxfp8", "MXFP8Config"),
-        ("mxfp4_npu", "mxfp4_npu", "NPUMXFP4Config"),
-        # upstream #42370 renamed kitchen_int8 -> convrot_int8
-        ("convrot_int8", "configs.convrot_int8_config", "ConvRotInt8Config"),
+        ("auto-round", "AutoRoundConfig"),
+        ("bitsandbytes", "BitsAndBytesConfig"),
+        ("modelopt", "ModelOptFp8DiffusionConfig"),
+        ("modelopt_fp8", "ModelOptFp8Config"),
+        ("modelopt_fp4", "ModelOptFp4Config"),
+        ("modelslim", "ModelSlimConfig"),
+        ("fp8", "Fp8Config"),
+        ("mxfp4", "Mxfp4Config"),
+        ("mxfp8", "MXFP8Config"),
+        ("mxfp4_npu", "NPUMXFP4Config"),
+        ("convrot_int8", "ConvRotInt8Config"),
+        ("nvfp4", "NVFP4OnlineConfig"),
     ],
 )
-def test_builtin_config_dispatch(method, module, name):
-    # The quantization package no longer re-exports config classes (the lazy
-    # ``__getattr__`` shim was dropped upstream); dispatch is the contract.
+def test_builtin_config_and_package_export(method, name):
     config = quantization.get_quantization_config(method)
     assert issubclass(config, quantization.QuantizationConfig)
-    expected = getattr(
-        importlib.import_module(
-            f"sglang.multimodal_gen.runtime.layers.quantization.{module}"
-        ),
-        name,
-    )
-    assert config is expected
+    assert config is getattr(quantization, name)
     assert quantization.get_quantization_config(method) is config
 
 
-def test_kitchen_int8_alias_resolves_to_convrot():
-    # deprecated CLI name must still reach the canonical convrot config,
-    # matching the QUANTIZATION_METHOD_ALIASES entry in method_names.
-    assert quantization.get_quantization_config(
-        "kitchen_int8"
-    ) is quantization.get_quantization_config("convrot_int8")
-
-
-def test_custom_registration(monkeypatch):
-    monkeypatch.setattr(quantization, "_CUSTOMIZED_METHOD_TO_QUANT_CONFIG", {})
-    monkeypatch.setattr(
-        quantization, "QUANTIZATION_METHODS", list(quantization.QUANTIZATION_METHODS)
-    )
-
-    class CustomConfig(quantization.QuantizationConfig):
-        pass
-
-    assert (
-        quantization.register_quantization_config("test-custom")(CustomConfig)
-        is CustomConfig
-    )
-    assert quantization.get_quantization_config("test-custom") is CustomConfig
-    for name in ("test-custom", "fp8", "kitchen_int8"):
-        with pytest.raises(ValueError, match="already exists"):
-            quantization.register_quantization_config(name)(CustomConfig)
-    with pytest.raises(ValueError, match="subclass"):
-        quantization.register_quantization_config("invalid-config")(object)
-    with pytest.raises(ValueError, match="Invalid quantization method"):
-        quantization.get_quantization_config("unknown")
+def test_invalid_method_and_package_attribute():
+    for name in ("unknown", "kitchen_int8"):
+        with pytest.raises(ValueError, match="Invalid quantization method"):
+            quantization.get_quantization_config(name)
     with pytest.raises(AttributeError, match="no attribute"):
-        getattr(quantization, "UnknownConfig")
+        _ = quantization.UnknownConfig
+
+
+def test_lookup_loads_only_requested_backend():
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "from sglang.multimodal_gen.runtime.layers import quantization as q; "
+                "seen = []; sentinel = type('Module', (), {'Fp8Config': object()})(); "
+                "q.import_module = lambda name: (seen.append(name) or sentinel); "
+                "assert q.get_quantization_config('fp8') is sentinel.Fp8Config; "
+                "assert q.Fp8Config is sentinel.Fp8Config; "
+                "assert seen == [q.__name__ + '.fp8']"
+            ),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env={**os.environ, "HF_HUB_OFFLINE": "1"},
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
