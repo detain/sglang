@@ -13945,6 +13945,29 @@ WATCH LIST (re-evaluate before next sync)
       wheel-double-registration/No-CUDA class); test_custom_all_reduce_
       dispatch.py STANDALONE 19P/0F; py_compile + import smoke clean. The real
       PCIe push plane stays a GPU-window certification (§C13 family, line 25).
+      [9] #55960 SM120 FP4-pool tile-union sparse prefill -- ** SKIPPED, NOT
+      PORTED ** (ports are picks; the brief's §3 PRE-CHECK TRIGGERED). The
+      PR's backend hunks live INSIDE the qwen_sparse_attn_backend FP4-pool
+      prefill branch (_fp4_kv/ fp4_kv = k_codes+v_codes+kv_scales unpack
+      sequence at e07855396e:2016-2070). THIS TREE HAS NO SUCH BRANCH -- the
+      grep is ZERO: FP4-QSA (#55684) is the era's NAMED UN-GRAFTED item (B5
+      §4.4 / GPU-ARBITER §D19: "intersects the fork FP8/scale-fold regions,
+      env-off arms"), #55684 itself is STILL UNMERGED upstream, and #55960
+      (which is STACKED ON #55684's branch -- its PR body says so) is
+      precisely the §D19 TRIPWIRE-CLASS trigger the brief said must be checked
+      FIRST. Re-deriving it would mean FORCE-LANDING the owed graft through a
+      CPU seat with ZERO GPU numerics -- forbidden (boot-frozen era law).
+      HALF-PORT REJECTED TOO: the .cuh (1692 lines) + wrapper (294) + envs +
+      GPU-CI test without the backend wiring = dead unreachable code, the
+      class this era's silent-deletion hunt exists to prevent. NOTHING was
+      fetched into the tree beyond the refs (refs/pr/55960 = e07855396e for
+      the future window). RE-TAKE LAW when the boot window opts a model into
+      fp4_e4m3_block16: fold #55684 FIRST, then re-derive #55960 ON TOP, and
+      flip its SGLANG_QSA_FP4_KV_SM120_PREFILL from the PR's shipped default
+      TRUE to default FALSE (the queue's own requirement -- the PR is NOT
+      default-off as authored; that adaptation is a RE-TAKE condition, on
+      record in GPU-ARBITER-LIST §F26). Item closed with ZERO code, ZERO
+      battery impact (nothing landed), ledger + arbiter rows are the delta.
     **#43703 RESTATEMENT -- THE STANDING NET-ZERO LINE IS NOW SUPERSEDED-BY-
       ARRIVAL #49139 (dec8242245).** The original+revert PAIR history stands
       (DO NOT re-port the "missing" feature -- the warning is permanent); the
