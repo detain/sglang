@@ -13873,6 +13873,49 @@ WATCH LIST (re-evaluate before next sync)
       tests (+19sub), zero regressions; ruff/format clean. No new GPU-arbiter
       row: boot behavior UNCHANGED at our config (proved CPU-side); the
       fail-fast doctrine alignment with entry-230 is the whole gate.
+      [7] #59706 SM120 RTX PRO 6000 Triton-MoE configs + deterministic Humming
+      W8A16/W4A16 -- LANDED AS PORTED (head a49b5f2713, 12-19, single commit
+      on main@090e94d66c which IS in the f044 window: net delta applies via
+      --3way with ZERO conflicts in all 4 py files + 2 NEW config JSONs).
+      REVIEW-GATE (the queue's named item -- qwen4_exp.py small edit):
+      _ple_table_is_fp8's humming branch (full_config fp8 / MIXED_PRECISION
+      quantized_layers scan with the model./language_model. prefix-alias
+      candidates + the ngram_embedding substring fallback) -- verdict PASS:
+      every line is gated behind quant_config.get_name()=="humming" (our boot
+      resolves the checkpoint's modelopt method -- quantization=None in the
+      9d2 field dump, NEVER "humming"), the alias candidates mirror the fork's
+      own qwen4 prefix conventions, and the ModelOptMixedPrecisionConfig arm
+      below stays byte-intact. The modelopt +1 line (mixed-precision
+      override_quantization_method returns None when user_quant=="humming")
+      keeps humming-quantized checkpoints out of the modelopt_mixed picker --
+      same opt-in-only class. The HummingConfig/get_layer_input_schema hunks
+      + _tune_sm120_humming_buckets are HUMMING-quantizer-only code paths;
+      our served arms never instantiate HummingConfig (quantization=None ->
+      auto -> modelopt), so W8A16 default-1 on SM120 is INERT for us and the
+      two env knobs (SGLANG_HUMMING_NVFP4_W4A16=0 default,
+      SGLANG_HUMMING_FP8_W8A16=1 default) ride with the PR.
+      BOOT-VERIFY (#53059's owed law, CPU-PROVEN via the REAL matcher code --
+      artifacts in the PORTS wave REPORT + GPU-ARBITER-LIST §F24): with the
+      exact prod device string "NVIDIA RTX PRO 6000 Blackwell Max-Q
+      Workstation Edition", get_config_file_name reproduces the two new JSON
+      filenames BYTE-EXACT and get_moe_configs's version-fallback scan
+      (installed triton 3.9.0 -> newest-first dirs -> triton_3_8_0 HIT) would
+      SELECT them for E=256,N=512 fp8_w8a8 [128,128]; OUR served geometry is
+      E=512/MoE-N=640 NVFP4 (fp4 dtype key + no fp8_w8a8 MoE leg) => the
+      files are DEVICE-VALID, SHAPE-INERT for 9b/9d -- boot-unchanged, and
+      #53059's same-string name-match proof closes its BOOT-WATCH (its two
+      MLA gemm shapes N=2112/K=7168, N=2624/K=6144 FOUND via the patched-name
+      probe of the real get_w8a8_block_fp8_configs, and NO dimension 7168/6144
+      exists anywhere in the served config tensors -- inert-by-shape).
+      BATTERIES: nvfp4 quartet 31P/11S/124sub; models -k qwen4 80P/9S/41sub ==
+      EXACT closeout-base re-read at wt-m8-closeout (zero behavior delta);
+      b12x -k 74P/46sub UNCHANGED; quant+moe zone 399F/719P/136S/1068sub ==
+      EXACT to the item-3 witness; autotune family 34P/0F/20S/18sub EXACT;
+      B2's keyhash_probe RE-RUN (the brief's named post-port check): target
+      ae8e472107af1a83 + draft 70dc10f6f2243b16 with parts[2]='None' -- KEY
+      SPACE UNMOVED. py_compile clean; no tests ship with the PR (config +
+      inert-path port; the matcher behavior is pinned by the §F24 probe record
+      -- era gates not extended for it).
     **#43703 RESTATEMENT -- THE STANDING NET-ZERO LINE IS NOW SUPERSEDED-BY-
       ARRIVAL #49139 (dec8242245).** The original+revert PAIR history stands
       (DO NOT re-port the "missing" feature -- the warning is permanent); the

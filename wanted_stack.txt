@@ -422,6 +422,10 @@
 #     [12-04 ERA-CLOSE -- ALL SEVEN DISPOSITIONED, full ledger stack.txt entries
 #     333/334: LANDED ports-1 b1e9479ec2 -- #49516 (26006affc1, test-only),
 #     #50563 (1f30062125), #53059 (cb89ca9a1f -- BOOT-VERIFY the config HIT),
+#     [12-22 BOOT-VERIFY CLOSED CPU-side by the ports wave (stack PORTS WAVE
+#     row [7] + GPU-ARBITER-LIST §F24): device-name MATCH byte-exact in the
+#     real matcher; the two MLA shapes never occur in the served config ->
+#     INERT-BY-SHAPE for 9b/9d, no GPU leg owed unless such a model boots.]
 #     #48274 (7e120a81be+c19a6f50c2 -- TLFIX re-pinned), #54021 (cf79df8a79 --
 #     GPU parity owed); LANDED ports-2A 25eee7dcc7 -- #49518 (209d3c1954/
 #     a5538ab6a2/12c5861678, cargo law DISCHARGED), #45819 (2c32a10a72/
