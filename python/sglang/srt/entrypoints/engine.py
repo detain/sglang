@@ -2121,7 +2121,7 @@ def _set_envs_and_config(server_args: ServerArgs):
         ):
             assert_pkg_version(
                 "flashinfer_python",
-                "0.7.3",
+                "0.7.8",
                 "Please uninstall the old version and "
                 "reinstall the latest version by following the instructions "
                 "at https://docs.flashinfer.ai/installation.html.",
@@ -2129,7 +2129,7 @@ def _set_envs_and_config(server_args: ServerArgs):
         if _is_cuda:
             assert_pkg_version(
                 "sglang-kernel",
-                "0.4.9",
+                "0.4.12",
                 "Please reinstall the latest version with `pip install sglang-kernel --force-reinstall`",
             )
             warn_if_torch_cuda_untested()

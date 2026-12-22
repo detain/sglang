@@ -3,7 +3,7 @@ requires = [
   "setuptools>=61.0",
   "setuptools-rust>=1.11",
   "setuptools-scm>=8.0",
-  "torch==2.14.1",
+  "torch==2.15.0",
   "wheel",
 ]
 build-backend = "setuptools.build_meta"
@@ -38,7 +38,7 @@ dependencies = [
   "easydict",  # Required by remote model code (e.g. DeepSeek-OCR) loaded via trust_remote_code; validated by transformers 5.4+ check_imports
   "einops",
   "fastapi",
-  "flashinfer_python[cu13]==0.7.3", # keep it aligned with jit-cache version in Dockerfile | MERGE-7 CASCADE REVERTED TO VENV TRUTH (entry 228/327 WHEEL-FIRST-THEN-PIN): upstream's window bump was 0.7.5.post1; the prod venv is flashinfer_python 0.7.3. Move this pin only with the wheel trio (flashinfer-python[cu13] + cubin + jit-cache, same version, cu13 index).
+  "flashinfer_python[cu13]==0.7.8", # keep it aligned with jit-cache version in Dockerfile (adopted 2026-12-21 wheel-cutover; trio PROVEN in .venv8)
   "gguf",
   "grpcio>=1.81.1",
   "grpcio-health-checking>=1.81.1",
@@ -48,13 +48,12 @@ dependencies = [
   "IPython",
   "kernels>=0.14.1,<0.15",
   "llguidance>=1.7.6,<2.0.0",
-  # TODO(merge8): entry=B2 WHEEL-OWE. merge-#8 adopted upstream's function_call/rust_server
-  #   code which HARD-imports meteorjson at module scope (reached from sglang.srt.server_args),
-  #   so the declaration rides here -- but meteorjson is ABSENT from the prod venv. ENTRY-310
-  #   ENV-class precedent. OPERATOR MUST `pip install "meteorjson>=3.13.0,<4"` INTO THE PROD
-  #   VENV BEFORE THE NEXT BOOT; until then importing sglang.srt.server_args raises
-  #   ModuleNotFoundError and boot HALTS. This is NOT a pin-version change (mistral_common
-  #   stays fork-current >=1.11.5; upstream's >=1.13.0 bump NOT adopted per PIN LAW).
+  # NOTE(merge8 wheel-cutover, 2026-12-21): upstream's function_call/rust_server detectors
+  #   HARD-import meteorjson at module scope (reached from sglang.srt.server_args), so this
+  #   dep is required to boot. PROVEN installed in .venv8 (3.13.0). OPEN PROD-OWE: the live
+  #   prod venv (/home/my/sglang/.venv) still lacks meteorjson -- the both-arms-down cutover
+  #   must install the same resolution (see the wheel-adoption manifest) before the next boot,
+  #   else importing sglang.srt.server_args raises ModuleNotFoundError and boot HALTS.
   "meteorjson>=3.13.0,<4",
   "mistral_common>=1.11.5",
   "modelscope",
@@ -89,38 +88,30 @@ dependencies = [
   "scipy",
   "sentencepiece==0.2.1",  # 0.2.2 rejects null pieces in InternVL tokenizers.
   "setproctitle",
-  # MERGE-#7 B6 (entry 327 lineage) WHEEL-FIRST-THEN-PIN LAW, applied at the conflict
-  # region and RE-VERIFIED against the live venv: tree holds venv truth (sglang-kernel
-  # 0.4.10 / sgl-deep-gemm 0.2.3.post2 / sgl-flash-mla 1.0.0 / sgl-deep-ep 0.1.2.post1 /
-  # flashinfer_python 0.7.3 -- the cascade reverted the auto-merged 0.7.5.post1). Window
-  # non-adoptions owed an operator wheel decision: upstream moved sglang-kernel->0.4.11,
-  # deep-gemm->0.2.9, flash-mla->1.0.5, deep-ep->0.1.3. NEW in-window deps REACHABILITY
-  # VERIFIED (this B6 pass): `kernels>=0.14.1,<0.15` is INSTALLED (venv 0.14.1), so its
-  # [tool.kernels.dependencies] sgl-flash-attn3 build-time fetch cannot fail the CPU
-  # batteries or boot (nothing in srt imports the HF `kernels` lib at module load).
-  # sgl-fa3==0.1.0 and sgl-deepseek-recipe==0.2.2 are ABSENT from the venv but both are
-  # LAZY/GUARDED imports -- sgl_fa3 only under fa_impl_ver==3 (flashattention_backend.py
-  # :452) and deepseek_recipe only via load_deepseek_recipe()'s try/except (parser/) --
-  # so they cannot hard-fail our batteries or the default serving boot. OPERATOR WHEEL-OWE
-  # (entry-310 ENV-class precedent): install these two wheels only when a model actually
-  # selects FA3 / the DeepSeek recipe renderer; until then they are inert declared extras.
-  "sgl-deep-ep==0.1.2.post1",  # WHEEL-FIRST (entry 228/327): upstream 0.1.3 NOT adopted; venv is 0.1.2.post1.
-  "sgl-deep-gemm==0.2.3.post2", # merge-#6 B6 REVERTED TO VENV TRUTH (upstream now 0.2.9 -- was 0.2.7 at the last sync): prod venv is 0.2.3.post2 and boot 321 ran green on it; the SM120 configurer probe (fp8_einsum/m_grouped_fp8_fp4_gemm_nt_contiguous/transform_sf_into_required_layout) is fully satisfied by 0.2.3.post2; the only post2-absent APIs the window grew (#48984-era get/set_compile_mode) are hasattr-gated in deep_gemm_wrapper/compile_utils.py:252. Pairing rule (entry 228): move this pin only with the wheel.
-  "sgl-deepseek-recipe==0.2.2 ; (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or sys_platform == 'darwin'",
-  "sgl-fa3==0.1.0 ; sys_platform == 'linux' and platform_machine == 'x86_64'",  # Only an x86_64 wheel is published.
-  "sgl-flash-mla==1.0.0", # merge-#6 B6 REVERTED TO VENV TRUTH (upstream now 1.0.5 -- was 1.0.4 at the last sync): prod venv is 1.0.0 and boot 321 ran green on it; the window's new call sites (#48525/#49362-era sparse_decode_num_sm_parts) are hasattr-gated in kernels/ops/attention/flash_mla_interface.py:44; every ungated symbol the tree touches (fused_norm_rope_attn_rope_cast, FlashMLASchedMeta, flash_mla_sparse_fwd/with_kvcache, get_mla_decoding_metadata) is present in 1.0.0. Same pairing rule as flashinfer (entry 228).
-  "sglang-kernel==0.4.10",  # WHEEL-FIRST: upstream 0.4.11 NOT adopted; venv truth 0.4.10; cascade owns any pairing decision.
+  # Adopted to upstream (2026-12-21 wheel-cutover): all sgl-* pins below are ON PyPI at these
+  #   versions (registry-verified), and the wheel trio (torch/flashinfer/sglang-kernel) was
+  #   PROVEN importable in /home/my/sglang/.venv8 BEFORE these pins moved (wheel-first-then-pin).
+  #   sgl-fa3 + sgl-deepseek-recipe remain LAZY/GUARDED imports (fa3 only under fa_impl_ver==3;
+  #   deepseek-recipe via load_deepseek_recipe()'s try/except) so an absent extra is inert.
+  "sgl-deep-ep==0.1.3.post2",
+  "sgl-deep-gemm==0.3.0",
+  "sgl-deepseek-recipe==0.2.3 ; (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or sys_platform == 'darwin'",
+  "sgl-fa3==0.1.0.post1 ; sys_platform == 'linux' and platform_machine == 'x86_64'",  # Only an x86_64 wheel is published.
+  "sgl-flash-mla==1.0.5",
+  "sglang-kernel==0.4.12",
   "soundfile==0.13.1",
   "tiktoken",
   "tilelang==0.1.12",
   "timm==1.0.25",
   "tml-renderers==0.4.2 ; (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'darwin' and platform_machine == 'arm64')",
   "tokenizers==0.23.2",
-  "torch==2.14.1",
+  # torch, torchaudio and torchvision resolve from the PyTorch cu134 index on Linux; see [tool.uv.sources].
+  "torch==2.15.0",
   "torch_memory_saver>=0.0.9.post1",
-  "torchaudio==2.11.0",
-  "torchcodec==0.17.0 ; sys_platform != 'linux' or (sys_platform == 'linux' and platform_machine != 'aarch64' and platform_machine != 'arm64' and platform_machine != 'armv7l')", # Not available on Linux ARM.
-  "torchvision",
+  "torchaudio==2.11.1",
+  # PyPI build: torchcodec publishes no cu134 wheel. Not available on Linux ARM.
+  "torchcodec==0.17.0 ; sys_platform != 'linux' or (sys_platform == 'linux' and platform_machine != 'aarch64' and platform_machine != 'arm64' and platform_machine != 'armv7l')",
+  "torchvision==0.29.2",
   "tqdm",
   "transformers==5.19.0",
   "urllib3>=2.3",
@@ -136,6 +127,20 @@ dependencies = [
 name = "pypi"
 url = "https://pypi.org/simple"
 default = true
+
+# PyPI's default torch 2.15 Linux wheel is built for CUDA 13.2. uv takes the
+# CUDA 13.4 build from here; pip ignores this table, so pass
+# --extra-index-url https://download.pytorch.org/whl/cu134 there. Kept out of
+# the dependency list itself because PyPI rejects direct URL requirements.
+[[tool.uv.index]]
+name = "pytorch-cu134"
+url = "https://download.pytorch.org/whl/cu134"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu134", marker = "sys_platform == 'linux'" }]
+torchaudio = [{ index = "pytorch-cu134", marker = "sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-cu134", marker = "sys_platform == 'linux'" }]
 
 [project.optional-dependencies]
 checkpoint-engine = ["checkpoint-engine==0.1.2"]
