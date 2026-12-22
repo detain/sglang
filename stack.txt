@@ -13753,6 +13753,42 @@ WATCH LIST (re-evaluate before next sync)
       ce7751b526/40a8afeade never reached main) -> f33b313afd's guard +
       test_54413_port_draft_extend_width_guard.py + its test_qsa.py companion
       legs RIDE ON as fork-local accessories, exactly the §5 replace-only rule.
+    ** PORTS WAVE 2026-12-22 (branch m8-ports; one atomic commit per item): **
+      [1] #54948 DONE-AS-CARGO -- ledger row 1/2 above, zero code.
+      [2] #54413 REPLACE-ONLY ENDGAME EXECUTED -- ledger row 2/2 above; the
+      re-homed conn-gate test twin RETIRED (pure deletion), draft_utils guard
+      rides on fork-local.
+      [3] #52796 w3 global-scale fold -- LANDED AS PORTED. Adopted the PR's
+      NET DELTA (head a02b2b8633 vs its merged-main parent 2cf8a1f43f; 5 files,
+      461+/114- -- the 12-05 skip commit 55b10b9b32 is the PR's final functional
+      leg but its context (the _share_w13_scale fold design) is the PR's own
+      unmerged work, so the coherent feature rides WHOLE, not the single hunk).
+      modelopt_quant.py took ONE 3-way conflict -- the fork's cascade-graft
+      b12x/smallm helper block between the removed
+      _check_implicit_cutlass_global_scales def and the class header --
+      resolved KEEP-HELPERS / DROP-REFUSAL (the fold IS the fix the refusal
+      deferred: explicit-flashinfer_cutlass prod no longer silently scales w3
+      by w1's global scale; it FOLDS w3's into the E4M3 blocks). Fold gated to
+      cutlass/cutedsl: the b12x W4A16 route and the #53287 else-branch input-
+      scale region carry ZERO hunks (B6 disposition read -- w13_weight_scale_2
+      vs w13_input_scale are different tensors; no intent conflict -- both
+      cited). Test-side fork adaptations: _nvfp4_method platform stub gains
+      is_sm120=False (the entry-230 fail-safe probe reads it on the last
+      auto-resolve ladder arm; False keeps upstream's non-probe answer).
+      Witnesses: own test legs 29P/11S/124sub GREEN standalone (base 22P/9S/
+      80sub); b12x 74P/0F/46sub IDENTICAL before/after (era pin 67P had already
+      grown +7P at the closeout tip via merge-#8 cargo -- re-read as witness);
+      smallm 28P/66sub EXACT; auto_backend in-dir rows 14->12 (two refusal
+      tests became CPU-runnable contracts); quant+moe zone 388F/717P ->
+      399F/719P -- EVERY new row attributed: 5 FAILED legs = the marlin_gelu
+      setUpClass set_default_device("cuda") SUITE LEAK (upstream idiom; that
+      file is cuda-CI, the scales file CPU-CI -- CI never co-runs them; 10
+      pre-existing CPU legs of the SAME file leak-failed at base identically,
+      B6's quant-dir-base.log on record) -- all green standalone, joins
+      PIN-TABLE carried-open line-4 class; NO new mechanism. Gates rc=0 x7;
+      constructor-bypass 297/96-file set COUNT-IDENTICAL to item-2 state (the
+      PR's own 33b1055c4a constructor fix held -- zero new __new__ sites);
+      ruff era-ruleset + TID251 + format CLEAN on all five files.
     **#43703 RESTATEMENT -- THE STANDING NET-ZERO LINE IS NOW SUPERSEDED-BY-
       ARRIVAL #49139 (dec8242245).** The original+revert PAIR history stands
       (DO NOT re-port the "missing" feature -- the warning is permanent); the

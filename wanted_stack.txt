@@ -362,8 +362,10 @@
 #         TOKEN-DISPATCHER path, dedupe §5a); the per-layer RECONCILE LANDED at
 #         B5 (stack.txt entry 332); THE RE-APPLY RULE ABOVE IS MOOT -- RETIRED
 #         WITH THE ARRIVAL. Successor cluster #48107/#52795/#52796/#52799/
-#         #47904 WATCH; #53287 LANDED ports-2A (entry 334). The CAVEATS twin
-#         carries the same bracket.]
+#         #47904 WATCH [#52796: 12-22 PORTED as the whole unmerged w13
+#         _share_w13_scale feature (net delta of head a02b2b8633) -- see the
+#         PORTS WAVE 2026-12-22 block in stack.txt]; #53287 LANDED ports-2A
+#         (entry 334). The CAVEATS twin carries the same bracket.]
 # #35617  open (head b870a0e713) modelopt_mixed MAPPING GAP -- now the ONLY
 #         survivor of the old FAM-A7 opener: #45520's landing makes the
 #         "unset --quantization" half moot, but the bare "modelopt" name
