@@ -122,39 +122,6 @@ def bound_linear_attn_backends() -> LinearAttnBackends:
     return backends
 
 
-# TODO(merge8-integrate): merge-#8 B4 compat provider. Upstream 49a73ae3b9
-# (#55051) deleted this fork-era function and rewired its own callers onto
-# model_execution_config(ModelRole.TARGET); the keep-fork
-# mem_cache/kv_cache_configurator.py (B3's file) still imports it, so the
-# engine import chain needs it until B3 folds that one call. B3's exact patch:
-#   -and resolve_linear_attn_verify_backend().is_triton()
-#   +and model_execution_config(ModelRole.TARGET).linear_attn_backends.verify.is_triton()
-# (plus the import swap), then this shim is deleted.
-def resolve_linear_attn_verify_backend() -> LinearAttnKernelBackend:
-    """The configured verify kernel for the target model.
-
-    After the model execution configs are published this is #55051's answer;
-    before (pool sizing that runs ahead of runner setup) the launch leaves are
-    resolved with the same rule #55051's selector applies: an explicit
-    ``--linear-attn-verify-backend``, else decode for backends carrying their
-    own verify kernel (flashinfer, Intel XPU), else triton.
-    """
-    from sglang.srt.configs.model_execution import ModelRole, model_execution_config
-
-    entry = model_execution_config(ModelRole.TARGET)
-    if entry is not None and entry.linear_attn_backends is not None:
-        return entry.linear_attn_backends.verify
-    from sglang.srt.layers.attention.linear.selection import LinearAttnLaunch
-
-    launch = LinearAttnLaunch.from_published()
-    if launch.verify_backend is not None:
-        return LinearAttnKernelBackend(launch.verify_backend)
-    decode = LinearAttnKernelBackend(launch.decode_backend or launch.backend)
-    if decode.is_flashinfer() or decode.is_intel_xpu():
-        return decode
-    return LinearAttnKernelBackend.TRITON
-
-
 def select_verify_intermediate_state_indices(
     default_indices,
     req_pool_indices,
