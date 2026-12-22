@@ -2,27 +2,29 @@
 #   /tmp/opencode/merge8-dossier/replant/test_registered_unit_managers_test_prefill_adder.py.{ours-dropped,theirs}.txt
 #   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 import itertools
+import os
 import unittest
 from array import array
 from types import SimpleNamespace
+from typing import get_type_hints
 from unittest.mock import ANY, MagicMock, patch
 
 import torch
 
 import sglang.srt.managers.scheduler_components.prefill_admission as prefill_admission
+from sglang.srt.arg_groups.fields.schedule import Schedule
 from sglang.srt.constrained.base_grammar_backend import BaseGrammarObject
 from sglang.srt.disaggregation.prefill import (
     PrefillBootstrapQueue,
     max_bootstrap_input_len,
 )
+from sglang.srt.environ import envs
 from sglang.srt.managers.req import Req, ReqKvInfo, RetractionAction
 from sglang.srt.managers.req_types import FINISH_ABORT, FINISH_LENGTH
 from sglang.srt.managers.schedule_batch import ScheduleBatch
 from sglang.srt.managers.schedule_policies.planner import SchedulePlanner
 from sglang.srt.managers.scheduler_components.prefill_admission import (
     AddReqResult,
-    CacheAgnosticPolicy,
-    CacheAwarePolicy,
     PrefillAdder,
 )
 from sglang.srt.mem_cache.allocator.page_interleave import PageInterleavePoolAllocator
@@ -2254,10 +2256,15 @@ class TestPrefillAdder(CustomTestCase):
         # One extend tracks one Mamba state, so a prefill crossing the cached
         # fork must stop there or the fork state never reaches the cache.
         chunk_size = patch.object(
-            schedule_policy, "mamba_cache_chunk_size", return_value=64
+            prefill_admission, "mamba_cache_chunk_size", return_value=64
         )
         chunk_size.start()
         self.addCleanup(chunk_size.stop)
+        # #54989's branch-checkpoint grid resolves the model config through
+        # the same chunk-size door; keep the dummy path offline.
+        grid = patch.object(prefill_admission, "mamba_checkpoint_grid", return_value=64)
+        grid.start()
+        self.addCleanup(grid.stop)
         self.mock_tree_cache.supports_mamba.return_value = True
         self.mock_tree_cache.supports_prefix_sharing.return_value = True
         self.mock_token_allocator.available_size.return_value = 32768
@@ -2287,7 +2294,10 @@ class TestPrefillAdder(CustomTestCase):
     def test_continuation_split_at_mamba_fork_keeps_one_unfinished_chunk(self):
         adder = self._create_mamba_fork_adder()
         continuation = self._create_mamba_fork_req("continuation", prefix=1024)
-        self.assertIs(adder.add_chunked_req(continuation), continuation)
+        self.assertIs(
+            adder.add_chunked_req(continuation, adder.chunk_budget(continuation)),
+            continuation,
+        )
         self.assertEqual(continuation.extend_len, 1088)
 
         unfinished = self._create_mamba_fork_req("unfinished", fork=None)
@@ -2321,7 +2331,13 @@ class TestPrefillAdder(CustomTestCase):
         self.mock_tree_cache.supports_mamba.return_value = mamba
         self.mock_tree_cache.supports_prefix_sharing.return_value = True
         self.mock_token_allocator.available_size.return_value = 32768
-        with patch.dict(os.environ):
+        # The eligibility question is the flag, not the grid; keep the
+        # dummy-path model-config read (#54989's grid resolve) offline.
+        with (
+            patch.dict(os.environ),
+            patch.object(prefill_admission, "mamba_cache_chunk_size", return_value=64),
+            patch.object(prefill_admission, "mamba_checkpoint_grid", return_value=64),
+        ):
             if split:
                 envs.SGLANG_SPLIT_PREFILL_AT_MAMBA_FORK.set(True)
             else:
@@ -2352,7 +2368,13 @@ class TestPrefillAdder(CustomTestCase):
         """#46643 guards the single-unfinished-chunk latch for EVERY policy,
         with or without the fork split; #45789's split adds the fork cut, not
         a policy-dependent reopening of that guard."""
-        policies = [p.value for p in (*CacheAwarePolicy, *CacheAgnosticPolicy)]
+        # The merge-#7 test family walked every accepted schedule policy.
+        # Upstream #51667 retired the policy enums; the CLI choices registry
+        # is the surviving source of the same value set.
+        (policy_arg,) = get_type_hints(Schedule, include_extras=True)[
+            "schedule_policy"
+        ].__metadata__
+        policies = policy_arg.choices
         for policy in policies:
             for split in (False, True):
                 with self.subTest(policy=policy, split=split):
@@ -2426,7 +2448,8 @@ class TestPrefillAdder(CustomTestCase):
 
     # merge-#7 B2 re-home (dossier test_prefill_adder.py fork block @2475):
     # exact-fill admission must keep the ABSOLUTE prefill_chunk_alignment grid
-    # (entry-177 floor->page->cache composition; live at schedule_policy.py:1461).
+    # (entry-177 floor->page->cache composition; lived at schedule_policy.py:1461,
+    # re-planted in scheduler_components/prefill_admission.py at merge-#8 B4).
 
     def test_exact_fill_respects_cache_alignment_for_new_chunks(self):
         # A short completion leaves a non-page-aligned budget for the next req.
@@ -2473,7 +2496,7 @@ class TestPrefillAdder(CustomTestCase):
                 adder.exact_chunk_fill = True
                 req = self._create_delayer_req(128 + remaining)
                 req.prefix_len = 128
-                result = adder.add_chunked_req(req)
+                result = adder.add_chunked_req(req, adder.chunk_budget(req))
                 if expected:
                     self.assertEqual(
                         (req.prefix_len, req.extend_end), (128, 128 + expected)
@@ -2497,7 +2520,7 @@ class TestPrefillAdder(CustomTestCase):
                 req.prefix_len = req.extend_end
                 adder = self._create_mamba_fork_adder()
                 self.assertIs(
-                    adder.add_chunked_req(req, truncation_align_size=align), req
+                    adder.add_chunked_req(req, adder.chunk_budget(req), align), req
                 )
                 self.assertEqual(req.extend_len, expected_extend)
 
