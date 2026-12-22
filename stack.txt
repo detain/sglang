@@ -13851,6 +13851,28 @@ WATCH LIST (re-evaluate before next sync)
       and skips EXACT to the closeout pin (67F/1795S), +15P/+24sub == the new
       files of items 4+5 ONLY; zero disappeared or newly-appearing failure
       nodes vs the item-4 witness (comm empty).
+      [6] #57341 QSA non-unit topk rejection -- PORTED TEST-ONLY (ADOPTED
+      VERDICT: THE VALIDATION IS ALREADY IN FACT -- this tree has rejected
+      Qwen QSA topk != 1 since fork PR #44222 (fc1f3e63d3, batch-apply-e
+      2026-10-14): identical predicate is_qwen_qsa(hf_config) and
+      cfg.speculative_eagle_topk != 1, same function _handle_eagle_family,
+      same position AFTER auto-params resolution; the PR is upstream's
+      co-derivation. Applying its hunk would be a dead double-raise -- only
+      the message text differs (fork form "requires --speculative-eagle-topk=1").
+      BRIEF GATE RUN FIRST -- boot-verify needle (CPU, prod flags verbatim via
+      the B1 sm120 harness): 9d2 resolves NEXTN/steps3/topk1/draft4 with
+      is_qwen_qsa=True (QSAProfile n_heads4/ratio4 parsed from the real nvidia/
+      Qwen3.8-Flash-Next-NVFP4 config) and _handle_eagle_family PASSES -- prod
+      shape NOT rejected, queue STOP-condition cleared; same argv at topk=2
+      REJECTED with the fork message. The PR's TEST LEG adopted into
+      test_server_args.py (TestQsaSpeculativeTopkValidation; reject-regex
+      adapted to the fork message form with an in-file note): 4 EAGLE-family
+      algorithms x topk {2,4,0,-1} + nested/flat text_config all rejected;
+      explicit-unit AND auto-resolved-unit accepted; non-QSA tree-topk allowed.
+      server_args DIR 562P/0F/630sub == pin 559P/0F/611sub + exactly the 3 new
+      tests (+19sub), zero regressions; ruff/format clean. No new GPU-arbiter
+      row: boot behavior UNCHANGED at our config (proved CPU-side); the
+      fail-fast doctrine alignment with entry-230 is the whole gate.
     **#43703 RESTATEMENT -- THE STANDING NET-ZERO LINE IS NOW SUPERSEDED-BY-
       ARRIVAL #49139 (dec8242245).** The original+revert PAIR history stands
       (DO NOT re-port the "missing" feature -- the warning is permanent); the
