@@ -58,6 +58,14 @@ def _make_model(layer, *, start_layer=0, end_layer=1):
     model.start_layer = start_layer
     model.end_layer = end_layer
     model._load_qwen4_exp_ple_buffer = lambda *args: False
+    # merge-#8 B5 mirror: upstream #55051-era load_weights skips names via
+    # is_unused_checkpoint_weight (a real staticmethod on the wrapper class);
+    # the bare-Module stub must carry it like the live model does. The fused-
+    # shared-expert slot count is getattr-defaulted in the loader itself
+    # (fork robustness kept), so nothing to mirror for it here.
+    model.is_unused_checkpoint_weight = (
+        Qwen4ExpForConditionalGeneration.is_unused_checkpoint_weight
+    )
     return model
 
 

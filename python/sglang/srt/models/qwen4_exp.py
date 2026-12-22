@@ -3668,7 +3668,12 @@ class Qwen4ExpForConditionalGeneration(Qwen3VLForConditionalGeneration):
         num_experts = getattr(self.config, "num_experts", None)
         # A fused shared expert lives in routed slot `num_experts`, so the
         # mapping has to cover one more expert than the config declares.
-        num_fused_shared_experts = self.num_fused_shared_experts
+        # merge-#8 B5 UNION: upstream #55051's attribute (set in the wrapper
+        # __init__s below) with the FORK's loader robustness — real instances
+        # always carry the explicit value; __new__-bypassed stubs and the
+        # fork-era non-fusing shapes keep the historical 0 (the fork computed
+        # it from a getattr module scan gated on _use_aiter only).
+        num_fused_shared_experts = getattr(self, "num_fused_shared_experts", 0)
         expert_params_mapping = (
             FusedMoE.make_expert_params_mapping(
                 ckpt_gate_proj_name="gate_proj",
