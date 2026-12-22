@@ -36,7 +36,7 @@ from sglang.srt.distributed.parallel_state import (
 )
 from sglang.srt.environ import envs
 from sglang.srt.kernel_plugins.nvidia.binding import built_megakernel
-from sglang.srt.layers.attention.linear.utils import pp_spec_stable_rows_enabled
+from sglang.srt.layers.attention.linear.utils import verify_scratch_source_rows
 from sglang.srt.layers.cp.base import disable_cp_strategy
 from sglang.srt.managers.schedule_batch import set_mamba_track_indices_from_reqs
 from sglang.srt.mem_cache.kv.alloc.id_space import IdSpaceKind
@@ -806,7 +806,57 @@ def load_token_map(token_map_path: str) -> List[int]:
 
         token_map_path = os.path.join(cache_dir, file_name)
     hot_token_id = torch.load(token_map_path, weights_only=True)
-    return torch.tensor(hot_token_id, dtype=torch.int64)
+    # merge-#8 B5 fold (B4 hand-off item 1): the keep-fork snapshot restored
+    # the bare int64-cast tail; upstream added token_ids_from_map below, and
+    # the adopted test family pins its contract (reject non-integers rather
+    # than truncating; warn-load whole-number floats).
+    return token_ids_from_map(hot_token_id, token_map_path)
+
+
+def _warn_float_token_map(source: str, dtype: str) -> None:
+    logger.warning(
+        "--speculative-token-map %s stores token ids as %s; loading them as "
+        "integers. Check that the file holds token ids, not counts or scores.",
+        source,
+        dtype,
+    )
+
+
+def token_ids_from_map(value: Any, source: str) -> torch.Tensor:
+    """Token ids of a loaded --speculative-token-map, checked before the int64 cast.
+
+    A cast alone would truncate fractional values (0.9 -> 0) into valid-looking ids.
+    Lists are checked element by element in their own Python types, so a float
+    such as 65535.999 cannot round to a whole number first and a bool cannot pass
+    as 0/1; tensors are checked in their stored dtype. Whole-number floats load.
+    """
+
+    def reject(detail: str):
+        raise ValueError(
+            f"--speculative-token-map {source}: token ids must be integers; {detail}"
+        )
+
+    if isinstance(value, torch.Tensor):
+        if value.dtype == torch.bool or value.is_complex():
+            reject(f"got a {value.dtype} tensor")
+        if value.is_floating_point() and not bool(
+            (torch.isfinite(value) & (value == value.trunc())).all()
+        ):
+            reject(f"the {value.dtype} tensor holds values that are not whole numbers")
+        if value.is_floating_point():
+            _warn_float_token_map(source, str(value.dtype))
+        return value.to(torch.int64)
+    if not isinstance(value, (list, tuple)):
+        reject(f"expected a list or tensor of ids, got {type(value).__name__}")
+    for item in value:
+        whole = (isinstance(item, int) and not isinstance(item, bool)) or (
+            isinstance(item, float) and item.is_integer()
+        )
+        if not whole:
+            reject(f"got {item!r}")
+    if any(isinstance(item, float) for item in value):
+        _warn_float_token_map(source, "float")
+    return torch.tensor([int(item) for item in value], dtype=torch.int64)
 
 
 @contextmanager
@@ -1159,8 +1209,26 @@ def commit_mamba_states_after_verify(
 
     mamba_pool = model_runner.token_to_kv_pool.layer_router.part_view(STATE_PART)
     bs = accept_lens.shape[0]
-    src_indices_raw = (
-        batch.req_pool_indices[:bs] if pp_spec_stable_rows_enabled() else None
+    # merge-#8 B5 fold (upstream #51053 seam): the fork's direct ternary moved
+    # into verify_scratch_source_rows, which owns the stable-rows predicate
+    # INSIDE its module — the only reason the adopted upstream test (and every
+    # future mock seam) can patch the gate; the by_request_unit arm resolves
+    # the unified-memory request sub-pool units instead of req rows.
+    by_request_unit = bool(
+        mamba_pool is not None and mamba_pool.verify_scratch_by_request_unit
+    )
+    if state_slots is None and by_request_unit:
+        state_slots = model_runner.attn_backend.forward_state_slots(
+            bs, batch.mamba_track_indices
+        )
+    src_indices_raw = verify_scratch_source_rows(
+        by_request_unit=by_request_unit,
+        state_slots=state_slots,
+        request_rows=batch.req_pool_indices,
+        num_requests=bs,
+        request_ids=(
+            model_runner.runner_ids.request_ids() if by_request_unit else None
+        ),
     )
     # `accept_lens` already includes the bonus token (drafts + 1 per req).
     if prepared_step_indices is None:
@@ -1193,7 +1261,10 @@ def commit_mamba_states_after_verify(
         and not mamba_pool.replayssm_is_kda
     ):
         # Persistent destinations are state slots; a request-scoped ring is
-        # indexed by the rows the forward resolved (`ForwardStateSlots.ring`).
+        # indexed by the rows the forward resolved (`ForwardStateSlots.request_
+        # units`; merge-#8 B5: the fork-era `ring` field was renamed/re-scoped
+        # upstream's #53630 unified-memory pass -- commit arms below read it
+        # off the merged struct).
         if state_slots is None:
             state_slots = model_runner.attn_backend.forward_state_slots(
                 bs, batch.mamba_track_indices
@@ -1237,8 +1308,10 @@ def commit_mamba_states_after_verify(
         )
 
         spec_state = mamba_pool.get_speculative_mamba2_params_all_layers()
-        assert state_slots.ring is not None, "the GDN ring is indexed per request"
-        replay_indices = state_slots.ring[:bs]
+        assert state_slots.request_units is not None, (
+            "the GDN ring is indexed per request"
+        )
+        replay_indices = state_slots.request_units[:bs]
         # Advance the request cursors by the accepted count (incl. the bonus
         # token), fold capacity rows into `temporal`, and roll back conv.
         commit_gdn_replayssm_after_verify(
@@ -1306,7 +1379,10 @@ def commit_mamba_states_after_verify(
         mamba_pool.replayssm_spec_fold or mamba_pool.replayssm_cache_base is not None
     ):
         # Persistent destinations are state slots; a request-scoped ring is
-        # indexed by the rows the forward resolved (`ForwardStateSlots.ring`).
+        # indexed by the rows the forward resolved (`ForwardStateSlots.request_
+        # units`; merge-#8 B5: the fork-era `ring` field was renamed/re-scoped
+        # upstream's #53630 unified-memory pass -- commit arms below read it
+        # off the merged struct).
         if state_slots is None:
             state_slots = model_runner.attn_backend.forward_state_slots(
                 bs, batch.mamba_track_indices
@@ -1334,8 +1410,10 @@ def commit_mamba_states_after_verify(
         ring_indices = None
         if mamba_pool.replayssm_request_ring:
             # The ring rows the forward resolved, never the live request table.
-            assert state_slots.ring is not None, "request-scoped ring without rows"
-            ring_indices = state_slots.ring[: replay_state_indices.shape[0]]
+            assert state_slots.request_units is not None, (
+                "request-scoped ring without rows"
+            )
+            ring_indices = state_slots.request_units[: replay_state_indices.shape[0]]
         commit_kda_replayssm_after_verify(
             spec_state=spec_state,
             state_batch_indices=replay_state_indices,

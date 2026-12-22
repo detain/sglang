@@ -411,7 +411,14 @@ class DMTPWorkerV2(DFlashWorkerV2):
             (rows,), dtype=torch.int64, device=self.device
         )
         self._mask_offsets = None
-        if self.draft_model.config.dflash_config.get("mask_mode") == "consecutive":
+        # merge-#8 B5 (draft-scope parity law -- test_draft_model_calls_scoped;
+        # pristine f044fe7574 text missed the publish for this read, so the
+        # scanner was red upstream too). No behavior change: the scope names
+        # which execution-config leaves a draft MODEL call would see; this is
+        # a plain dict read on the config the call would need anyway.
+        with draft_model_scope():
+            mask_mode = self.draft_model.config.dflash_config.get("mask_mode")
+        if mask_mode == "consecutive":
             # Offsets are anchored at slot 1 BEFORE replacing that slot by T1.
             # Thus slots 2..7 contain mask_token_id + [1, 2, 3, 4, 5, 6].
             self._mask_offsets = torch.arange(

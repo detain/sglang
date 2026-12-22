@@ -109,6 +109,10 @@ class TestReplaySSMVerifyCommitsPle(CustomTestCase):
             replayssm_cache_base=torch.zeros(NUM_SLOTS, dtype=torch.int32),
             replayssm_spec_write_pos=None,
             replayssm_is_flush=None,
+            # merge-#8 B5 mirror: the upstream #51053 commit seam reads this
+            # pool attribute (request-unit scratch); this test pins the
+            # static-pool shape -- the QSATokenToKVPool class default is False.
+            verify_scratch_by_request_unit=False,
             get_speculative_mamba2_params_all_layers=lambda: spec_state,
         )
         spec_state = SimpleNamespace(
@@ -132,7 +136,10 @@ class TestReplaySSMVerifyCommitsPle(CustomTestCase):
         attn_backend.forward_state_slots.return_value = ForwardStateSlots(
             working=slots,
             track=None,
-            ring=torch.tensor([0, 1]),
+            # merge-#8 B5: the ForwardStateSlots field was renamed ring ->
+            # request_units upstream's #53630 unified-memory pass (same rows
+            # in the non-unified case this test pins).
+            request_units=torch.tensor([0, 1]),
         )
         # #46980: the commit path reaches the state part through the KV
         # pool's layer router, not the request pool.
