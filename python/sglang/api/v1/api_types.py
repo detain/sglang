@@ -8,9 +8,14 @@ JSON shapes, and `decode_*` / `encode_*` codecs implementing the sglang.json.v1
 options exactly as the Rust server does. Decode with
 `X.from_json_value(json.loads(s))` and encode with `json.dumps(x.to_json_value())`.
 """
-# TODO(merge8): entry=B2 zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_api_v1_api_types.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+# Merge-#8 B2 fold verdict: upstream's theirs-delta (SamplingParams
+# use_remaining_context/ignore_stop_in_reasoning/stop_token_ids_only,
+# GenerateRequest encoder_handoff/initial_reasoning_state, GetServerInfoResponse
+# proto_version, DeploymentInfo grpc_kv_events_block_size + codec arms) is FULLY
+# folded. AST surface == upstream f044fe7574 exactly (233 classes, 0 field
+# diffs); the fork's kept region is ruff-format line-wrapping only (fork-vs-
+# merge-base surface diff: none). The _FIELDS_SamplingParams tuple was the one
+# missed fold line and is fixed at this wave.
 
 from __future__ import annotations
 
@@ -7245,6 +7250,9 @@ _FIELDS_SamplingParams = (
     "beam_width",
     "watermark",
     "choice",
+    "use_remaining_context",
+    "ignore_stop_in_reasoning",
+    "stop_token_ids_only",
 )
 
 

@@ -1751,16 +1751,17 @@ class Envs:
     SGLANG_FLASHINFER_DECODE_SPLIT_TILE_SIZE = EnvInt(2048)
     SGLANG_FLASHINFER_AUTOTUNE_CACHE = EnvBool(True)
     SGLANG_FLASHINFER_AUTOTUNE_PROFILE_REPLAYS = EnvInt(None)
-    # TODO(merge8): entry=B2 (autotune-v2 zone). Merge-#8 took UPSTREAM's
-    #   environ wholesale here, so SGLANG_FLASHINFER_AUTOTUNE_EXTEND is LIVE-gated
-    #   (default OFF) again. The fork's merge-#7 B4 re-plant had made the EXTEND
-    #   pass ALWAYS-RUN and retired this env to _DEPRECATED_ENVS. B2 must reconcile:
-    #   check the MERGED flashinfer_autotune.py -- if it still always-runs, this env
-    #   is a dead opt-in (re-plant the ALWAYS-RUN posture + re-retire the env); if
-    #   upstream's v2 machinery re-gates it, the default-OFF means EXTEND autotune
-    #   NO LONGER RUNS on prod boot (retune/quality delta). Also verify the cache
-    #   dir/key semantics (SGLANG_FLASHINFER_AUTOTUNE_CACHE + the managed-v2 store)
-    #   do not discard 12 days of prod autotune warmth on restart -- see BOOT-SAFETY.
+    # Merge-#8 B2 ruling: the EXTEND dummy pass stays ALWAYS-RUN in the merged
+    #   v2 module (maybe_flashinfer_autotune_extend has no gate on this env --
+    #   fork entries 176/304/337 posture, matching 12 days of prod boots). This
+    #   env is NO LONGER a dead knob: upstream revived it LIVE (default off) to
+    #   gate glm5_next's model-owned autotune_prefill_kernels opting INTO the
+    #   generic dummy pass on top of its custom tuning. The fork's merge-#7
+    #   retirement to _DEPRECATED_ENVS (6d6007c7f6) is superseded by that live
+    #   reader; do NOT re-retire (the descriptor must exist for that reader)
+    #   and NEVER move it to REMOVED_ENVS (halt class: the launch scripts carry
+    #   it commented; an uncommented export would then BOOT-HALT). It also does
+    #   not need to be exported for the prod EXTEND tuning to happen.
     # Also autotune one EXTEND-shaped dummy at max_prefill_tokens during
     # warmup. Opt-in: the extra forward needs transient activation headroom
     # that small-VRAM or tightly-packed configs may not have.

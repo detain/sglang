@@ -5,9 +5,10 @@ Without a cross-rank reduction each rank's ``argmin`` follows local timing noise
 reduction holds only if ranks also enter tuning with the same cache, so these
 cover that gate and the digest it decides on.
 """
-# TODO(merge8): entry=B2 zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
-#   /tmp/opencode/merge8-dossier/replant/test_registered_unit_model_executor_runner_test_flashinfer_autotune_sync.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+# Folded at merge-#8 B2: upstream's TestAutotuneCachePhases draft-scope fix-ups
+# (is_draft_worker, the flashinfer_autotune_root cleanup) and the
+# TestAutotuneProfileReplays class are present; only the get_resources import was
+# missing and is re-plant-wired here. The fork's gate/digest rewrite is PRESERVED.
 
 from sglang.test.ci.ci_register import register_cpu_ci, register_cuda_ci
 
@@ -19,6 +20,7 @@ import multiprocessing
 import os
 import sys
 import tempfile
+import threading
 import traceback
 import unittest
 from contextlib import nullcontext
@@ -38,7 +40,7 @@ from sglang.srt.model_executor.runner.flashinfer_autotune import (
     _drop_diverged_autotune_cache,
     autotune_dummy_input_ids,
 )
-from sglang.srt.runtime_context import get_parallel
+from sglang.srt.runtime_context import get_parallel, get_resources
 from sglang.test.test_utils import CustomTestCase, find_available_port
 
 ENV = {"flashinfer_version": "0.6.17", "gpu": "NVIDIA GB300"}
@@ -99,6 +101,12 @@ class TestMegaMoEAutotuneStartup(CustomTestCase):
                         load_configs=lambda *_, **__: None,
                         save_configs=lambda *_, **__: None,
                         publish_namespaced_records=lambda *_: None,
+                        # merge-#8 v2: the cache-disabled startup clears the
+                        # file-loaded tactics under the tuner's own lock.
+                        _lock=threading.Lock(),
+                        _file_configs={},
+                        _file_config_policies={},
+                        _file_config_selections={},
                     )
                 ),
                 _collect_metadata=lambda: ENV,
@@ -130,7 +138,13 @@ class TestMegaMoEAutotuneStartup(CustomTestCase):
                 skip_ops = {"flashinfer_megamoe"} if skip else set()
                 with (
                     self.subTest(chunk_size=chunk_size, skip=skip, draft=draft),
-                    get_parallel().override(tp_group=SimpleNamespace(world_size=1)),
+                    # merge-#8 v2: uses_flashinfer_managed_autotune_cache() lost
+                    # the fork's megamoe early-return, so the derived
+                    # max_world_size is read on this path now; state it (the
+                    # publication itself only happens in a booted process).
+                    get_parallel().override(
+                        tp_group=SimpleNamespace(world_size=1), max_world_size=1
+                    ),
                     patch.dict(sys.modules, modules),
                     patch.dict(
                         os.environ,
@@ -167,6 +181,9 @@ class TestMegaMoEAutotuneStartup(CustomTestCase):
                             True,
                             cache=None,
                             skip_ops=skip_ops,
+                            # merge-#8 v2: the replay-count knob is forwarded
+                            # uniformly; unset env reads None.
+                            cuda_graph_profile_replays=None,
                         )
                         context = mega_autotune._active_context
                         if prefill is None:

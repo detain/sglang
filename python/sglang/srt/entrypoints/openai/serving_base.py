@@ -69,6 +69,18 @@ class OpenAIServingBase(ABC):
             else None
         )
 
+    async def _preprocess(
+        self, func: Callable[..., T], *args: Any, inline_if_idle: bool = False
+    ) -> T:
+        """Run blocking request preprocessing off the event loop."""
+        return await self.tokenizer_manager.preprocess_executor.run(
+            func, *args, inline_if_idle=inline_if_idle
+        )
+
+    def _is_cheap_to_preprocess(self, request: OpenAIServingRequest) -> bool:
+        """Whether converting ``request`` is too cheap to be worth a thread hop."""
+        return False
+
     def _resolve_speculative_sampling_defaults(self, request, sampling_params):
         if get_spec().speculative_algorithm != "DFLY":
             return sampling_params

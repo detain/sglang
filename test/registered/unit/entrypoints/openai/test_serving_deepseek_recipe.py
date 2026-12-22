@@ -5,6 +5,7 @@ import unittest
 from copy import deepcopy
 from types import SimpleNamespace
 
+from sglang.srt.managers.preprocess_executor import PreprocessExecutor
 from sglang.test.ci.ci_register import register_cpu_ci
 from sglang.test.test_utils import CustomTestCase, is_in_ci
 
@@ -63,6 +64,9 @@ def _serving(
         lora_registry=None,
         generate_request=engine,
         create_abort_task=lambda request: None,
+        # Fork suite amendment (merge-#7 B2 lineage, re-planted at merge-#8 B2):
+        # the serving layer offloads preprocessing through the manager's executor.
+        preprocess_executor=PreprocessExecutor(),
     )
     template_manager = SimpleNamespace(
         chat_template_name=None,

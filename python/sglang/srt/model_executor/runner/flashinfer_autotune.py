@@ -282,13 +282,18 @@ def flashinfer_autotune_cache_path(model_runner: ModelRunner) -> Path:
         str(get_model().model_path),
         str(mr.dtype),
         # The served model's method: a draft adds its own below.
-        # TODO(merge8): entry=B2. merge-#8 refactored this key input from the
-        #   fork's `get_model().quantization` to upstream's `target_model_quantization()`.
-        #   In the TARGET autotune path these return the same string, so the sha256
-        #   cache_key is UNCHANGED and prod's 12-day warm tactics caches are PRESERVED.
-        #   B2 MUST PROVE the equivalence in the SPECULATIVE-DRAFT scope (get_model()
-        #   would return the draft there; the helper forces the target) before boot --
-        #   a divergent value would silently retarget the cache dir and drop warmth.
+        # Merge-#8 B2 verdict: this key input moved from the fork's
+        #   get_model().quantization (launch-time leaf, "None" on a flagless
+        #   modelopt boot) to target_model_quantization() (the TARGET role's
+        #   RESOLVED ModelConfig.quantization, "modelopt_mixed" on the prod
+        #   qwen4 NVFP4 boot). The hashed value therefore CHANGES in BOTH the
+        #   target and the draft scope -- proven offline: the fork form
+        #   reproduces prod's live dirs (ae8e472107af1a83 / 70dc10f6f2243b16)
+        #   bit-exact; the merged form computes new keys (91d9b1c4b6eb328d /
+        #   c543fc23d8cd197f). Cost is ZERO at this cutover because the cache
+        #   dir embeds the FlashInfer version (0.7.3 -> 0.7.8 retunes cold
+        #   regardless -- W0 finding), and from 0.7.8 on the new composition is
+        #   stable and target/draft-clean by design. ADOPTED; no fork re-plant.
         str(target_model_quantization()),
         str(get_exec().moe.moe_runner_backend),
         str(get_parallel().tp_size),
@@ -795,9 +800,7 @@ def _json_cache_autotune(model_runner: ModelRunner):
         autotune_cache = cache_path
         if sync_group is not None:
             # The gate below (load_configs) decides on the same inputs.
-            _drop_diverged_autotune_cache(
-                cache_path, sync_group, _collect_metadata()
-            )
+            _drop_diverged_autotune_cache(cache_path, sync_group, _collect_metadata())
         logger.info("Running FlashInfer autotune with cache: %s", autotune_cache)
     else:
         timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -968,9 +971,11 @@ def maybe_flashinfer_autotune_extend(
 
     if num_tokens <= (decode_num_tokens or 0):
         return  # decode-shaped autotune already covered these buckets
-    # merge-#7 B4 re-plant (entry 176/304 lineage): the fork posture is
-    # ALWAYS-RUN -- the EXTEND pass is part of boot tuning, not an opt-in
-    # (environ vestige -> _DEPRECATED_ENVS owed; B6 closeout drops the EnvBool).
+    # merge-#7 B4 re-plant (entry 176/304 lineage), CONFIRMED at merge-#8 B2:
+    # the fork posture is ALWAYS-RUN -- the EXTEND pass is part of boot tuning,
+    # not an opt-in. SGLANG_FLASHINFER_AUTOTUNE_EXTEND (environ) does NOT gate
+    # this pass; upstream revived it LIVE to gate glm5_next's model-owned
+    # prefill-autotune hook only (see the ruling in environ.py).
     if not mr.is_generation or get_disagg().disaggregation_mode == "decode":
         # A PD decode worker never runs a local prefill/extend forward; the
         # ceiling pass would tune shapes serving never dispatches.

@@ -1288,11 +1288,16 @@ class OpenAIServingResponses(OpenAIServingChat):
                 raise _MediaInputValidationError(err)
 
         is_multimodal = self.tokenizer_manager.model_config.is_multimodal
-        processed_messages = self._process_messages(
-            chat_request,
-            is_multimodal,
-            output_constrained=request.has_json_schema_constraint(),
-            answer_json_schema=request._json_schema_from_text_format(request.text),
+        # Template rendering is blocking work: the fork offloads it to the
+        # preprocess worker (preprocess_executor, entry-277 lineage).
+        processed_messages = await self._preprocess(
+            functools.partial(
+                self._process_messages,
+                chat_request,
+                is_multimodal,
+                output_constrained=request.has_json_schema_constraint(),
+                answer_json_schema=request._json_schema_from_text_format(request.text),
+            )
         )
         request._answer_or_tools_constrained = chat_request._answer_or_tools_constrained
         # ``_process_messages`` merges server defaults into the temporary Chat

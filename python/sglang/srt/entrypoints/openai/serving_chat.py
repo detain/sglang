@@ -149,6 +149,7 @@ from sglang.srt.hf_transformers.mistral_utils import (
     uses_mistral_common_image_placeholders,
 )
 from sglang.srt.managers.io_struct import GenerateReqInput
+from sglang.srt.managers.preprocess_executor import INLINE_PREPROCESS_MAX_CHARS
 from sglang.srt.managers.req_types import (
     InitialReasoningState,
     InitialReasoningStateType,
@@ -2323,6 +2324,18 @@ class OpenAIServingChat(OpenAIServingBase):
             and request.messages[-1].role == "assistant"
             and end_tok in request.continuation_prefix()
         )
+
+    def _is_cheap_to_preprocess(self, request: ChatCompletionRequest) -> bool:
+        # Plain-text conversations only: tools and content parts can render far
+        # more template output than their character count suggests.
+        if request.tools:
+            return False
+        num_chars = 0
+        for message in request.messages:
+            if not isinstance(message.content, (str, type(None))):
+                return False
+            num_chars += len(message.content or "")
+        return num_chars <= INLINE_PREPROCESS_MAX_CHARS
 
     def _validate_request(
         self,
