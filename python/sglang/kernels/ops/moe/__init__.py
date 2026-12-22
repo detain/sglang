@@ -1,16 +1,24 @@
 """Mixture-of-Experts routing / bookkeeping kernels."""
-# TODO(merge8): entry=B6 zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_kernels_ops_moe___init__.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+# MERGE-#8 B6 (marker consumed): keep-fork resolution held -- this registry
+# binds the FORK's SM120/qwen4 KernelSpec entries (nvfp4_fused_experts,
+# smallm/muse-spark/gguf arms) that upstream's register_op refactor lacks, and
+# both register_kernel+register_op exist in the adopted registry. The upstream
+# theirs-delta was FOLDED: the wrapper pair is byte-identical to upstream's,
+# and upstream's new op registrations absent here (routed_bf16_sm120,
+# mxfp4_{decode,prefill}_moe, prims_ts routes, single-CTA align,
+# megamoe_route_stage_nvfp4, tlx sort_quant) are folded at the tail below --
+# pinned by test_kernels_namespace.py::test_sm120_jit_registrations.
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Optional
 
-from sglang.kernels.registry import register_kernel
+from sglang.kernels.registry import register_kernel, register_op
 from sglang.kernels.selector import get_kernel
 from sglang.kernels.spec import (
     CUDA_ONLY,
+    CUDA_SM100_OR_SM103,
+    CUDA_SM100_PLUS,
     CapabilityRequirement,
     KernelBackend,
     KernelSpec,
@@ -480,3 +488,32 @@ for _fn in (
         )
     )
 del _fn
+
+# MERGE-#8 B6 FOLD: upstream's op registrations absent from the kept-fork
+# file above (theirs delta). Callers import these modules directly, so the
+# entries are inventory + selector metadata, pinned by the namespace test.
+for _op in ("moe.prims_ts_token_routes", "moe.expert_rmsnorm_permuted_routes"):
+    register_op(_op, KernelBackend.TRITON, CUDA_ONLY, module="prims_ts_routes")
+del _op
+register_op(
+    "moe.moe_align_single_cta", KernelBackend.JIT, CUDA_ONLY, module="moe_align"
+)
+register_op(
+    "moe.routed_bf16_sm120",
+    KernelBackend.JIT,
+    _SM120,
+)
+register_op("moe.mxfp4_decode_moe", KernelBackend.JIT, CUDA_SM100_OR_SM103)
+register_op("moe.mxfp4_prefill_moe", KernelBackend.JIT, CUDA_SM100_OR_SM103)
+register_op(
+    "moe.megamoe_route_stage_nvfp4",
+    KernelBackend.JIT,
+    CUDA_SM100_PLUS,
+    target="sglang.kernels.ops.moe.megamoe_route_stage:route_and_stage_nvfp4",
+)
+register_op(
+    "moe.tlx_moe_mxfp4_sort_quant",
+    KernelBackend.TLX,
+    _HIP,
+    target="sglang.kernels.ops.moe.tlx:moe_mxfp4_sort_quant",
+)

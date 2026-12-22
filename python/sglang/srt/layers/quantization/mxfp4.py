@@ -947,7 +947,12 @@ class Mxfp4MoEMethod(FusedMoEMethodBase):
             ):
 
                 def _transform(s_u8: torch.Tensor, k: int = weight.shape[2] * 2):
-                    from deep_gemm import transform_sf_into_required_layout
+                    # MERGE-#8 B6 re-plant (MANIFEST row had no marker): the
+                    # fork's guarded wrapper import (entry-296 family) — raw
+                    # deep_gemm is absent on CPU seats, the wrapper shims.
+                    from sglang.srt.layers.deep_gemm_wrapper import (
+                        transform_sf_into_required_layout,
+                    )
 
                     f32 = s_u8.view(torch.float8_e8m0fnu).to(torch.float32)
                     kw = dict(mn=s_u8.shape[1], k=k, recipe=(1, 32))

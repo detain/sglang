@@ -971,7 +971,14 @@ def build_mega_moe_experts_weights(experts) -> None:
         build_sm90_mxfp4_mega_moe_experts_weights(experts)
         return
 
-    from deep_gemm import transform_sf_into_required_layout
+    # MERGE-#8 B6 re-plant (MANIFEST row had no marker): Entry-296 adaptation,
+    # re-planted: the guarded wrapper, not raw deep_gemm -- this module is
+    # importable on seats without the wheel (the CPU test surface), and the
+    # wrapper shims the layout transform when absent. (The fork left the
+    # sibling _transform_mega_moe_shared_sf import raw; held that way here.)
+    from sglang.srt.layers.deep_gemm_wrapper import (
+        transform_sf_into_required_layout,
+    )
 
     w13_sf_fp32 = _mega_moe_sf_as_fp32(experts.w13_weight_scale_inv.data)
     w2 = experts.w2_weight.data

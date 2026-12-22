@@ -11,6 +11,12 @@ Everything else goes to cuDNN SDPA. Each distinct sequence length compiles once
 (about 10 s); later calls with the same shape reuse the compiled kernel. The FP8 and
 output buffers are allocated per call and belong to the caller.
 
+``--attention-backend-config`` keys: ``bf16_layers`` lists exact attention-layer
+prefixes (e.g. ``blocks.45.attn``) that run cuDNN BF16 instead, for heads whose peaked
+scores per-head E4M3 Q/K cannot represent; ``min_seq_len`` sends shorter sequences to
+cuDNN BF16 as well. For MiniMax-H3 keep ``blocks.1.attn``, ``blocks.45.attn``,
+``blocks.48.attn`` and ``blocks.49.attn`` in BF16.
+
 Under Ulysses the input exchange carries these E4M3 operands instead of BF16 (half
 the bytes, the same output): each rank folds its sequence shard into the per-head
 maximums, the group all-reduces them, and each rank quantizes its shard with the

@@ -1,7 +1,7 @@
 """Unit tests for the DeepGEMM MegaMoE interface."""
-# TODO(merge8): entry=B6 zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~57 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
-#   /tmp/opencode/merge8-dossier/replant/test_registered_unit_layers_moe_test_mega_moe_deepgemm_api.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+# MERGE-#8 B6 (marker consumed): take-upstream adopted the file; the fork's
+# MERGE-#7 re-home test was missing (deep_gemm_wrapper import auto-rode) and
+# is re-planted verbatim; CPU seats skip honestly per the skipUnless.
 
 import sys
 import unittest
@@ -88,6 +88,63 @@ class TestDeepGemmMegaMoeApi(CustomTestCase):
         self.assertEqual(deep_gemm.get_num_sms(), 132)
         self.assertEqual(deep_gemm.set_num_sms.call_args_list, [call(130), call(132)])
         self.assertEqual(mega_moe._MEGA_MOE_SYMM_BUFFER, {})
+
+    # MERGE-#8 B6 RE-PLANT (take-upstream had dropped this MERGE-#7 re-home):
+    # MERGE-#7 re-home (entry=314 zone=b2 marker, consumed here; B5-C7's mxfp4
+    # ruling is authority: transform_sf_into_required_layout lives on the
+    # fork-owned deep_gemm_wrapper -- #39684's from_blob ownership guard is the
+    # reason the direct deep_gemm import is NOT the seam). The wrapper
+    # re-exports the name only under an ENABLE_JIT_DEEPGEMM config
+    # (entrypoint.py guards the def), so CPU seats take the fork's documented
+    # honest skip -- the pre-merge 1F env class -- instead of a false green.
+    @unittest.skipUnless(
+        hasattr(deep_gemm_wrapper, "transform_sf_into_required_layout"),
+        "mxfp4.process_weights_after_loading imports the layout transform "
+        "through the deep_gemm_wrapper, which re-exports the name only under "
+        "an enabled JIT-deep_gemm configuration; CPU seats (the pre-merge "
+        "documented 1F env class) skip honestly instead.",
+    )
+    def test_mxf4_weight_transform_uses_matching_mma_type(self):
+        from sglang.srt.layers.quantization.mxfp4 import Mxfp4MoEMethod
+
+        deep_gemm = ModuleType("deep_gemm")
+        deep_gemm.transform_sf_into_required_layout = MagicMock(
+            side_effect=lambda _sf, mn, k, recipe, num_groups, disable_ue8m0_cast: (
+                torch.zeros((num_groups, mn, max(1, k // 32)), dtype=torch.int32)
+            )
+        )
+        deep_gemm.transform_weights_for_mega_moe = MagicMock(
+            side_effect=lambda l1, l2, **_kwargs: (l1, l2)
+        )
+        method = object.__new__(Mxfp4MoEMethod)
+        method.use_marlin = False
+        method.use_deep_gemm = False
+        method.use_mega_moe = True
+        layer = SimpleNamespace(
+            w13_weight=torch.nn.Parameter(
+                torch.zeros((1, 32, 16), dtype=torch.uint8), requires_grad=False
+            ),
+            w13_weight_scale=torch.nn.Parameter(
+                torch.zeros((1, 32, 1), dtype=torch.uint8), requires_grad=False
+            ),
+            w2_weight=torch.nn.Parameter(
+                torch.zeros((1, 32, 16), dtype=torch.uint8), requires_grad=False
+            ),
+            w2_weight_scale=torch.nn.Parameter(
+                torch.zeros((1, 32, 1), dtype=torch.uint8), requires_grad=False
+            ),
+        )
+
+        with (
+            patch.dict(sys.modules, {"deep_gemm": deep_gemm}),
+            patch.object(mega_moe, "_mega_moe_mma_type", return_value="mxf4xmxf4"),
+            # Toy shapes.
+            patch.object(mega_moe, "check_mega_moe_shapes"),
+        ):
+            method.process_weights_after_loading(layer)
+
+        call = deep_gemm.transform_weights_for_mega_moe.call_args
+        self.assertEqual(call.kwargs.get("mma_type"), "mxf4xmxf4")
 
     def test_hopper_mxfp4_uses_matching_buffer_and_relocatable_scales(self):
         with get_context().override_server_args(model_path="dummy"):

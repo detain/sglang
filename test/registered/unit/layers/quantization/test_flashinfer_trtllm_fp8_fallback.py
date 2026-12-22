@@ -17,9 +17,11 @@ So the fallback must key on output dtype and K (>= 256), independent of any
 ``format_ue8m0`` scale attribute. These tests pin that exactly, mocking the
 backend selector and the two GEMM implementations so they run on CPU CI.
 """
-# TODO(merge8): entry=B6 zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~64 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
-#   /tmp/opencode/merge8-dossier/replant/test_registered_unit_layers_quantization_test_flashinfer_trtllm_fp8_fallback.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+# MERGE-#8 B6 (marker consumed): take-upstream adopted the file's structure;
+# the fork's ~64-line delta was re-verified against the dossier ours-dropped
+# artifact -- the extra imports rode the auto-merge; the re-homed
+# TestBlockSizeDispatch suite (merge-#6 B2, SM120-FP8-KV fail-loud entry-313
+# fold) is re-planted verbatim at the tail. est_time stayed at upstream's 13.
 
 from sglang.test.ci.ci_register import register_cpu_ci
 
@@ -175,6 +177,62 @@ class TestFlashinferPrequantizedInput(CustomTestCase):
     def test_rejects_scales_of_the_wrong_shape(self):
         with self.assertRaises(AssertionError):
             self._invoke("cutlass", 512, torch.zeros((M, 3), dtype=torch.float32))
+
+
+# MERGE-#8 B6 RE-PLANT (take-upstream had dropped this re-home):
+# Re-homed (merge-#6 B2, SM120-FP8-KV fail-loud entry-313 fold): the fork's
+# dispatch-contract suite that the take-upstream resolution dropped.
+class TestBlockSizeDispatch(CustomTestCase):
+    """Non-128-wide K blocks dispatch to Triton regardless of --fp8-gemm-backend;
+    128-wide blocks keep the backend choice."""
+
+    def test_128_wide_k_blocks_keep_the_backend_choice(self):
+        for name in ("triton", "deep_gemm"):
+            with (
+                self.subTest(backend=name),
+                patch.object(
+                    fp8_utils, "FP8_GEMM_RUNNER_BACKEND", Fp8GemmRunnerBackend(name)
+                ),
+            ):
+                if name == "deep_gemm" and not deep_gemm_wrapper.ENABLE_JIT_DEEPGEMM:
+                    # "Keep the backend choice" only means something when the
+                    # backend exists. This file is a register_cpu_ci test, and on
+                    # a device-less runner _compute_enable_deep_gemm() returns
+                    # False (get_device_sm() == 0 < 90), so the dispatcher's real
+                    # contract here is to refuse the request loudly rather than
+                    # quietly run Triton -- pin that instead of asserting a
+                    # selection this lane cannot make.
+                    with self.assertRaisesRegex(RuntimeError, "DeepGEMM"):
+                        dispatch_w8a8_block_fp8_linear()
+                    continue
+                default = dispatch_w8a8_block_fp8_linear()
+                self.assertIs(dispatch_w8a8_block_fp8_linear([128, 128]), default)
+                self.assertIs(dispatch_w8a8_block_fp8_linear([1, 128]), default)
+                fn = dispatch_w8a8_block_fp8_linear([32, 32], act_scale_ue8m0=True)
+                self.assertIsInstance(fn, functools.partial)
+                self.assertIs(fn.func, triton_w8a8_block_fp8_linear)
+                self.assertEqual(fn.keywords, {"act_scale_ue8m0": True})
+
+    def test_method_dispatches_on_the_effective_block_size(self):
+        # An MXFP8 checkpoint converted to block-fp8 at load time is a [128, 128]
+        # weight; dispatching on the pre-conversion [1, 32] would pick Triton.
+        with (
+            patch.object(
+                fp8_utils, "FP8_GEMM_RUNNER_BACKEND", Fp8GemmRunnerBackend.TRITON
+            ),
+            patch.object(fp8, "_mxfp8_to_block_fp8_required", True),
+        ):
+            method = Fp8LinearMethod(
+                Fp8Config(
+                    is_checkpoint_fp8_serialized=True,
+                    use_mxfp8=True,
+                    weight_block_size=[1, 32],
+                    scale_fmt="ue8m0",
+                )
+            )
+            self.assertTrue(method.convert_mxfp8_to_block)
+            self.assertIs(method.w8a8_block_fp8_linear, triton_w8a8_block_fp8_linear)
+            self.assertFalse(method.block_fp8_as_mxfp8)
 
 
 if __name__ == "__main__":

@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 # Adapted from https://github.com/vllm-project/vllm/blob/v0.6.4.post1/vllm/model_executor/layers/quantization/fp8.py
-# TODO(merge8): entry=B6 zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~63 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_srt_layers_quantization_fp8.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+# MERGE-#8 B6 (marker consumed): take-upstream resolved this file; the fork's
+# 56-line SM120 delta (b12x MXFP8 dense route: K%128 stay-on-Triton guard,
+# 128x4-swizzled scale prep + apply arm, cutedsl 4096-token prefill-autotune
+# floor; b12x_w4a16 MoE triton-fallback arms) was re-verified against the
+# dossier ours-dropped artifact -- everything but the two MoE runner arms
+# auto-merged; they are re-planted below in Fp8MoEMethod.
 
 from __future__ import annotations
 
@@ -3702,6 +3705,10 @@ class Fp8MoEMethod(FusedMoEMethodBase):
         if (
             moe_runner_backend.is_flashinfer_cutlass()
             or moe_runner_backend.is_flashinfer_cutedsl()
+            # Fork route (SM120): b12x_w4a16 gets pinned globally for NVFP4
+            # experts on sm120 like the other two runners but has no fp8 MoE
+            # path, so this layer's fp8 experts must run on triton.
+            or moe_runner_backend.is_flashinfer_b12x_w4a16()
             or (moe_runner_backend.is_marlin() and not self.is_fp4_expert)
         ):
             # These runners have no fp8 MoE path but can be pinned globally for FP4
@@ -3739,6 +3746,7 @@ class Fp8MoEMethod(FusedMoEMethodBase):
         if (
             configured_backend.is_flashinfer_cutlass()
             or configured_backend.is_flashinfer_cutedsl()
+            or configured_backend.is_flashinfer_b12x_w4a16()
             or (configured_backend.is_marlin() and not self.is_fp4_expert)
         ):
             logger.info(

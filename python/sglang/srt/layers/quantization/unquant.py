@@ -1109,12 +1109,28 @@ class _UnquantizedWeightMixin:
         params_dtype: torch.dtype,
         **extra_weight_attrs,
     ):
-        weight = Parameter(
-            torch.empty(
+        # MERGE-#8 B6 re-plant: entry-178's OOM-retry construction (fork line
+        # dropped silently by merge-#8's take-theirs + upstream's move of this
+        # body into the shared mixin; MANIFEST row carried no marker).
+        try:
+            data = torch.empty(
                 sum(output_partition_sizes),
                 input_size_per_partition,
                 dtype=params_dtype,
-            ),
+            )
+        except torch.OutOfMemoryError:
+            import gc
+
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+            data = torch.empty(
+                sum(output_partition_sizes),
+                input_size_per_partition,
+                dtype=params_dtype,
+            )
+        weight = Parameter(
+            data,
             requires_grad=False,
         )
         set_weight_attrs(weight, {"input_dim": 1, "output_dim": 0})
