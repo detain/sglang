@@ -129,15 +129,25 @@ def _resolve_speculative_algorithm_alias(
                     **{"revision": speculative_draft_model_revision, **kwargs},
                 )
             except Exception as e:
-                # TODO(merge8): entry=B5 (spec-decode boot class). merge-#8's
-                #   take-theirs here dropped the FORK's try/except guard: speculators-
-                #   style draft configs (e.g. DFLASH's DFlashSpeculatorConfig) carry no
-                #   model_type key, so the generic AutoConfig path in get_config raises.
-                #   Such a draft is never Gemma4, so a parse failure simply means "not a
-                #   Gemma4 draft" and resolution proceeds; cfg=None is absorbed by the
-                #   getattr(cfg, "architectures", None) below. This re-plants the guard
-                #   around upstream's new allow_legacy_dspine plumbing. B5: confirm
-                #   upstream's model_config_parser path cannot reintroduce the crash.
+                # FORK GUARD (merge-#8 B5 CONFIRMED): speculators-style draft
+                #   configs (e.g. DFLASH's DFlashSpeculatorConfig) carry no
+                #   model_type key, so the generic AutoConfig path in get_config
+                #   raises. Such a draft is never Gemma4, so a parse failure
+                #   simply means "not a Gemma4 draft" and resolution proceeds;
+                #   cfg=None is absorbed by the getattr(cfg, "architectures",
+                #   None) below. B5 VERDICT on the model_config_parser
+                #   interplay: the fork's HfModelConfigParser.parse already
+                #   absorbs a model_type-less ValueError into a bare
+                #   PretrainedConfig built from the raw config.json
+                #   (hf_transformers/config.py, MERGE-7 CASCADE region), so the
+                #   three post-resolution callers that pass
+                #   allow_legacy_dspine=cfg._allow_legacy_dspine
+                #   (here _load_draft_hf_config, muse_spark_hook:147,
+                #   boundary_reduction:105) CANNOT reintroduce the crash; the
+                #   field (fields/spec.py:287, resolvable no-CLI) is declared
+                #   for DSPINE by handle_speculative_decoding and rides
+                #   unchanged. This guard stays for drafts without a readable
+                #   config.json at all, where the parser re-raises.
                 logger.info(
                     "Could not parse draft config at %s for Gemma4-draft detection "
                     "(expected for speculators-style drafts without model_type); "
@@ -1866,8 +1876,15 @@ def _handle_eagle_family(server_args: ServerArgs) -> None:
     if cfg.speculative_eagle_topk > 1 and getattr(
         model_config_of(server_args).hf_config, "dsa_draft_attends_to_own_chain", False
     ):
+        # merge-#8 B5 SILENT-DAMAGE FIX: the FORK's region (a6acbb9ad9:1502)
+        # lost the `raise ValueError(` line, leaving the message as an inert
+        # string constant — the gate never fired. Upstream f044fe7574 keeps it
+        # correct; restored (fail-loud law, entry-324 class — booted 12 days
+        # silently inert because qwen4 configs lack the dsa_draft attr).
+        raise ValueError(
             "DSA draft attention to its own chain requires "
             "--speculative-eagle-topk 1; tree drafting is not supported."
+        )
 
     if "trtllm_mha" in attention_backends_of(resolved_view(server_args)):
         if cfg.speculative_eagle_topk > 1:
