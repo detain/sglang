@@ -1,6 +1,3 @@
-# TODO(merge8): entry=B3 zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_srt_mem_cache_hybrid_cache_hybrid_cache_controller.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 from __future__ import annotations
 
 import json
@@ -2014,6 +2011,9 @@ class HybridCacheController(BaseHiCacheController):
                 for pages, common in enumerate(reduced[1 + len(pools) :])
                 if common
             ]
+        # After the reduce and outside the query's guard, so a failed build
+        # never turns this hit into a miss on any rank.
+        _build_kv_event_metadata(operation, storage_hit_count // self.page_size)
         return storage_hit_count
 
     def _trailing_endpoint_tokens(

@@ -123,6 +123,8 @@ class InsertParams:
     # request's own frontier. Cleanup then clears the request's checkpoint
     # (`mamba_last_track_seqlen`), as it does after a publication.
     mamba_checkpoint_dropped: bool = False
+    # Preserve an existing legal prompt/request checkpoint when thinning L3.
+    mamba_storage_prompt_boundary: bool = False
 
     # DSV4 NPU C128 sidecar pages, one page id per physical C128 page group.
     c128_value: Optional[torch.Tensor] = None

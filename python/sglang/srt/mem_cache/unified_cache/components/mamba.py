@@ -1,6 +1,3 @@
-# TODO(merge8): entry=B3 zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_srt_mem_cache_unified_cache_components_mamba.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 from __future__ import annotations
 
 import logging
@@ -1216,6 +1213,7 @@ class MambaComponent(TreeComponent):
                     new_slot = self._try_alloc_mamba_slot(req)
                     if new_slot is None:
                         self._record_skipped_checkpoint(req)
+                        insert_params.mamba_checkpoint_dropped = True
                         return 0
                     storage, sub_pool = self._state()
                     src_active = storage.donate_tracking_slot(sub_pool, req, new_slot)
@@ -1229,6 +1227,7 @@ class MambaComponent(TreeComponent):
                 new_slot = self._try_alloc_mamba_slot(req)
                 if new_slot is None:
                     self._record_skipped_checkpoint(req)
+                    insert_params.mamba_checkpoint_dropped = True
                     return 0
                 storage, sub_pool = self._state()
                 mamba_value_donated = storage.donate_tracking_slot(
@@ -1238,6 +1237,7 @@ class MambaComponent(TreeComponent):
                 mamba_value_donated = self._try_alloc_mamba_slot(req)
                 if mamba_value_donated is None:
                     self._record_skipped_checkpoint(req)
+                    insert_params.mamba_checkpoint_dropped = True
                     return 0
                 # merge-#6 B3 (stack entry 311): the fork's region@982
                 # (`mamba_value_donated = new_slot`) is this same fresh slot in

@@ -80,6 +80,11 @@ class MambaPoolHost(HostKVCache):
     # skip __init__, still read an empty pair rather than raising.
     slot_state_device_tensors: tuple = ()
     slot_state_buffers: tuple = ()
+    # Per-slot record of the token position where the checkpoint stored in that
+    # host slot was taken (-1 = unknown). Written by the HiCache backup/prefetch
+    # commit hooks and read by the load-back fencing check (issue #39830); the
+    # whole-page L3 payload is deliberately unchanged.
+    ckpt_pos_buffer = None
     # Per side state: its device pointer for the Mamba transfer kernel, or None (blocking copy).
     slot_state_device_ptrs: tuple = ()
 
@@ -219,6 +224,11 @@ class MambaPoolHost(HostKVCache):
         ]
 
         self.kv_buffer = self.init_kv_buffer()
+        # 8 bytes per slot: the token position each host checkpoint was taken
+        # at, for the #39830 restore fencing check. -1 = unknown.
+        self.ckpt_pos_buffer = torch.full(
+            (self.size,), -1, dtype=torch.int64, device=self.device
+        )
         self._init_slot_state_device_ptrs()
         self._init_write_back_staging_buffers()
         self.lock = threading.RLock()

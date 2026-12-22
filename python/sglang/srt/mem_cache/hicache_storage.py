@@ -1,6 +1,3 @@
-# TODO(merge8): entry=B3 zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_srt_mem_cache_hicache_storage.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 from __future__ import annotations
 
 import logging
@@ -1351,9 +1348,10 @@ class HiCacheFile(HiCacheStorage):
             target_location, memory_format=torch.contiguous_format
         )
         # Unified pages are KV-only (sidecars raise at registration), so every
-        # chunk miss names the kv pool.
+        # chunk miss names the kv pool; upstream's pool_name still routes the
+        # chunk slicing plan.
         pool = self._component_of(key)
-        for suffixed, chunk in self._page_chunks(key, scratch):
+        for suffixed, chunk in self._page_chunks(key, scratch, pool_name):
             try:
                 if self._get_file(suffixed, chunk) is None:
                     return None
@@ -1457,7 +1455,7 @@ class HiCacheFile(HiCacheStorage):
                 self._get_suffixed_key(key), value, self._component_of(key)
             )
         component = self._component_of(key)
-        for suffixed, chunk in self._page_chunks(key, value):
+        for suffixed, chunk in self._page_chunks(key, value, pool_name):
             if not self._set_file(suffixed, chunk, component):
                 return False
         # A small LRU cap may have evicted an earlier chunk while publishing
@@ -1674,7 +1672,12 @@ class HiCacheFile(HiCacheStorage):
         """
         storage_key = self._log_key(pool_name, key)
         try:
-            data_page = self.get(storage_key, host_pool.get_dummy_flat_data_page())
+            if self._unified_pool_plans is not None:
+                data_page = self._get_page(
+                    key, host_pool.get_dummy_flat_data_page(), pool_name
+                )
+            else:
+                data_page = self.get(storage_key, host_pool.get_dummy_flat_data_page())
             if data_page is None:
                 return False
             host_pool.set_from_flat_data_page(page_offset, data_page)
@@ -1693,6 +1696,8 @@ class HiCacheFile(HiCacheStorage):
         except (OSError, ValueError, RuntimeError):
             self._report_bad_page("write", storage_key)
             return False
+        if self._unified_pool_plans is not None:
+            return self._set_page(key, data_page, pool_name)
         return self.set(storage_key, data_page)
 
     def _safe_page_op(self, op_fn, pool_name: str, key: str, host_pool, offset):

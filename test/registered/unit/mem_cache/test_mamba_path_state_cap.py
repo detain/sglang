@@ -1,7 +1,4 @@
 """CPU-only unit tests for the per-path Mamba checkpoint cap."""
-# TODO(merge8): entry=B3 zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~71 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
-#   /tmp/opencode/merge8-dossier/replant/test_registered_unit_mem_cache_test_mamba_path_state_cap.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 
 from sglang.test.ci.ci_register import (
     register_amd_ci,

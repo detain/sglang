@@ -1,7 +1,4 @@
 """Staged L3 prefetch lifecycle through the buffer pipeline; no GPU kernels."""
-# TODO(merge8): entry=B3 zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
-#   /tmp/opencode/merge8-dossier/replant/test_registered_unit_mem_cache_test_storage_prefetch_lifecycle.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 
 import tempfile
 import threading
@@ -39,6 +36,10 @@ from sglang.srt.mem_cache.unified_radix_cache import (
     _OngoingPrefetch,
 )
 from sglang.srt.mem_cache.utils import get_hash_str
+from sglang.srt.multimodal.cache.prefix_identity import (
+    MediaCacheSpan,
+    MediaPrefixIdentity,
+)
 from sglang.srt.observability.req_time_stats import SchedulerReqTimeStats
 from sglang.test.ci.ci_register import register_cpu_ci
 from sglang.test.test_utils import CustomTestCase
@@ -1263,15 +1264,16 @@ class TestStoragePrefetchDeadlineAnchor(CustomTestCase):
                 self.assertFalse(poll(101.5))
                 self.assertTrue(poll(102.1))
                 self.assertTrue(cache._storage_prefetch_wait[_REQ].expired)
-                # Post-merge req_time_stats restructure: the scheduler-side
-                # export moved to to_output_time_stats() (None when metrics
-                # are off), carrying the same storage_prefetch_wait episode sum.
+                # Post-merge-#8 req_time_stats restructure: to_output_time_stats()
+                # always exports (the merged output_streamer reads .to_meta_info()
+                # unconditionally), but with metrics off no wait episode is
+                # accumulated, so storage_prefetch_wait stays None.
                 out = stats.to_output_time_stats()
+                self.assertIsNotNone(out)
                 if enable_metrics:
-                    self.assertIsNotNone(out)
                     self.assertAlmostEqual(out.storage_prefetch_wait, 1.6)
                 else:
-                    self.assertIsNone(out)
+                    self.assertIsNone(out.storage_prefetch_wait)
 
 
 if __name__ == "__main__":

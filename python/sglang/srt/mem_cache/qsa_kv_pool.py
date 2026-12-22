@@ -4,9 +4,6 @@
 index-key/RoPE ring and the paged compressed-K cache on top of the hybrid
 full/linear KV pool.
 """
-# TODO(merge8): entry=B3 zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_srt_mem_cache_qsa_kv_pool.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 
 from __future__ import annotations
 
@@ -315,6 +312,11 @@ class QSACompressedBlockSharding:
         return owner_mask, safe_local_blocks
 
 
+def qsa_pending_ring_size(compress_ratio: int, max_rows_per_request: int = 1) -> int:
+    span = int(compress_ratio) + max(int(max_rows_per_request), 1) - 1
+    return 1 << (span - 1).bit_length()
+
+
 class QSATokenToKVPool(HybridLinearKVPool):
     """Hybrid KV pool with the minimal BF16 state required by simple QSA."""
 
@@ -523,6 +525,15 @@ class QSATokenToKVPool(HybridLinearKVPool):
         self.qsa_num_groups = int(qsa_num_groups)
         ring_slots = (
             self.qsa_num_request_slots * self.qsa_compress_ratio * self.qsa_num_groups
+        )
+
+        # Upstream #55678: the extend-dump modulo (a >=ratio power of two),
+        # clamped to the ratio*qsa_num_groups stride so the inert [0, ring_size)
+        # head never leaves the owning request's rows. The physical stride stays
+        # ratio*num_groups (see _qsa_ring_rows / pending_ring_slot).
+        self.qsa_ring_size = min(
+            qsa_pending_ring_size(self.qsa_compress_ratio, qsa_max_rows_per_request),
+            self.qsa_compress_ratio * self.qsa_num_groups,
         )
         self.qsa_compressed_sharding = None
         if cache_sharding_runtime.enabled:

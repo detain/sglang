@@ -90,6 +90,11 @@ class TestMambaSpeculativeBudget(CustomTestCase):
         planner.is_hybrid_swa = False
         planner.is_draft_worker = False
         planner.spec_algorithm = SpeculativeAlgorithm.EAGLE
+        # slots=True dataclass: _handle_max_mamba_cache's new
+        # post-capture-mamba arm (#46970x-era, merged #8) reads this, and the
+        # __new__ stub skips __init__, so mirror the field default here
+        # (merge-#6 B3 stub discipline, entries 311/325).
+        planner.post_capture_mamba_active = False
         return planner
 
     def test_automatic_speculative_limit_leaves_the_kv_memory_budget(self):

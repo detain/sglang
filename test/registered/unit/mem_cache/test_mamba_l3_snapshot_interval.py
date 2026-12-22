@@ -320,6 +320,9 @@ def test_prepare_labels_prompt_and_request_endpoints(finished, length, expected)
     req = SimpleNamespace(
         origin_input_ids=list(range(8)),
         kv=SimpleNamespace(mamba_last_track_seqlen=None),
+        # Match the real Req contract the merged consumer reads: a non-bidir
+        # request (bidir_prefix_len=-1, the Req.__init__ default, req.py).
+        bidir_prefix_len=-1,
     )
     params = InsertParams()
     assert component.prepare_for_caching_req(req, params, length, finished) == 0

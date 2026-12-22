@@ -49,7 +49,12 @@ def profile(
     configurator.gpu_id = 0
     configurator.mambaish_config = None
     configurator.post_capture_kv_active = False
-    configurator.model_config = SimpleNamespace(is_multimodal=True)
+    configurator.model_config = SimpleNamespace(
+        is_multimodal=True,
+        # parse_qsa_profile reads model_config.hf_config (None => not a QSA
+        # model, so the graph-private-pool reservation is skipped).
+        hf_config=None,
+    )
     schedule = SimpleNamespace(
         mem_fraction_static=mem_fraction_static, prefill_max_requests=None
     )

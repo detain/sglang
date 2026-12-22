@@ -1,10 +1,9 @@
-# TODO(merge8): entry=B3 zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~219 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
-#   /tmp/opencode/merge8-dossier/replant/test_registered_unit_mem_cache_unified_radix_cache_test_unified_radix_cache_hicache.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 import unittest
 from array import array
 from dataclasses import replace
 from unittest import mock
+
+import torch
 
 from sglang.srt.environ import envs
 from sglang.srt.mem_cache.base_prefix_cache import (
@@ -22,8 +21,6 @@ from sglang.srt.mem_cache.unified_cache.cache_action import (
     BackupKV,
 )
 from sglang.srt.mem_cache.unified_cache.component_type import ComponentType
-from sglang.srt.mem_cache.unified_radix_cache import UnifiedRadixCache
-from sglang.srt.server_args import ServerArgs, set_global_server_args_for_scheduler
 from sglang.test.ci.ci_register import register_amd_ci, register_cuda_ci
 from sglang.test.test_utils import CustomTestCase
 from sglang.test.kits.unified_radix_cache.config import (
@@ -56,7 +53,6 @@ from sglang.test.kits.unified_radix_cache.hicache import (
     UnifiedRadixCacheHiCacheFixtures,
 )
 from sglang.test.mem_cache_utils import finish_req
-from sglang.test.test_utils import CustomTestCase
 
 register_cuda_ci(est_time=12, stage="base-b", runner_config="1-gpu-small")
 register_amd_ci(est_time=12, suite="base-b-test-1-gpu-small-amd")
@@ -1523,9 +1519,15 @@ class UnifiedRadixCacheHiCacheSuite(UnifiedRadixCacheHiCacheFixtures):
         self.assertFalse(cache.tree_core.is_backuped(d))
 
 
-class TestUnifiedRadixCacheBatchedWriteThrough(CustomTestCase):
+class TestHiCacheBatchedWriteThroughForkGate(CustomTestCase):
     """Write-through backups queued (locked) at insert time and backed up merged
-    by flush_pending_backups when SGLANG_ENABLE_HICACHE_BATCHED_BACKUP is set."""
+    by flush_pending_backups when SGLANG_ENABLE_HICACHE_BATCHED_BACKUP is set.
+
+    Re-planted fork class (merge-#8 B3): the fork's env-gated batched-write-through
+    path shares its upstream name TestUnifiedRadixCacheBatchedWriteThrough, whose
+    always-batched suite also lands in this file; disambiguated so neither shadows
+    the other and BOTH feature suites run (the upstream class carries the new
+    kv_sharded owner-cycle test that exercises the rotation fold)."""
 
     cfg = CacheConfig(page_size=2, kv_size=64, max_context_len=64)
     swa_cfg = CacheConfig(
