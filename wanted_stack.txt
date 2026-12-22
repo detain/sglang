@@ -54,7 +54,23 @@
 #    docs-wave law it is MARKED HERE, NOT SILENTLY OPENED as an S-section.
 #    Related operator-call candidates filed the same way this wave:
 #    S-WHEEL-OWE-FA3 (at S-FI073-ADOPT's close) and S-VENV-WHEELS (at
-#    S-BLAKE3's dead-note).]
+#    S-BLAKE3's dead-note).
+#    [12-22 MERGE-#8 ERA-CLOSE FILL: ** S-MERGE5-DIFFUSION-RESIDUE CLOSED ** --
+#    B6 zeroed the 12 legacy markers at merge-#8 (all 12 dispositioned with
+#    two-sided re-analysis + recovered fork-side content; grep TODO(merge5) == 0
+#    tree-wide from 1db3a7209f, re-verified at ba9855d557 AND at this docs land;
+#    full ledger stack.txt entry 341-B6 + /tmp/opencode/merge8-waves/B6/
+#    B6-DISPOSITION.tsv -- the census surprise the rider existed to prevent is
+#    PAID OFF: merge-#8's close starts marker-free). ** S-VENV-WHEELS
+#    CLOSED-IN-.VENV8 ** -- meteorjson 3.13.0 / sgl-fa3 0.1.0.post1 / sgl-deepseek-
+#    recipe 0.2.3 / diffusers 0.37.0 / cache_dit 1.5.1 / imageio / opencv-python-
+#    headless 4.10.0.84 are ALL INSTALLED in the work venv (manifest-table.md +
+#    closeout appendix venv8-manifest-table.txt); the PROD half of the owe
+#    transferred wholesale to ** S-FI078-CUTOVER ** below (prod .venv STILL
+#    0.7.3-era + meteorjson-less; the import-smoke 3/18 ENV class of the Dec-3
+#    outside-activity era is the same wheel family this closes by construction).
+#    ** S-WHEEL-OWE-FA3 CLOSES AT CUTOVER ** -- sgl-fa3/recipe present in .venv8;
+#    prod owes both + meteorjson until the window; NOT re-tracked separately.]
 #
 # State tags: TODO | IN-WT(port-<NAME>) | LANDED(entry-XXX @sha) | BLOCKED(why)
 #
@@ -1201,6 +1217,20 @@
 #         detector tests stay ENV-class RED until installed, entry-310 precedent;
 #         kernels 0.14.1 IS present, the flash-attn3 registry reachability
 #         UNVERIFIED, b6 marker) **.]
+#         [12-22 RETIRED-BY-REPLACEMENT-ADOPTION: the 0.7.3 ADOPTION this line records is
+#         now ITSELF superseded -- operator decision 2026-12-21 adopted upstream's
+#         ** flashinfer 0.7.8 / sglang-kernel 0.4.12 / torch 2.15.0+cu134 + the
+#         pytorch-cu134 uv routing ** at W0's 674d08e5fe (stack.txt entry 340; the same
+#         wheel-first-then-pin law, discharged in .venv8 BEFORE the pins moved). The
+#         0.7.3-era watch lines above (#54389 PIN-LAW-FLAG -- never split wheel/pin -- and
+#         the 0.7.3-vs-window tension notes) RETIRE WITH THE ADOPTION: the tree now
+#         MATCHES upstream's pins and the rule generalized (228/323/327: ONE decision,
+#         wheel+tree together, every era). The S-WHEEL-OWE-FA3 candidate above is
+#         ABSORBED into ** S-FI078-CUTOVER ** below (the prod install carries sgl-fa3 +
+#         recipe + meteorjson by construction -- already true in .venv8; the detector
+#         tests stay ENV-class RED on the PROD venv until then, entry-310 precedent).
+#         This line stays readable as the 0.7.3-era record; S-36043-BENCH retired the
+#         same day (sweep PERMANENT-LOCAL verdict -- stack WATCH 12-22 block).]
 # S-REPLANT6  (STACK-OWNED queue pointer -- added 2026-11-10) -- TODO: the
 #         MERGE #6 re-plant queue, merge-#5 shape: 125 TODO(merge6) markers
 #         (b1 12 / b2 23 / b3 18 / b4 39 / b5 17 / b6 16) mapped to the
@@ -1211,6 +1241,79 @@
 #         source). RULE: diff ours-dropped against the taken code and
 #         ** ADOPT-UPSTREAM-WHERE-EQUIVALENT ** (dual-implementation note,
 #         stack.txt entry 323). State: TODO(re-plant era OPEN)
+#         [12-22 SPENT: merge-#7 AND merge-#8 both re-plant-closed; the pointer's
+#         shape (marker entry= fields + MANIFEST.tsv) was RE-USED this era
+#         (/tmp/opencode/merge8-dossier/MANIFEST.tsv, 62 markers -> 0). Kept as
+#         the idiom reference for merge-#9.]
+#
+# --- MERGE-#8 ERA QUEUE (opened 2026-12-22 by the era docs wave; era record
+#     stack.txt entries 339-344; everything below is OPERATOR-LANE or
+#     WINDOW-GATED -- no CPU-seat work remains owed on the era chain)
+# S-FI078-CUTOVER  (ENV + tree, OPERATOR BOTH-ARMS-DOWN WINDOW -- added 12-22) --
+#         the prod adoption of the era-proven trio, per /tmp/opencode/merge8-
+#         wheel/prod-cutover-recipe.md (the recipe of record; manifest-table.md
+#         is the 24-row diff; prod-venv-freeze-ROLLBACK.txt the snapshot):
+#         (1) STOP the arms per operator choice (9b2/9d2 + router; nginx as the
+#             public edge -- the fleet is LIVE on a6acbb9ad9+FI-0.7.3 since
+#             Dec-9; nothing moves until it is deliberately stopped);
+#         (2) VIRTUAL_ENV=/home/my/sglang/.venv uv pip install -e 'python'
+#             --extra-index-url https://download.pytorch.org/whl/cu134
+#             --index-strategy unsafe-best-match   -- reproduces FI 0.7.8 /
+#             sgl-kernel 0.4.12 / torch 2.15.0+cu134 (+audio 2.11.1/vision
+#             0.29.2/triton 3.9.0) + meteorjson 3.13.0 + sgl-fa3 + recipe
+#             [CLOSES S-WHEEL-OWE-FA3 + the entry-339 boot-BLOCKER]; verify
+#             import line -> "0.7.8 0.4.12 2.15.0+cu134"; do NOT add
+#             flashinfer-cubin/jit-cache (not on PyPI at 0.7.8; Docker-only
+#             acceleration, prod never had them -- entry 340);
+#         (3) OPTIONAL pre-build of the rust ext under .venv8 into ~/.cache/
+#             sglang/rust_extensions (takes the ~60s one-compile off the first
+#             boot; fingerprint CHANGES twice this era -- torch 2.15 => its own
+#             artifact);
+#         (4) checkout qwennext-stack (era tip) in the main checkout -- the
+#             operator's act; the zero-byte freeze lifts ONLY in this window by
+#             design; (5) relaunch 9b2/9d2/router + first-request proofs.
+#         COLD-BOOT EXPECTATIONS (entry 344 list / next-boot-8/BOOT_DELTA.md):
+#         tuning bars MUST appear (0.7.8 version-dir + new keys 91d9b1c4b6eb328d
+#         / c543fc23d8cd197f -- the fork warm dirs are ORPHANED BY DESIGN), EXTEND
+#         line present, GDN dispatcher + [AR] needles byte-match, FILE-L3 refusal
+#         line EXPECTED (entry-336 default-ON), NO TypeErrors/NameErrors (the
+#         closeout un-blocked exactly those classes), budget +2-5 min/engine --
+#         NOT a hang; SECOND boot judges throughput (entry-321 warm-HIT-is-not-
+#         proof rule). ROLLBACK PINS: the recipe's exact old-trio uv line
+#         (flashinfer_python[cu13]==0.7.3 / sglang-kernel==0.4.10 / torch==2.14.1
+#         / torchaudio==2.11.0 / torchvision==0.29.1 / triton==3.8.0 / nvidia-
+#         {cuda-crt,cuda-nvvm,nvvm}==13.4.92 / xgrammar==0.2.7 / blake3==1.0.11 /
+#         sgl-deep-ep==0.1.2.post1 / sgl-deep-gemm==0.2.3.post2 / sgl-flash-mla==
+#         1.0.0) + `git checkout --detach a6acbb9ad9` (tree rollback); the 0.7.3
+#         autotune dir was NEVER deleted -- warmth returns WITH the trio. Run
+#         S-GPU-ARBITER-CLEAR in the SAME window. State: TODO(operator-window)
+# S-55960-RETAKE  (port law -- filed 12-22 by the ports seat, item [9] SKIP) --
+#         #55960 (SM120 FP4 tile-union sparse prefill) is NOT port-able until
+#         #55684 (FP4-QSA graft -- UNMERGED upstream) folds FIRST: the PR's hunks
+#         sit INSIDE the FP4-pool prefill branch this tree does not HAVE (the
+#         §D19 tripwire fired exactly as the brief's PRE-CHECK anticipated).
+#         FOLD-#55684-FIRST LAW + RE-DERIVE #55960 ON TOP + ** FLIP its
+#         SGLANG_QSA_FP4_KV_SM120_PREFILL from the PR's shipped default TRUE to
+#         FALSE ** (it is NOT default-off as authored; the flip is a RE-TAKE
+#         CONDITION, GPU-ARBITER §F26). refs/pr/55960 = e07855396e parked for
+#         the window; zero code / zero battery impact this era; KV-ROUTE
+#         DECISION RECORD's FP4 HOLD axis unchanged. State: TODO(gated-on-
+#         fp4_e4m3_block16-boot)
+# S-GPU-ARBITER-CLEAR  (STACK-OWNED, boot-window task -- added 12-22) -- execute
+#         /tmp/opencode/merge8-waves/CLOSEOUT/GPU-ARBITER-LIST.md ** to completion
+#         ** in the cutover window: 23 stage-ordered rows + §F 24-26 (ports rows).
+#         This list IS the gate that lifts BOOT-FORBIDDEN (stack entries 342/344);
+#         ANY RED at stage N = STOP, capture, replay on the fork-era tree to
+#         bisect (entry-328 mechanism). Rows needing this window specifically:
+#         the cold-start certs (1-3), the byte-match lines (4-6), EVERY first-ever
+#         execution (7-16 incl. the re-homed _forward_prefill, the clamped-ring
+#         verify rows, the .request_units spec renames, the vocab_gather/metrics
+#         paths this era un-crashed, the mixed-chunk DONATION device leg of the 3F
+#         CPU riders), the numerics arbitrations (17-20 incl. the FP4 UN-GRAFTED
+#         tripwire -- see S-55960-RETAKE), carry-overs (21-23: meteorjson closes
+#         with S-FI078-CUTOVER itself, docker jit-cache/cubin tags, #48250
+#         page-16 parity). Sits in the SAME operator sitting as S-FI078-CUTOVER.
+#         State: TODO(operator-window)
 #
 # =============================================================================
 # KV-ROUTE DECISION RECORD -- operator, 2026-10-29 (binding on merge #5 and
