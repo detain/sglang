@@ -1,6 +1,11 @@
-# TODO(merge8): entry=B? zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~361 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
-#   /tmp/opencode/merge8-dossier/replant/test_registered_unit_managers_test_prefill_adder.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+# merge-#8 B4 INTEGRATED (take-upstream + fork re-plant complete): the ~361
+# fork delta-lines from the conflict region are re-planted against the upstream
+# schedule_policies/ split (#51667) + admission-only prefill_admission (see that
+# file's header for the restore-vs-adopt verdict). Kit re-anchors applied here:
+# schedule_policy -> prefill_admission module refs, the retired policy enums ->
+# the CLI choices registry, add_chunked_req's chunk_tokens signature, and
+# offline grid patches for #54989's config-reading branch-checkpoint resolve.
+# Pin: 66P + 153sub, 0F (test/registered/unit/managers battery, CVD=9).
 import itertools
 import os
 import unittest
