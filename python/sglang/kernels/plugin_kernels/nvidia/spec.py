@@ -1,7 +1,11 @@
-# TODO(merge8): entry=B4 — restored by merge-#8: the auto-merge silently DELETED this fork-inherited spec.py + __init__.py
-#   (ours==base, upstream removed the file when adding the deepseek_v41/ subdir), yet fork importers
-#   (beam_search/kimi_k31_dflash/rocm_muse_spark/dspark_accept) still bind nvidia.spec. B4/B6 decide
-#   redirect-to-deepseek_v41 vs keep-in-tree. Not on the qwen 9b/9d prod boot path (engine imports clean).
+# merge-#8 RESOLVED (B4 verdict: KEEP-IN-TREE). The auto-merge silently deleted
+# this fork-inherited spec.py + __init__.py (ours==base, upstream removed the
+# file when adding the deepseek_v41/ subdir), yet fork importers
+# (beam_search/kimi_k31_dflash/rocm_muse_spark/dspark_accept via
+# srt/speculative/spec_utils and kernels ops/gemm) still bind nvidia.spec —
+# redirecting them into deepseek_v41 is that family's refactor, not a merge
+# duty. Restored at 5504c79 (SILENT-REPAIRS.tsv rows 9-10); keep verified:
+# pkgutil import-walk green, off the qwen 9b/9d prod boot path either way.
 # SPDX-License-Identifier: Apache-2.0
 """Megakernel spec contract and the lazy per-architecture registry."""
 

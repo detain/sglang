@@ -1,4 +1,16 @@
-# TODO(merge8): entry=B4 resolution=keep-fork (PURE a6acbb9 file). Upstream theirs-delta to FOLD by B4 from /tmp/opencode/merge8-dossier/replant/python_sglang_srt_utils_numa_utils.py.theirs.txt. CROSS-FILE coherence with upstream-adopted callers NOT guaranteed at the merge tip (boot FORBIDDEN, merge-#7 law); integrate + battery-pin before boot.
+# merge-#8 B4 INTEGRATED (keep-fork file + the theirs-regions the merged tree
+# requires). The a6acbb9 content is byte-preserved (fork PLE helpers
+# _table_nbytes/allocate_interleaved_pinned_table/InterleavedPinnedBuffer and
+# the resolved_view get_numa_node_if_available were already fork-side). B4
+# folded, verbatim, from upstream f044fe7574: spawn_on_gpu_numa_node (the
+# adopted multimodal_gen launch_server imports it at module scope),
+# _process_thread_ids + _pin_process_threads and numa_bind_to_node's use of it
+# (adopted test/registered/utils/test_numa_utils.py pins process-wide pinning;
+# 23P), and the --preferred widening of _strip_memory_args that the spawn
+# conversion requires. Imports multiprocessing.spawn, threading, SimpleNamespace with them.
+# The rest of replant/python_sglang_srt_utils_numa_utils.py.theirs.txt is
+# upstream churn of regions the fork owns boot-first (binding predicates) --
+# held at fork.
 from __future__ import annotations
 
 import atexit
@@ -7,13 +19,16 @@ import glob
 import logging
 import math
 import multiprocessing
+import multiprocessing.spawn
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Optional, Sequence
 
 import torch
@@ -84,6 +99,46 @@ def configure_subprocess(server_args: ServerArgs, gpu_id: int):
                     yield
                     return
     yield
+
+
+@contextmanager
+def spawn_on_gpu_numa_node(numa_node: Optional[Sequence[int]], gpu_id: int):
+    """Exec ``spawn`` children started in this block under numactl on GPU
+    ``gpu_id``'s NUMA node, with CPUs bound and host memory preferred.
+
+    The child's interpreter, ``import torch`` and thread pools then start on
+    that node. ``numa_bind_to_node`` binds later, after ``import torch``,
+    which on GB300 leaves CPU ops about 2x slower even with every thread
+    pinned. Memory stays a preference, as in ``numa_bind_to_node``. Unlike
+    ``configure_subprocess`` this does not need ``spawn`` as the default
+    start method, only children of a spawn context. Without numactl, or
+    when the binding is rejected, children start unbound and can still bind
+    themselves.
+
+    (merge-#8 B4: folded from upstream f044fe7574 — the adopted
+    multimodal_gen launch_server imports it at module scope.)
+    """
+    if not envs.SGLANG_NUMA_BIND_V2.get():
+        yield
+        return
+    node = get_numa_node_if_available(SimpleNamespace(numa_node=numa_node), gpu_id)
+    numactl_args = None if node is None else _numactl_cpu_mem_args(node, gpu_id)
+    if numactl_args is not None:
+        numactl_args = numactl_args.replace("--membind=", "--preferred=")
+        if not _can_set_mempolicy():
+            numactl_args = _strip_memory_args(numactl_args)
+        numactl_args, _ = _probe_numactl_args(numactl_args)
+    if numactl_args is None:
+        yield
+        return
+    executable, debug_str = _create_numactl_executable(numactl_args)
+    previous = multiprocessing.spawn.get_executable()
+    multiprocessing.spawn.set_executable(executable)
+    logger.debug(f"spawning GPU {gpu_id} children via {executable} ({debug_str})")
+    try:
+        yield
+    finally:
+        multiprocessing.spawn.set_executable(previous)
 
 
 def _create_numactl_executable(numactl_args: str):
@@ -178,6 +233,35 @@ def get_libnuma():
     return libnuma
 
 
+def _process_thread_ids() -> list[int]:
+    try:
+        return [int(tid) for tid in os.listdir("/proc/self/task")]
+    except OSError:
+        return [0]
+
+
+def _pin_process_threads(cpus: set) -> None:
+    """Pin every thread of this process to ``cpus``.
+
+    sched_setaffinity(0) pins only the calling thread. Threads that already
+    exist keep every CPU: an OpenMP pool that an import started then runs this
+    worker's CPU ops across both sockets (measured 2x slower on GB300).
+
+    (merge-#8 B4 fold from upstream f044fe7574 — the adopted
+    test/registered/utils/test_numa_utils.py pins this; numa_utils stayed
+    keep-fork.)
+    """
+    os.sched_setaffinity(0, cpus)
+    current = threading.get_native_id()
+    for tid in _process_thread_ids():
+        if tid in (0, current):
+            continue
+        try:
+            os.sched_setaffinity(tid, cpus)
+        except OSError:
+            pass  # The thread exited after it was listed.
+
+
 def numa_bind_to_node(node: int):
     libnuma = get_libnuma()
 
@@ -192,7 +276,7 @@ def numa_bind_to_node(node: int):
         if not target_cpus:
             _handle_numa_bind_failure(node, allowed_cpus)
             return
-        os.sched_setaffinity(0, target_cpus)
+        _pin_process_threads(target_cpus)
     else:
         libnuma.numa_run_on_node(ctypes.c_int(node))
     # Without memory policy, CPU affinity alone keeps first-touch allocations local;
@@ -253,10 +337,15 @@ def _numactl_cpu_mem_args(node: int, gpu_id: int) -> Optional[str]:
 
 
 def _strip_memory_args(numactl_args: str) -> str:
-    """Return ``numactl_args`` with the ``--membind`` segment removed, keeping
-    only the CPU binding (``--cpunodebind`` / ``--physcpubind``)."""
+    """Return ``numactl_args`` with the memory segment (``--membind`` or
+    ``--preferred``) removed, keeping only the CPU binding (``--cpunodebind`` /
+    ``--physcpubind``). merge-#8 B4 fold: the widened match is upstream
+    f044fe7574's, required by spawn_on_gpu_numa_node's membind->preferred
+    conversion; the legacy membind-only callers are unchanged."""
     return " ".join(
-        token for token in numactl_args.split() if not token.startswith("--membind")
+        token
+        for token in numactl_args.split()
+        if not token.startswith(("--membind", "--preferred"))
     )
 
 

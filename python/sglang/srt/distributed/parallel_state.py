@@ -22,9 +22,19 @@ If you only need to use the distributed environment without model/pipeline
  parallelism, you can skip the model parallel initialization and destruction
  steps.
 """
-# TODO(merge8): entry=B4 zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_srt_distributed_parallel_state.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+# merge-#8 B4 AUDITED (keep-fork file; no B4 edit needed). Walked against
+# /tmp/opencode/merge8-dossier/replant/python_sglang_srt_distributed_parallel_state.py.
+# ours-dropped.txt is the base->fork delta record, and every boot-critical
+# region is PRESENT in the merged hybrid: the QSA cache-sharding group
+# (get_qsa_cache_sharding_group + initialize_model_parallel arms),
+# pcie_ipc_eligible + the PCIe-IPC all-gathers gate (prod scripts set
+# SGLANG_ENABLE_PCIE_IPC_ALLREDUCE=1), host_staged_comm /
+# HostStagedAllReduce, the fused_allreduce_rmsnorm communicator-native
+# preference, and the DEEPEP/HCCL buffsize plumbing. Upstream's 21 theirs
+# hunks are method-internal rewrites (send/broadcast/recv_object) already
+# consistent with the adopted callers in this file's own upstream-merged
+# regions. distributed dir battery = the merge-#7-era ENV class (15F device
+# legs), not a B4 fold target.
 
 import contextlib
 import functools
@@ -2569,6 +2579,9 @@ _SHARED_EXPERTS_TP: Optional[GroupCoordinator] = None
 _ATTN_CP: Optional[GroupCoordinator] = None
 _DCP: Optional[GroupCoordinator] = None
 _QSA_CACHE_SHARDING: Optional[GroupCoordinator] = None
+# merge-#8 B4: upstream #55051-era global dropped by the merge fold;
+# initialize_model_parallel asserts on it (NameError without a module binding).
+_LM_HEAD_VP: Optional[GroupCoordinator] = None
 
 
 def get_tp_group() -> GroupCoordinator:
@@ -3744,6 +3757,10 @@ def destroy_model_parallel():
 
     global _SHARED_EXPERTS_TP, _TP, _PP, _DCP, _MOE_EP, _MOE_TP, _MOE_DP
     global _ATTN_CP, _ATTN_TP, _QSA_CACHE_SHARDING
+    # merge-#8 B4: _LM_HEAD_VP is passed to _destroy_groups_once and cleared
+    # below; the merged dedupe lost its global decl (F823 / UnboundLocalError
+    # at teardown). Re-added.
+    global _LM_HEAD_VP
     _destroy_groups_once(
         _SHARED_EXPERTS_TP,
         _TP,
