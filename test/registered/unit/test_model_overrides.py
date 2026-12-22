@@ -1,8 +1,9 @@
 """Unit tests for the model-override machinery: whitelist metadata, registry,
 gate, publish wiring, and the per-arch golden diffs for migrated families."""
-# TODO(merge8): entry=B? zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~170 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
-#   /tmp/opencode/merge8-dossier/replant/test_registered_unit_test_model_overrides.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+# merge-#8 B5 AUDIT (B1 flagged this row): tree text == f044fe7574 BYTE-IDENTICAL
+# (git diff empty); the ours-dropped corpus contains no `def test_` — nothing of
+# the fork's to re-plant. Battery: 78P + the one named shortest_prefill_load
+# (B4) rider; entry-230 loop-subtest goldens run green via the override modules.
 
 from sglang.test.ci.ci_register import register_cpu_ci
 
