@@ -117,6 +117,11 @@ class TestSailQSA(CustomTestCase):
             update_key_state_and_compress=lambda *args, **kwargs: None,
             select_decode_tokens=lambda q, *args, **kwargs: q,
             select_prefill_tokens=lambda q, *args, **kwargs: q,
+            # merge-#8 B5 mirror: this tree's kept-fork _forward_impl also
+            # snapshots straddling pending-ring members (the #287/#47051
+            # cross-prefix carry) before the fused store; the upstream stub
+            # predates the fork region. None = nothing straddles this shape.
+            _snapshot_cross_prefix_members=lambda metadata: None,
         )
         batch = _batch()
         metadata = SimpleNamespace(
