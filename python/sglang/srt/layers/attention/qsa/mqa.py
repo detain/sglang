@@ -3,9 +3,6 @@
 Triton is the production SM120 backend. TileLang remains the SM100 path, and
 torch is an explicit diagnostic backend and the numerical reference.
 """
-# TODO(merge8): entry=B5 zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_srt_layers_attention_qsa_mqa.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 
 import functools
 import logging
@@ -48,6 +45,20 @@ except ImportError:
     tilelang = None
     T = None
     HAS_TILELANG = False
+
+
+# merge-#8 B5 fold (upstream #48371): single-source query-head padding, imported
+# by the resolver-unified qsa_indexer and the adopted sail QSA tests. The fork's
+# _pad_decode_query_heads below delegates to it; its is_hip-only leg is
+# identical on CUDA (align 8) and ungrouped ROCm (align 16).
+# PPU and ungrouped ROCm need n16. The grouped kernel already combines
+# four rows of four heads, so ROCm can use the same padding as CUDA.
+def _qsa_decode_padded_heads(query_heads: int, *, grouped: bool = False) -> int:
+    head_alignment = 16 if is_sail() or (is_hip() and not grouped) else 8
+    return max(
+        head_alignment,
+        ((query_heads + head_alignment - 1) // head_alignment) * head_alignment,
+    )
 
 
 _MQA_BACKEND_VALUES = {"auto", "tilelang", "triton", "torch"}
@@ -811,12 +822,10 @@ def _new_decode_logits(
 def _pad_decode_query_heads(q: torch.Tensor) -> Tuple[torch.Tensor, int]:
     # CUDA MMA accepts an eight-wide N dimension, while ROCm MFMA requires
     # sixteen. Zero-padding preserves the weight-free head sum on both paths.
+    # merge-#8 B5: delegates to the single-source _qsa_decode_padded_heads
+    # (identical on CUDA and ungrouped ROCm; sail follows the adopted helper).
     rows, query_heads, head_dim = q.shape
-    head_alignment = 16 if is_hip() else 8
-    kernel_heads = max(
-        head_alignment,
-        ((query_heads + head_alignment - 1) // head_alignment) * head_alignment,
-    )
+    kernel_heads = _qsa_decode_padded_heads(query_heads)
     if kernel_heads != query_heads:
         q = torch.cat(
             [q, q.new_zeros(rows, kernel_heads - query_heads, head_dim)], dim=1
@@ -950,39 +959,72 @@ def tilelang_qsa_mqa_decode(
         or (gfx95_launch and not page_table.shape[1])
     ):
         return logits
-    # Fork keeps query_heads for the grouped-gate below; the head zero-padding
-    # itself is the shared helper.
     query_heads, head_dim = q.shape[1:]
-    scoring_dtype = _scoring_dtype(q, k_cache)
-    q_kernel, kernel_heads = _pad_decode_query_heads(q.to(scoring_dtype))
-    # The grouped kernel packs one 64-token GEMM tile per iteration, so it is
-    # page-size agnostic through sub_pages = GROUP // page_size; page 64 is the
-    # default of the per-row kernel and the shape this model is served with on
-    # SM120 workstations, whose TileLang lowering needs no TMA or cluster path.
+    # merge-#8 B5 UNION (upstream #48625 x fork entry-313 lineage): the
+    # upstream arm adds gfx95 four-row sharing with the SM107 CUDA arm; the
+    # fork widened the CUDA arm to page 16/64 and to SM120 (12,0) -- the
+    # grouped kernel packs one 64-token GEMM tile per iteration, so it is
+    # page-size agnostic through sub_pages = GROUP // page_size; page 64 is
+    # the shape this model is served with on SM120 workstations, whose
+    # TileLang lowering needs no TMA or cluster path. (kernel_heads == 8 in
+    # the fork form == query_heads <= 8 with an eight-wide alignment.)
     use_grouped = (
         rows_per_request == 4
-        and 64 <= q.shape[0] <= 380
+        and q.shape[0] <= 380
         and q.shape[0] % 4 == 0
         and (query_heads if num_query_heads is None else num_query_heads) == 4
-        and kernel_heads == 8
         and head_dim == 128
-        and page_size in (16, 64)
-        and not is_hip()
         and q.is_cuda
-        and torch.cuda.get_device_capability(q.device) in ((10, 7), (12, 0))
+        and (
+            (is_gfx95 and query_heads <= 16 and page_size == 16)
+            or (
+                not is_hip()
+                and query_heads <= 8
+                and q.shape[0] >= 64
+                and page_size in (16, 64)
+                and torch.cuda.get_device_capability(q.device) in ((10, 7), (12, 0))
+            )
+        )
     )
-    kernel = (
-        _tilelang_qsa_mqa_decode_grouped_kernel
-        if use_grouped
-        else _tilelang_qsa_mqa_decode_kernel
-    )
-    # The gfx95 launch ignores ctas_per_row (groups_per_cta sets the grid); fixed so it
-    # does not multiply the kernel specializations.
-    ctas = (
-        32
-        if use_grouped
-        else (1 if gfx95_launch else _decode_ctas_per_row(q.shape[0], q.device))
-    )
+    # Zero-padding preserves the weight-free head sum on every path.
+    kernel_heads = _qsa_decode_padded_heads(query_heads, grouped=use_grouped)
+    scoring_dtype = _scoring_dtype(q, k_cache)
+    q_kernel = q.to(scoring_dtype)
+    if kernel_heads != query_heads:
+        q_kernel = torch.cat(
+            [
+                q_kernel,
+                q_kernel.new_zeros(q.shape[0], kernel_heads - query_heads, head_dim),
+            ],
+            dim=1,
+        )
+    if use_grouped:
+        # MI355X: four wavefronts and one key group per CTA. SM107 keeps
+        # its fixed grid of 32 CTAs per request.
+        kernel = _tilelang_qsa_mqa_decode_grouped_kernel(
+            heads=kernel_heads,
+            head_dim=head_dim,
+            page_size=page_size,
+            ctas_per_row=32,
+            min_scored_len=min_scored_len,
+            threads=256 if is_gfx95 else 128,
+            dtype=_TILELANG_DTYPES[scoring_dtype],
+            page_table_grid=is_gfx95,
+        )
+    else:
+        kernel = _tilelang_qsa_mqa_decode_kernel(
+            heads=kernel_heads,
+            head_dim=head_dim,
+            page_size=page_size,
+            # The gfx95 launch ignores ctas_per_row (groups_per_cta sets the grid);
+            # fixed so it does not multiply the kernel specializations.
+            ctas_per_row=(
+                1 if gfx95_launch else _decode_ctas_per_row(q.shape[0], q.device)
+            ),
+            min_scored_len=min_scored_len,
+            dtype=_TILELANG_DTYPES[scoring_dtype],
+            **gfx95_launch,
+        )
     kernel(
         q_kernel.unsqueeze(1).contiguous(),
         k_cache.to(scoring_dtype).contiguous(),

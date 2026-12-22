@@ -35,6 +35,26 @@ def build_qsa_indexer(
     )
 
 
+def resolve_qsa_sparse_backend(attn_backend):
+    """Backend owning the QSA MTP sparse-selection hooks;
+    a hybrid wrapper keeps them on its full-attention side.
+    ``set_mtp_shared_sparse_indices`` is the probe, the one hook all owners define.
+
+    merge-#8 B5 RE-HOME: fork-local helper (upstream never had it); the merge's
+    take-theirs on this file silently dropped the def while the kept-fork
+    models/qwen4_exp.py calls it twice (entry-324 silent-auto-merge class).
+    """
+
+    if hasattr(attn_backend, "set_mtp_shared_sparse_indices"):
+        return attn_backend
+    full_attn_backend = getattr(attn_backend, "full_attn_backend", None)
+    if full_attn_backend is not None and hasattr(
+        full_attn_backend, "set_mtp_shared_sparse_indices"
+    ):
+        return full_attn_backend
+    return attn_backend
+
+
 def get_qsa_indexer_metadata(attn_backend, layer_id: int, forward_batch):
     """Fetch indexer metadata from the backend serving this forward."""
 

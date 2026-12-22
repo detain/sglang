@@ -10,9 +10,13 @@ Draft extend first builds its variable-length row layout, then derives metadata
 from those rows. Multi-step draft builds metadata for all steps in one launch.
 The launchers refresh graph buffers on device before replay.
 """
-# TODO(merge8): entry=B5 zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_srt_layers_attention_qsa_graph_metadata.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+
+# merge-#8 B5 FOLDED (keep-fork ruling): all 7 upstream theirs-hunks intersect
+# the fork's NUM_GROUPS ring producers -- upstream addresses req * RING +
+# pos % RING (pow2 ring == stride); our pool rows stride by ratio*num_groups
+# (qsa_kv_pool.get_qsa_pending_state_buf_infos rows_per_item), so the group-
+# residue form is the ONLY composition matching the clamped ring. B3 audit
+# section 5: the graph producers read pool.qsa_ring_size/qsa_num_groups directly.
 
 from __future__ import annotations
 

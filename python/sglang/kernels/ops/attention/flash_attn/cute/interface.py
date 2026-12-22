@@ -1,7 +1,8 @@
 # Copyright (c) 2025, Jay Shah, Ganesh Bikshandi, Ying Zhang, Vijay Thakkar, Pradeep Ramani, Tri Dao.
-# TODO(merge8): entry=B5 zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_kernels_ops_attention_flash_attn_cute_interface.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+# merge-#8 B5 FOLDED: the two true intersections resolved to UPSTREAM --
+# (1) SM120 ldmatrix tile_bias guard (arch_forward_host is None; the fork
+# arm there was formatting-only) and (2) fwd-combine is_varlen removal.
+# 6 of 8 upstream hunks auto-merged with the kept fork regions intact.
 import math
 import os
 from dataclasses import dataclass
@@ -1126,7 +1127,12 @@ def _flash_attn_fwd(
                 and window_size_left + window_size_right + 1 == rel_extent
             )
         ), "for relative bias, require causal or window length == rel_extent"
-        tile_bias = (seqlen_q_packgqa + 7) // 8 * 8 if seqlen_q_packgqa < tile_m else tile_m
+        # SM120 loads the bias tile with ldmatrix, so it stages all tile_m rows.
+        tile_bias = (
+            (seqlen_q_packgqa + 7) // 8 * 8
+            if seqlen_q_packgqa < tile_m and arch_forward_host is None
+            else tile_m
+        )
     if rel_bias is not None and rel_bias_presheared:
         # The caller already wrote the sheared layout this call's shear step
         # would produce: (round_up(total_q, tile_m), num_head, rel_extent + 256).
@@ -2568,8 +2574,6 @@ def _flash_attn_fwd_combine(
     ], "out_partial must be fp16, bf16, or fp32"
     if not is_fake_mode():
         assert out_partial.is_cuda and lse_partial.is_cuda, "tensors must be on CUDA device"
-    # Determine if this is variable length based on dimensions
-    is_varlen = out_partial.dim() == 4
     # Validate optional tensors
     for t, name in [
         (cu_seqlens, "cu_seqlens"),

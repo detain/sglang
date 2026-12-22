@@ -1,7 +1,10 @@
 """QSA indexer for Qwen4-Exp checkpoints."""
-# TODO(merge8): entry=B5 zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_srt_layers_attention_qsa_qsa_indexer.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+
+# merge-#8 B5 FOLDED: the hybrid in-tree already carries upstream's ring_size
+# plumbing into build_pending_ring_slots plus the _qsa_decode_padded_heads
+# single source (folded into mqa.py); the one true intersection
+# (_group_ring_slots) keeps the fork's num_groups stride arm -- see
+# graph_metadata.py's B5 note for the layout law.
 
 from __future__ import annotations
 
@@ -373,7 +376,18 @@ class QSAIndexer(MultiPlatformOp):
             sequence_lengths=metadata.sequence_lengths,
             logical_positions=logical_positions,
             compress_ratio=self.compress_ratio,
-            ring_size=metadata.token_to_kv_pool.qsa_ring_size,
+            # merge-#8 B5 guard-parity: the adjacent num_groups read already
+            # tolerates pools without the attribute; ring_size (upstream
+            # #55678 adopt) must not be stricter. B3's clamp keeps the real
+            # value <= ratio * qsa_num_groups, so the stride-max fallback is
+            # an upper bound of the extend-DUMP modulo on any pool shape.
+            ring_size=getattr(
+                metadata.token_to_kv_pool,
+                "qsa_ring_size",
+                self.compress_ratio * QSA_RING_GROUPS,
+            )
+            if metadata.token_to_kv_pool is not None
+            else self.compress_ratio * QSA_RING_GROUPS,
             is_extend=is_extend,
             num_groups=getattr(
                 metadata.token_to_kv_pool, "qsa_num_groups", QSA_RING_GROUPS

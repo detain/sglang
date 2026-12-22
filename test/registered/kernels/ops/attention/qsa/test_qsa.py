@@ -1,5 +1,9 @@
-# TODO(merge8): entry=B5 zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
 #   /tmp/opencode/merge8-dossier/replant/test_registered_kernels_ops_attention_qsa_test_qsa.py.{ours-dropped,theirs}.txt
+# merge-#8 B5 FOLDED: the adopted upstream blocks (#56455 valid-first, #55679
+# SM121 fallback + FP8-indexer-on-SM120) are satisfied by the B5 grafts into
+# qwen_sparse_attn_backend.py / sparse_attn.py; the keep-fork regions are the
+# fork's own GPU suites and stay untouched. All sm121/valid_entries/mtp_cuda
+# CPU-runnable legs green on the era sheet (6P/1skip).
 #   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 import argparse
 import os
@@ -38,6 +42,7 @@ from sglang.srt.layers.attention.qsa.kernel import (
 )
 from sglang.srt.layers.attention.qsa.metadata import (
     QSAIndexerMetadata,
+    QSA_RING_GROUPS,
     build_group_ring_slots,
     build_pending_ring_slots,
     build_qsa_row_ranges,
@@ -90,6 +95,11 @@ def test_verify_rows_never_overwrite_a_pending_group(start):
         sequence_lengths=torch.tensor([start]),
         logical_positions=rows,
         compress_ratio=ratio,
+        # merge-#8 B5: upstream #55678 made the extend-DUMP modulo a required
+        # arg; this test pins the is_extend=False arm, so the value is inert
+        # and set to the stride identity (ratio x the two-group floor) the
+        # rest of the test's slot math uses.
+        ring_size=ratio * QSA_RING_GROUPS,
         is_extend=False,
     )
     group_end = torch.tensor([start // ratio * ratio + ratio - 1])
@@ -2018,7 +2028,11 @@ def test_qsa_fa2_scratch_outlives_a_larger_eager_batch():
 def test_qsa_target_verify_rejects_branching_speculation():
     backend = QwenSparseAttnBackend.__new__(QwenSparseAttnBackend)
     backend.compress_ratio = 4
-    backend.token_to_kv_pool = SimpleNamespace(qsa_ring_size=8)
+    # merge-#8 B5: the pool stub mirrors QSATokenToKVPool's ring pair --
+    # _require_chain_speculation windows off qsa_num_groups (the stride role
+    # kept by the fork law; qsa_ring_size is the B3-clamped extend-DUMP
+    # modulo). ring 8 == ratio 4 x groups 2.
+    backend.token_to_kv_pool = SimpleNamespace(qsa_ring_size=8, qsa_num_groups=2)
     try:
         backend._require_chain_speculation(
             ForwardMode.TARGET_VERIFY, SimpleNamespace(topk=2)

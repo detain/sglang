@@ -3,9 +3,12 @@
 QSA intentionally does not inherit the NSA metadata abstraction. This module
 contains only fields and transforms consumed by the indexer.
 """
-# TODO(merge8): entry=B5 zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_srt_layers_attention_qsa_metadata.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+
+# merge-#8 B5 FOLDED: ring two-role composition verified CPU-side -- pending/
+# group slots keep the fork's stride (compress_ratio * qsa_num_groups, the
+# B3-clamped ring); upstream's bare next_pow2 addressing (its 4 intersecting
+# theirs-regions here) is NOT taken -- the clamped qsa_ring_size rides only as
+# the extend-DUMP modulo (positions % ring_size <= stride), adopted in-tree.
 
 from __future__ import annotations
 

@@ -90,8 +90,6 @@ from sglang.srt.utils import (
     is_gfx95_supported,
     is_hip,
     is_npu,
-    is_sm100_supported,
-    is_sm120,
 )
 
 logger = logging.getLogger(__name__)
@@ -229,14 +227,9 @@ def _resolve_flydsl_sparse_decode():
     return qsa_flydsl
 
 
-@lru_cache(maxsize=1)
-def _resolve_flash_attn_varlen_func():
-    from sglang.srt.utils import is_hip, is_sm121
+def _resolve_default_flash_attn_varlen_func():
+    from sglang.srt.utils import is_hip
 
-    if is_sm121():
-        from sglang.kernels.ops.attention import qwen38_qsa_sm121_varlen
-
-        return qwen38_qsa_sm121_varlen
     if is_hip():
         # ROCm ships neither flash_attn (FA2) nor the FA4 CuTe kernels; aiter provides an
         # FA2-compatible varlen kernel (CK) with the same call signature. Fall
@@ -275,6 +268,50 @@ def _resolve_flash_attn_varlen_func():
             "QSA decode requires flash_attn (FA2), the vendored FA4 CuTe kernels, "
             "or aiter (ROCm) for its packed varlen fallback."
         ) from exc
+
+
+@lru_cache(maxsize=1)
+def _resolve_flash_attn_varlen_func():
+    # merge-#8 B5 fold of upstream #55679 (SM121 KDA varlen fallback): the
+    # function body was UNTOUCHED by the fork (base form -- the class-D whole-
+    # file flip only preserved the regions elsewhere); adopted verbatim. SM121
+    # (GB10) rides the KDA fast path only where can_use_kda_qwen38_qsa_sm121
+    # accepts the shapes, else the same default resolution SM120 always used.
+    from sglang.srt.utils import is_sm121
+
+    if is_sm121():
+        from sglang.kernels.ops.attention import (
+            can_use_kda_qwen38_qsa_sm121,
+            qwen38_qsa_sm121_varlen,
+        )
+
+        fallback = None
+
+        def sm121_varlen_func(
+            q, k, v, cu_seqlens_q, cu_seqlens_k, max_seqlen_q, max_seqlen_k, **kwargs
+        ):
+            nonlocal fallback
+            if max_seqlen_q == 1 and can_use_kda_qwen38_qsa_sm121(
+                q, k, v, cu_seqlens_q, cu_seqlens_k, max_seqlen_k
+            ):
+                varlen_func = qwen38_qsa_sm121_varlen
+            else:
+                if fallback is None:
+                    fallback = _resolve_default_flash_attn_varlen_func()
+                varlen_func = fallback
+            return varlen_func(
+                q=q,
+                k=k,
+                v=v,
+                cu_seqlens_q=cu_seqlens_q,
+                cu_seqlens_k=cu_seqlens_k,
+                max_seqlen_q=max_seqlen_q,
+                max_seqlen_k=max_seqlen_k,
+                **kwargs,
+            )
+
+        return sm121_varlen_func
+    return _resolve_default_flash_attn_varlen_func()
 
 
 # ---------------------------------------------------------------------------
@@ -534,16 +571,26 @@ class QSAMTPSharedSparseIndices:
         current_positions: torch.Tensor,
         layer_id: int,
     ) -> torch.Tensor:
-        """Frozen selection plus a tail of positions drafted since the capture;
-        tail slots past current_position hold -1, which downstream drops."""
+        """Frozen selection plus the positions drafted since the capture, up to
+        current_position; the rest of the row holds -1, which downstream drops."""
         slot = self.layer_slots[int(layer_id)]
         rows = req_pool_indices.to(torch.long)
         out = self.indices[slot, rows]
+        frozen_width = out.shape[1] - self.tail_width
         base = self.captured_len[slot, rows].to(torch.int64)
         tail = base.unsqueeze(1) + self._tail_offsets.unsqueeze(0)
         valid = tail <= current_positions.to(torch.int64).unsqueeze(1)
-        out[:, out.shape[1] - self.tail_width :] = torch.where(valid, tail, -1).to(
-            out.dtype
+        # merge-#8 B5 fold of upstream #56455 (the region was UNTOUCHED by the
+        # fork -- base form -- so this is a pure correctness graft): The packed
+        # K/V gather needs each row's valid entries contiguous at the front,
+        # so the tail goes right after the frozen selection's valid entries
+        # (also contiguous at the front) instead of after its -1 padding.
+        frozen_count = (out[:, :frozen_width] >= 0).sum(dim=1, keepdim=True)
+        out[:, frozen_width:] = -1
+        out.scatter_(
+            1,
+            frozen_count + self._tail_offsets.unsqueeze(0),
+            torch.where(valid, tail, -1).to(out.dtype),
         )
         return out
 
@@ -1519,6 +1566,13 @@ class QwenSparseAttnBackend(AttentionBackend):
                 sequence_lengths=sequence_lengths,
                 logical_positions=ring_logical_positions,
                 compress_ratio=self.compress_ratio,
+                # merge-#8 B5 repair: the fork region kept this call while the
+                # merged metadata.py adopted upstream's required ring_size
+                # (the extend-DUMP modulo; B3's clamped single source in
+                # qsa_kv_pool, <= the ratio*num_groups stride this call's
+                # num_groups keeps). Without the line every eager
+                # build_metadata TypeError'd — silent take-ours intersection.
+                ring_size=self.token_to_kv_pool.qsa_ring_size,
                 is_extend=group_member_rows is not None,
                 num_groups=self._pending_ring_groups,
             )
@@ -2121,6 +2175,13 @@ class QwenSparseAttnBackend(AttentionBackend):
                 sequence_lengths=metadata.sequence_lengths,
                 logical_positions=current_positions,
                 compress_ratio=ratio,
+                # merge-#8 B5 repair: required by the merged signature; inert in
+                # this is_extend=False arm, getattr-mirrored like num_groups.
+                ring_size=getattr(
+                    pool,
+                    "qsa_ring_size",
+                    ratio * getattr(pool, "qsa_num_groups", QSA_RING_GROUPS),
+                ),
                 is_extend=False,
                 num_groups=getattr(pool, "qsa_num_groups", QSA_RING_GROUPS),
             )
