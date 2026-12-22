@@ -13710,6 +13710,19 @@ WATCH LIST (re-evaluate before next sync)
       BORDERLINE CLOSED: #45262 (6c0c4d32f9) + #43032 (626b95d503) = merge-#6
       cargo, in-base -- and the recorded error stands: brief-sha 7209db0f52
       NEVER EXISTED; do not quote it.
+    ** MERGE-#8 CARGO LEDGER -- ports-wave adopt-as-cargo, dated 2026-12-22
+      (running count 1/1): ** #54948 PLE prefetch abort-drop -- upstream MERGED
+      12-09 @ b9903537f8 (PR head 2140a11fd7); merge-#7 had PORTED it locally as
+      ports-2A 8b2f15a44d + graft test 04565264a4 (entries 333/334). This seat
+      re-verified per dedupe §1a AT TIP e1b443e540: Qwen4ExpPLELayer.drop_prefetch
+      and the try/except abort-drop loop in Qwen4ExpModel.forward are BYTE-EQUAL
+      to the b9903537f8 texts -- ZERO surviving local hunks, pure removal, no code
+      change. The test file's only delta vs upstream is B5's fold 30579e1b90 fork
+      boot fields (use_packed_ple_ngram, the _ple_* staging trio, the
+      non-staged ple_embedding stub) which the fork forward READS -- that
+      superset subsumes 04565264a4's two functional lines; B5's in-file comments
+      are the citation. NEVER RE-OPEN: the next merge's parity check must cite
+      THIS LEDGER before re-adding any 54948-shaped hunk.
     **#43703 RESTATEMENT -- THE STANDING NET-ZERO LINE IS NOW SUPERSEDED-BY-
       ARRIVAL #49139 (dec8242245).** The original+revert PAIR history stands
       (DO NOT re-port the "missing" feature -- the warning is permanent); the

@@ -772,7 +772,11 @@
 #     structural, know before the next QSA port), #46248 (Engram store w/
 #     Qwen4Exp first -- PLE-on-L3 future) [12-04 ARRIVED: MERGED 11-26 @
 #     dd87c5fd0b, in the #7 window -- the standing rule "READ before resolving
-#     qwen4_exp.py" was EXECUTED at B5; #54948 rode it (stack.txt entry 334)],
+#     qwen4_exp.py" was EXECUTED at B5; #54948 rode it (stack.txt entry 334)
+#     [12-22 #54948 DONE-AS-CARGO: upstream merged it 12-09 @ b9903537f8, merge-#8
+#     absorbed it; ports-2A's local hunks verified BYTE-EQUAL to the upstream form
+#     at the closeout tip -- zero surviving port code, B5's 30579e1b90 test fold
+#     carries the fork-shape delta. MERGE-#8 CARGO LEDGER row opens in stack.txt]],
 #     #42490 (zero-copy backends + PLE
 #     side states -- NIXL future) [12-04 RETIRED: CLOSED-UNMERGED -- on the
 #     12-03 sweep's diffusion-singles retire list; PERMANENT-LOCAL],
