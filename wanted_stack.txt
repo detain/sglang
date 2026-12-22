@@ -260,6 +260,12 @@
 #     companion test NOT portable -- our design ships folded-count-only;
 #     the gate delta ANY-TRAILING_PAGES vs our indices_from_pool-is-None
 #     documented as a kept non-union); ** entry 293 ** = the #46451
+#     [12-22 PORTS item [5]: #46451's 12-19 SQUASH re-derived onto merge-#8 --
+#     75/82 of its URC lines already in-tree verbatim; the re-derive fixed a
+#     merge-#7 B3 SILENT DELETION (enable_cache_mode_storage_hit_pending init
+#     dropped -- the opt-in wait was DEAD at every boot; the squash's
+#     retire-side pending pop adopted too); full ledger stack.txt PORTS WAVE
+#     block. The PR itself is STILL unmerged upstream.]
 #     per-operation deadline RIDES the entry-209 revoke/poll_miss path with
 #     the retry budget still anchored on entry-217's first-blocked-poll
 #     PollTimer, the two counters SHARING the retry-max-attempts cap, the

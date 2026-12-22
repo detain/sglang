@@ -1276,5 +1276,76 @@ class TestStoragePrefetchDeadlineAnchor(CustomTestCase):
                     self.assertIsNone(out.storage_prefetch_wait)
 
 
+class TestSingleEngineGateWiring(CustomTestCase):
+    """merge-#8 ports item-5 (#46451 re-derive): the real __init__ must SET
+    enable_cache_mode_storage_hit_pending -- the drain reads it via a
+    getattr(..., False) default, so a dropped assignment leaves the opt-in
+    full-hit wait DEAD in production while every fixture-set test stays
+    green (merge-#7 B3 silent deletion; RED here before the re-plant)."""
+
+    def _params(self, **over):
+        from sglang.srt.mem_cache.allocator.token import TokenToKVPoolAllocator
+        from sglang.srt.mem_cache.cache_init_params import CacheInitParams
+        from sglang.srt.mem_cache.memory_pool import ReqToTokenPool
+        from sglang.srt.mem_cache.unified_cache.component_type import ComponentType
+        from sglang.test.tree_slots import tree_slots_of
+
+        allocator = TokenToKVPoolAllocator(
+            size=64, dtype=torch.float32, device="cpu", kvcache=None, need_sort=False
+        )
+        pool = ReqToTokenPool(
+            size=1, row_width=64, device="cpu", enable_memory_saver=False
+        )
+        base = dict(
+            disable=False,
+            tree_core_backend="python",
+            req_to_token_pool=pool,
+            token_to_kv_pool_allocator=allocator,
+            page_size=1,
+            tree_slots=tree_slots_of((ComponentType.FULL,)),
+        )
+        base.update(over)
+        return CacheInitParams(**base)
+
+    def test_single_engine_construction_arms_the_gate(self):
+        cache = UnifiedRadixCache(self._params())
+        self.assertTrue(cache.enable_cache_mode_storage_hit_pending)
+
+    def test_multi_rank_group_disarms_the_gate(self):
+        sentinel = object()
+        real = torch.distributed.get_world_size
+
+        def fake(group=None):
+            return 2 if group is sentinel else real(group=group)
+
+        with patch.object(torch.distributed, "get_world_size", fake):
+            cache = UnifiedRadixCache(self._params(attn_tp_cache_group=sentinel))
+        self.assertFalse(cache.enable_cache_mode_storage_hit_pending)
+
+    def test_pp_fanout_disarms_the_gate(self):
+        cache = UnifiedRadixCache(self._params(pp_size=2))
+        self.assertFalse(cache.enable_cache_mode_storage_hit_pending)
+
+    def test_retire_pops_the_parked_identity(self):
+        # merge-#8 PORTS item-5 second leg (#46451 squash, _retire_ongoing_
+        # prefetch): a retired prefetch must never leave its parked-full-hit
+        # identity in pending_storage_hits, whatever path retired it.
+        cache = UnifiedRadixCache(self._params())
+        handle = CacheRequestHandle("stale-retire", 0)
+        operation = PrefetchOperation(handle, [0, 1])
+        cache.ongoing_prefetch[handle] = _OngoingPrefetch(
+            0, RadixKey(array("q", [1, 2])), None, operation, None, {}
+        )
+        cache.pending_storage_hits[handle] = operation
+        releases = []
+        cache.cache_controller = SimpleNamespace(
+            append_host_mem_release=lambda **kwargs: releases.append(kwargs),
+            prefetch_tokens_occupied=8,
+        )
+        cache._retire_ongoing_prefetch(handle, None, None)
+        self.assertEqual(cache.pending_storage_hits, {})
+        self.assertEqual(len(releases), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -13815,6 +13815,42 @@ WATCH LIST (re-evaluate before next sync)
       field -- prod flags never touch it; 9d2 resolved dump reads 0.0). serve
       --help rc=0 with --hicache-draft-size listed; gates rc=0 x7; ruff
       era-ruleset/TID251/format clean; constructor-bypass unchanged 297/96.
+      [5] #46451 bound full-hit staging waits -- MOVED-AND-CONFLICTS, class
+      confirmed: the 12-19 SQUASH (d7c360fc54, single commit on main@ba3f1e9327
+      -- PR NEVER MERGED, f044 carries ZERO host_capacity_wait symbols: the
+      whole family is fork-only, entry 293 lineage) re-derived onto the
+      merge-#8 tree at this seat: 75 of its 82 URC-added lines are already in
+      the tree VERBATIM (supersets included: the storage_unavailable degraded
+      arms, entry-290's alloc_len aux sizing, both identity-guard legs); the
+      7 absent lines are 2 documented fork-form re-plant drifts (rotation_base/
+      allow_partial order + docstring cite -- B3/B5 prose, KEPT) plus TWO REAL
+      GAPS fixed here:
+      (A) SILENT DELETION FIND (9th era tally): the __init__ assignment
+      self.enable_cache_mode_storage_hit_pending = <single-engine gate> shipped
+      in merge-#5 B3-3 (95f7325236, 2 occurrences), survived merge-#6 B3
+      (678a778023), and was DROPPED by merge-#7 B3's URC re-home -- the drain
+      reads it via getattr(..., False), so the opt-in capacity wait was DEAD
+      FOR EVERY PRODUCTION BOOT (fixture-set tests hid it; the reader alone was
+      re-planted at 7dfe2deaa3, the initializer arm was not). RE-PLANTED
+      byte-faithful to the squash (pp_size==1 + four-group world scan),
+      immediately after self.work_rounds as upstream places it.
+      (B) the squash's _retire_ongoing_prefetch pending_storage_hits pop (its
+      hunk @@ -4192): entry-293 kept only the revoke-side pop; the retire paths
+      that bypass revoke (storage-transfer cut, deadline sweep) could park a
+      stale identity. Adopted.
+      Tests: TestSingleEngineGateWiring x4 appended to
+      test_storage_prefetch_lifecycle.py -- REAL UnifiedRadixCache.__init__
+      construction on CPU (tree-core python backend): single-engine -> True
+      (RED: AttributeError on the bare getattr default, all 4 legs fail
+      together -- witnessed), sentinel world-2 attn_tp group -> False,
+      pp_size=2 -> False, and _retire_ongoing_prefetch pops the parked
+      identity. File 31P/31sub green (was 27P/31sub); RED/GREEN re-verified
+      both legs (guard+pop removed -> the 4 wiring legs fail together;
+      restored -> 4P). mem_cache DIR witness at this state
+      (batt-46451-mem_cache-FINAL.log): 67F/3304P/1795S/3905sub -- failures
+      and skips EXACT to the closeout pin (67F/1795S), +15P/+24sub == the new
+      files of items 4+5 ONLY; zero disappeared or newly-appearing failure
+      nodes vs the item-4 witness (comm empty).
     **#43703 RESTATEMENT -- THE STANDING NET-ZERO LINE IS NOW SUPERSEDED-BY-
       ARRIVAL #49139 (dec8242245).** The original+revert PAIR history stands
       (DO NOT re-port the "missing" feature -- the warning is permanent); the

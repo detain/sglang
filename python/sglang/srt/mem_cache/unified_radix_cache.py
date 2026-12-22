@@ -484,6 +484,22 @@ class UnifiedRadixCache(BasePrefixCache):
         # since a gloo send only completes once the next rank posts its recv.
         self.pp_sync_window = max(1, params.pp_size + params.pp_async_batch_depth)
         self.work_rounds: deque[list[torch.distributed.Work]] = deque([[]])
+        # merge-#8 PORTS item-5 RE-PLANT (#46451 12-19 squash; stack entry 293
+        # family): the single-engine cache-mode gate for the full-hit capacity
+        # wait below in _drain_storage_control_queues_impl. Shipped at merge-#5
+        # B3-3 (95f7325236), DROPPED by merge-#7 B3's URC re-home (7dfe2deaa3 --
+        # the getattr(reader) arm survived, the assignment did not; this seat
+        # re-derived it from d7c360fc54 -- a SILENT DELETION FIND). Upstream
+        # text, byte-faithful:
+        self.enable_cache_mode_storage_hit_pending = self.pp_size == 1 and not any(
+            group is not None and torch.distributed.get_world_size(group=group) > 1
+            for group in (
+                self.tp_group,
+                self.attn_cp_group,
+                self.attn_tp_group,
+                self.pp_group,
+            )
+        )
         # Entry-199/218 batched write-through backup: BackupKV actions queue and
         # merge at flush (the one-fence writing_check rule). merge-#7 B3: the
         # assignment was dropped by take-upstream while the BackupKV reader
@@ -4328,6 +4344,15 @@ class UnifiedRadixCache(BasePrefixCache):
         extra_pools: Optional[list[PoolTransfer]],
     ) -> None:
         """Drop an in-flight prefetch, releasing ``host_indices`` and ``extra_pools``."""
+        # merge-#8 PORTS item-5 (PR #46451 squash d7c360fc54, 12-19): the
+        # squash pops the parked-full-hit queue HERE, so every retire path --
+        # including the ones that never route through revoke_pending_prefetch
+        # (storage-transfer cut, deadline sweep) -- cannot leave a stale
+        # pending identity behind. The entry-293 line-age kept only the
+        # revoke-side pop; this completes the same protection.
+        pending = getattr(self, "pending_storage_hits", None)
+        if pending is not None:
+            pending.pop(request, None)
         info = self.ongoing_prefetch.pop(request)
         if info.anchor_lock_params is not None:
             self.dec_host_lock_ref(info.anchor_node_id, info.anchor_lock_params)
