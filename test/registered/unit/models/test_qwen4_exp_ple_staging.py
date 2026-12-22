@@ -13,7 +13,7 @@ from sglang.srt.arg_groups.fields.exec_ import ExecDllm, ExecGraph, ExecOverlap
 from sglang.srt.models import qwen4_exp as qwen4
 from sglang.srt.models.qwen4_exp_ple_rows import PageCacheRowSource
 from sglang.srt.models.qwen4_exp_ple_staging import PleHostStaging
-from sglang.srt.models.qwen4_exp_ple_table import _PAGE_SHIFT
+from sglang.srt.layers.ple_host_table import _PAGE_SHIFT
 from sglang.test.ci.ci_register import register_cpu_ci
 
 register_cpu_ci(est_time=10, suite="base-a-test-cpu")

@@ -1,13 +1,16 @@
-# TODO(merge8): entry=B5 zone=merge8-conflict resolution=keep-fork: the FORK's deliberate-era region content is PRESERVED; upstream's ~? theirs-delta for this file must be FOLDED in. Sources:
-#   /tmp/opencode/merge8-dossier/replant/test_registered_unit_model_executor_model_runner_components_test_cuda_graph_setup.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 import logging
+
+# merge-#8 B5 FOLDED (keep-fork tests intact): restored the upstream-side
+# CPUGraphRunner import the take-ours block had orphaned (NameError at
+# test_release_graph_runners_frees_only_graph_runners); fork's 305 delta
+# lines are the boot-era component tests and stay. CPU-green.
 import sys
 from types import SimpleNamespace
 from unittest.mock import MagicMock, call
 
 import pytest
 
+from sglang.srt.model_executor.cpu_graph_runner import CPUGraphRunner
 from sglang.srt.model_executor.model_runner_components import cuda_graph_setup
 from sglang.srt.model_executor.model_runner_components.cuda_graph_setup import (
     _align_pipeline_layers,

@@ -1,6 +1,9 @@
-# TODO(merge8): entry=B5 zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~54 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
 #   /tmp/opencode/merge8-dossier/replant/python_sglang_srt_model_executor_model_runner_components_cuda_graph_setup.py.{ours-dropped,theirs}.txt
 #   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+# merge-#8 B5 RE-PLANT AUDIT: every ours-dropped fork semantic except the
+# SM120 budget note (re-homed into _uses_deep_gemm_moe_runner) was already
+# carried in-tree at the merge (def _prewarm_model_cuda_graphs + the
+# recapture/capture call sites + the SM120/SM121 imports).
 from __future__ import annotations
 
 import gc
@@ -362,6 +365,14 @@ def _uses_deep_gemm_moe_runner(
     from sglang.srt.layers.moe.utils import MoeA2ABackend, MoeRunnerBackend
     from sglang.srt.layers.quantization.fp8 import Fp8MoEMethod
 
+    # merge-#8 B5 re-plant of the fork's SM120 budget note (it rode the inline
+    # form upstream refactored into this helper):
+    # No weight_block_size here on purpose: the SM120 auto branch only
+    # selects DeepGEMM for [128, 128] blockwise, and that path is
+    # contiguous-layout-only (allows_masked_standard_layout() is False
+    # on SM120), so the masked-layout budget below is never consumed
+    # there. Other arches keep auto on Triton, so returning False is
+    # equally correct for them.
     return Fp8MoEMethod.is_deepgemm_moe_runner_backend_enabled(
         MoeRunnerBackend(moe_runner_backend), MoeA2ABackend(moe_a2a_backend)
     )

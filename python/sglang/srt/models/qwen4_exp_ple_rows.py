@@ -5,7 +5,7 @@ from typing import Protocol
 import numpy as np
 
 from sglang.srt.environ import envs
-from sglang.srt.models.qwen4_exp_ple_table import PleFilePageHints
+from sglang.srt.layers.ple_host_table import PleFilePageHints
 
 
 class PleRowSource(Protocol):

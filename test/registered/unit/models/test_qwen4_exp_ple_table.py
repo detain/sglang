@@ -20,7 +20,7 @@ import tempfile
 import unittest
 
 import torch
-from sglang.srt.models.qwen4_exp_ple_table import (
+from sglang.srt.layers.ple_host_table import (
     allocate_ple_host_table,
     ple_pinned_mapping,
 )

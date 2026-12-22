@@ -1,8 +1,9 @@
 """Qwen4 PLE verify padding must not overwrite live request state, and an aborted
+# merge-#8 B5 FOLDED: upstream structure adopted; the __new__ mirror now
+# carries the fork boot fields (use_packed_ple_ngram + the _ple_* staging
+# trio + a non-staged ple_embedding stub) that the fork's forward reads
+# (prepare_ple_rows is fork-only, entry-238 lineage). 6P/27sub CPU-green.
 forward leaves no prefetch pending."""
-# TODO(merge8): entry=B5 zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~65 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
-#   /tmp/opencode/merge8-dossier/replant/test_registered_unit_models_test_qwen4_ple_verify.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
 
 import unittest
 from contextlib import contextmanager
@@ -264,6 +265,12 @@ class TestQwen4ExpAbortedForward(CustomTestCase):
         torch.nn.Module.__init__(ple)
         ple._prefetch_state = None
         ple._prefetch_stream = "prefetch stream"
+        # merge-#8 B5: the fork's forward stages PLE rows first
+        # (prepare_ple_rows, entry-238 lineage -- absent from upstream, whose
+        # forward this mirror was written for); a non-staged embedding stub
+        # routes it to the early-return arm without changing what this test
+        # pins: the aborted forward must drop the pending prefetch.
+        ple.ple_embedding = SimpleNamespace(uses_host_staging=False)
         waited = []
 
         def start_prefetch(batch, forward_batch):
@@ -276,6 +283,16 @@ class TestQwen4ExpAbortedForward(CustomTestCase):
         model._start_layer, model._end_layer = 0, 2
         model.has_ple = True
         model.ple_ngram_size = model.ple_ngram_eos_token_id = None
+        # merge-#8 B5: the fork's Qwen4ExpModel.__init__ also defines
+        # use_packed_ple_ngram (entry-238 lineage) and the PLE staging trio
+        # (_ple_staged_layers/_ple_ready_event/_ple_host_contexts), read by
+        # the merged forward; the __new__ mirror (upstream's test, whose
+        # model has no such attributes) must carry them too. False/None =
+        # the unfused, unstaged arm matching this test's eager path.
+        model.use_packed_ple_ngram = False
+        model._ple_staged_layers = None
+        model._ple_ready_event = None
+        model._ple_host_contexts = None
         model.pp_group = SimpleNamespace(is_first_rank=True, is_last_rank=True)
         forward_batch = SimpleNamespace(
             forward_mode=SimpleNamespace(is_extend=lambda: True)

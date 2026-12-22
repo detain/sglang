@@ -22,9 +22,11 @@ Backend selection comes from cuda_graph_config.decode:
   - "tc_piecewise"     — not implemented for decode; logs a one-shot warning
                       and falls back to "full".
 """
-# TODO(merge8): entry=B5 zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~54 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_srt_model_executor_runner_decode_cuda_graph_runner.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+# merge-#8 B5 RE-PLANT AUDIT: the take-upstream resolution kept the fork's
+# build_padded_capture_fb_view, the import copy, the _init_model_hooks CALL
+# and the replay-side _replay_prepare_hook consumer, but dropped the DEF
+# (boot-blocking AttributeError on any DecodeCudaGraphRunner build) — the
+# method is now re-planted verbatim from a6acbb9ad9 (see its merge note).
 
 from __future__ import annotations
 
@@ -722,6 +724,19 @@ class DecodeCudaGraphRunner(BaseCudaGraphRunner):
             raise Exception(
                 f"Capture cuda graph failed: {e}\n{CUDA_GRAPH_CAPTURE_FAILED_MSG}"
             )
+
+    def _init_model_hooks(self):
+        # merge-#8 B5 RE-PLANT (entry-61 lineage): the take-upstream resolution
+        # kept this method's CALL (above) and the replay-side consumer but
+        # dropped the DEF -- every real DecodeCudaGraphRunner build would have
+        # AttributeErrors on the missing hook. Semantics verbatim from the
+        # boot-proven fork (a6acbb9ad9).
+        self.validate_model_support()
+        self._replay_prepare_hook = (
+            getattr(self.model_runner.model, "prepare_cuda_graph_replay", None)
+            if getattr(self.model_runner.model, "needs_replay_prepare", False)
+            else None
+        )
 
     def _private_input_slots(self) -> frozenset:
         """Input slots kept out of the process-wide shared buffer pool."""
