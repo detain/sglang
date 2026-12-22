@@ -1,7 +1,6 @@
 """Publish canonical Mamba prefix slots before selecting the next batch."""
 
 import unittest
-from collections import deque
 from types import SimpleNamespace as NS
 
 from sglang.test.ci.ci_register import register_cpu_ci
@@ -10,6 +9,10 @@ from sglang.test.test_utils import maybe_stub_sgl_kernel
 maybe_stub_sgl_kernel()
 
 from sglang.srt.managers.scheduler import Scheduler
+from sglang.srt.managers.scheduler_components.inflight_steps import (
+    InflightStep,
+    InflightSteps,
+)
 from sglang.srt.managers.scheduler_components.pause_state import PauseState
 
 register_cpu_ci(est_time=10, suite="base-a-test-cpu")
@@ -49,6 +52,9 @@ class OverlapHarness:
         self.invariant_checker = NS(run=lambda *args, **kwargs: None)
         self.last_batch = None
         self.running_batch = None
+        # merge-#8: the overlap loop keeps unprocessed steps on inflight_steps
+        # (#58734 replaced the result_queue the fork's barrier predicate read).
+        self.inflight_steps = InflightSteps()
         self.events = []
         self.iteration = 0
         self.scheduled = 0
@@ -153,7 +159,7 @@ class TestMambaPrefillCacheBoundary(unittest.TestCase):
                 self.assertEqual(h.events.count("process:prefill"), 1)
                 self.assertEqual(h.events.count("process:decode"), 1)
                 self.assertEqual(h.freed, h.private_slots)
-                self.assertEqual(len(h.result_queue), 0)
+                self.assertEqual(len(h.inflight_steps), 0)
                 self.assertLess(
                     h.events.index("process:prefill"), h.events.index("flush")
                 )
@@ -195,7 +201,8 @@ class TestMambaPrefillCacheBoundary(unittest.TestCase):
             with self.subTest(case=case):
                 h = OverlapHarness()
                 batch = Batch("prefill", h.req)
-                h.result_queue = deque([(batch, object())])
+                h.inflight_steps = InflightSteps()
+                h.inflight_steps.push(InflightStep(batch, object()))
                 if case == "dp":
                     h.require_mlp_sync = True
                 elif case == "disabled":
@@ -211,11 +218,14 @@ class TestMambaPrefillCacheBoundary(unittest.TestCase):
                 elif case == "skip_insert":
                     h.req.skip_radix_cache_insert = True
                 elif case == "decode":
-                    h.result_queue[0] = (Batch("decode", h.req), object())
+                    h.inflight_steps = InflightSteps()
+                    h.inflight_steps.push(
+                        InflightStep(Batch("decode", h.req), object())
+                    )
                 elif case == "mixed_decode":
                     batch.decoding_reqs = [h.req]
                 else:
-                    h.result_queue.clear()
+                    h.inflight_steps = InflightSteps()
                 self.assertFalse(h._has_pending_mamba_cache_update())
 
     def test_middle_chunk_keeps_overlap(self):
@@ -253,7 +263,8 @@ class TestMambaPrefillCacheBoundary(unittest.TestCase):
         batch = Batch("prefill", h.req)
         batch.reqs = [h.req, other]
         batch.chunked_req = h.req
-        h.result_queue = deque([(batch, object())])
+        h.inflight_steps = InflightSteps()
+        h.inflight_steps.push(InflightStep(batch, object()))
         self.assertTrue(h._has_pending_mamba_cache_update())
         batch.reqs = [h.req]
         self.assertFalse(h._has_pending_mamba_cache_update())

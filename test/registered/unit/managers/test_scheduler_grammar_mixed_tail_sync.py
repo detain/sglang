@@ -9,6 +9,7 @@ maybe_stub_sgl_kernel()
 
 from sglang.srt.managers.schedule_batch import ScheduleBatch
 from sglang.srt.managers.scheduler import Scheduler
+from sglang.srt.managers.scheduler_components.inflight_steps import InflightSteps
 from sglang.srt.model_executor.forward_batch_info import ForwardMode
 
 register_cpu_ci(est_time=8, suite="base-a-test-cpu")
@@ -55,6 +56,10 @@ class TestMixedGrammarDecodeTailForcesSync(unittest.TestCase):
     def _batch(*, grammar_needs_sync: bool = False):
         return SimpleNamespace(
             is_extend_in_batch=True,
+            # Merged should_process_last_batch_early reads these on the way
+            # to the grammar arm (the #47716 tail keeps the same seam).
+            dllm_config=None,
+            custom_logit_processor_needs_sync=lambda **kwargs: False,
             forward_mode=SimpleNamespace(
                 is_extend=lambda: True,
                 is_decode=lambda: False,
@@ -68,7 +73,11 @@ class TestMixedGrammarDecodeTailForcesSync(unittest.TestCase):
         scheduler = object.__new__(Scheduler)
         scheduler.require_mlp_sync = require_mlp_sync
         scheduler.tree_cache = SimpleNamespace(disable=True)
-        scheduler.result_queue = []
+        scheduler.is_mixed_chunk = False
+        # merge-#8: the overlap pipeline's unprocessed-step queue is now
+        # inflight_steps (#58734); empty here -- the grammar arm is what this
+        # test drives.
+        scheduler.inflight_steps = InflightSteps()
         return scheduler
 
     @patch(

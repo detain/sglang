@@ -2,7 +2,7 @@
 
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from sglang.test.ci.ci_register import register_cpu_ci
 from sglang.test.test_utils import maybe_stub_sgl_kernel
@@ -60,7 +60,9 @@ class TestRunningBatchFinished(unittest.TestCase):
     def _scheduler(self, seen):
         s = Scheduler.__new__(Scheduler)
         s.scheduler_stage_metrics = None
-        s.disaggregation_mode = DisaggregationMode.NULL
+        # Merged shape: disaggregation_mode is a read-only view of the
+        # published PD config (#49863); the driver patches
+        # current_disaggregation_mode instead of assigning.
         s.process_pending_chunked_abort = Mock()
         s._process_hicache_events = Mock()
         s.enable_fpm = False
@@ -89,7 +91,11 @@ class TestRunningBatchFinished(unittest.TestCase):
         s.get_new_batch_prefill = get_new_batch_prefill
         return s
 
-    def test_request_finished_at_prefill_leaves_before_next_admission(self):
+    @patch(
+        "sglang.srt.managers.scheduler.current_disaggregation_mode",
+        return_value=DisaggregationMode.NULL,
+    )
+    def test_request_finished_at_prefill_leaves_before_next_admission(self, _disagg):
         seen = []
         s = self._scheduler(seen)
         live, short = _Req(), _Req()

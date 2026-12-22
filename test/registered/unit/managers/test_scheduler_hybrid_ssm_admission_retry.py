@@ -18,7 +18,7 @@ maybe_stub_sgl_kernel()
 import torch
 
 from sglang.srt.disaggregation.mode import DisaggregationMode
-from sglang.srt.managers.schedule_policy import AddReqResult
+from sglang.srt.managers.scheduler_components.prefill_admission import AddReqResult
 from sglang.srt.managers.scheduler import Scheduler
 from sglang.srt.managers.scheduler_components.request_list import move
 from sglang.srt.mem_cache.base_prefix_cache import (
@@ -44,6 +44,12 @@ class _RefusingAdder:
         self.rem_mamba_slots = None
         self.rem_chunk_tokens = 4096
         self.page_size = 1
+        # Merged admission loop reads: the chunk-wait latch, the counted-requests
+        # ledger and the budget's state-awareness (these rounds are the classic
+        # non-state pool).
+        self.chunked_req_waits = False
+        self.counted_reqs = []
+        self.memory_budget = SimpleNamespace(has_state_slots=False)
         self.running_batch = kwargs.get("running_batch") or (
             args[3] if len(args) > 3 else None
         )
@@ -89,7 +95,10 @@ def _req():
         lora_id=None,
         init_next_round_input=MagicMock(),
         kv=SimpleNamespace(
-            holds_mamba=False, mamba_cow_src_index=None, mamba_needs_clear=False
+            holds_kv=False,
+            holds_mamba=False,
+            mamba_cow_src_index=None,
+            mamba_needs_clear=False,
         ),
     )
 
@@ -120,13 +129,20 @@ def _scheduler(*, is_hybrid_ssm: bool) -> Scheduler:
     s.request_retirer = MagicMock()
     s.invariant_checker = MagicMock()
     s.get_num_allocatable_reqs = lambda *args, **kwargs: 1
-    s.policy = MagicMock()
-    s.policy.calc_priority.side_effect = lambda q, *a, **k: list(q)
-    # Plain queue scan: bounded policy is not part of these rounds.
-    s.policy._bounded_active = False
-    # Merged admission surface: the budget scales down the chunk only when the
-    # policy computes one; these rounds have none.
-    s.policy.prefill_token_budget.return_value = None
+    # Upstream #51667 moved the ranking seam from Scheduler.policy to
+    # schedule_planner; plain queue scan, bounded LPM is not part of these
+    # rounds.
+    s.schedule_planner = MagicMock()
+    s.schedule_planner.calc_priority.side_effect = lambda q, *a, **k: list(q)
+    # Merged: the scheduler gates the bounded candidate generator on
+    # planner.bounded_lpm_active; these rounds are a plain queue scan.
+    s.schedule_planner.bounded_lpm_active = False
+    s.schedule_planner._bounded_active = False
+    # Merged admission surface: upstream moved the chunk resize to
+    # planner.next_chunk_tokens; these rounds have none, keep it verbatim.
+    s.schedule_planner.next_chunk_tokens.side_effect = (
+        lambda req, waiting, chunk_tokens, page_size, **kwargs: chunk_tokens
+    )
     s.truncation_align_size = None
     # Merged post-loop plan assembly admits the batch's sampling params.
     s.sampling_params_pool = MagicMock()
@@ -137,6 +153,9 @@ def _scheduler(*, is_hybrid_ssm: bool) -> Scheduler:
     )
     s.page_size = 1
     s.token_to_kv_pool_allocator = MagicMock()
+    # Merged: the scheduler reads the state-slot seam; classic rounds have
+    # no mamba allocator on the token pool.
+    s.token_to_kv_pool_allocator.state_slots = None
     s.new_token_ratio_tracker = SimpleNamespace(current=1.0)
     s.max_prefill_tokens = 4096
     s.is_mixed_chunk = False
@@ -149,7 +168,8 @@ def _scheduler(*, is_hybrid_ssm: bool) -> Scheduler:
     s.lora_drainer = None
     s.req_to_token_pool = SimpleNamespace()
     s.hisparse_coordinator = None
-    s.disaggregation_mode = DisaggregationMode.NULL
+    # Merged shape: disaggregation_mode is a read-only view of the published
+    # PD config; the round drivers patch current_disaggregation_mode instead.
     s.truncation_align_size = None
     return s
 
@@ -168,7 +188,20 @@ class TestHybridSsmAdmissionRetry(CustomTestCase):
             ),
             patch(
                 "sglang.srt.managers.scheduler.get_schedule",
-                return_value=SimpleNamespace(prefill_max_requests=None),
+                return_value=SimpleNamespace(
+                    prefill_max_requests=None,
+                    max_running_requests_cap=None,
+                ),
+            ),
+            patch(
+                "sglang.srt.managers.scheduler.current_disaggregation_mode",
+                return_value=DisaggregationMode.NULL,
+            ),
+            patch(
+                "sglang.srt.managers.scheduler.get_exec",
+                return_value=SimpleNamespace(
+                    features=SimpleNamespace(enable_mis=False),
+                ),
             ),
         ):
             for _ in range(n):
@@ -283,7 +316,20 @@ class TestMambaCowAllocRefusal(CustomTestCase):
             ),
             patch(
                 "sglang.srt.managers.scheduler.get_schedule",
-                return_value=SimpleNamespace(prefill_max_requests=None),
+                return_value=SimpleNamespace(
+                    prefill_max_requests=None,
+                    max_running_requests_cap=None,
+                ),
+            ),
+            patch(
+                "sglang.srt.managers.scheduler.current_disaggregation_mode",
+                return_value=DisaggregationMode.NULL,
+            ),
+            patch(
+                "sglang.srt.managers.scheduler.get_exec",
+                return_value=SimpleNamespace(
+                    features=SimpleNamespace(enable_mis=False),
+                ),
             ),
         ):
             for _ in range(3):

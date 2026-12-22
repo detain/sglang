@@ -30,8 +30,17 @@ from sglang.srt.configs.mamba_utils import (  # noqa: E402
     Mamba2StateShape,
 )
 from sglang.srt.environ import envs  # noqa: E402
-from sglang.srt.layers.attention.linear.gdn_backend import GDNAttnBackend  # noqa: E402
+from sglang.srt.layers.attention.linear.gdn_backend import (  # noqa: E402
+    GDNAttnBackend,
+    GDNKernelDispatcher,
+)
+from sglang.srt.layers.attention.linear.utils import (  # noqa: E402
+    LinearAttnKernelBackend,
+)
 from sglang.srt.managers.schedule_batch import Req, ScheduleBatch  # noqa: E402
+from sglang.srt.mem_cache.allocation_sizing import (  # noqa: E402
+    get_req_to_token_row_width,
+)
 from sglang.srt.mem_cache.allocator import TokenToKVPoolAllocator  # noqa: E402
 from sglang.srt.mem_cache.cache_init_params import CacheInitParams  # noqa: E402
 from sglang.srt.mem_cache.common import (  # noqa: E402
@@ -66,6 +75,9 @@ STALE = -7.0
 MODEL_CONFIG = SimpleNamespace(
     is_encoder_decoder=False,
     vocab_size=VOCAB,
+    # ModelConfig default (configs/model_config.py:2196); the merged batch
+    # sizing reads it.
+    token_id_vocab_size=VOCAB,
     hf_text_config=SimpleNamespace(mamba_chunk_size=CHUNK),
 )
 
@@ -92,11 +104,15 @@ class _Lifecycle:
         )
         with envs.SGLANG_MAMBA_SSM_DTYPE.override("float32"):
             cache_params = Mamba2CacheParams(shape=shape, layers=[0])
+        # entry-337 pool shape: the merged ReqToTokenPool rows are sized by
+        # get_req_to_token_row_width(context_len) = context_len + the furthest
+        # decode_alloc_targets reach (the pool has no max_context_len anymore;
+        # the production configurator builds the same expression).
         self.req_to_token_pool = HybridReqToTokenPool(
             size=8,
             mamba_size=32,
             mamba_spec_state_size=8,
-            max_context_len=64,
+            row_width=get_req_to_token_row_width(64),
             device="cpu",
             enable_memory_saver=False,
             cache_params=cache_params,
@@ -155,12 +171,28 @@ class _Lifecycle:
         # classic single-pool build's STATE view is the mamba pool itself.
         backend.state_pool = self.req_to_token_pool.mamba_pool
         backend.conv_states_shape = tuple(self.conv_states.shape[-2:])
-        backend.kernel_dispatcher = SimpleNamespace(extend_uses_state_checkpoints=False)
+        # merge-#8: the fork-era SimpleNamespace stand-in predates the real
+        # GDNKernelDispatcher reading kernel_dispatcher.extend_kernel (lines
+        # 844/903/1053); build the production dispatcher itself -- all-triton
+        # on the CPU seat, with the same kernel predicates the old stand-in
+        # encoded (uses_state_checkpoints False from LinearAttnKernelBase,
+        # extend_honors_slot_pitch True on TritonGDNKernel).
+        backend.kernel_dispatcher = GDNKernelDispatcher(
+            LinearAttnKernelBackend.TRITON,
+            LinearAttnKernelBackend.TRITON,
+            LinearAttnKernelBackend.TRITON,
+            round_beta_to_input_dtype=False,
+            ssm_state_dtype=torch.float32,
+        )
         backend.enable_unified_memory = False
         backend.forward_metadata = None
         # #46970x: mamba ids feed the kernels through the runner-id space; the
         # classic slot allocator hands out ids the pool indexes directly.
         backend._state_ids = SimpleNamespace(ids=lambda t: t, read_v2p=None)
+        # merge-#8: the hybrid backend's track/scratch path also reads the
+        # request-id space (hybrid_linear_attn_backend's _request_ids); the
+        # classic single-pool build's request units are the row indices.
+        backend._request_ids = SimpleNamespace(ids=lambda t: t)
         self.backend = backend
 
     def new_req(self, rid: str, tokens: list[int], *, max_new_tokens: int) -> Req:
@@ -187,7 +219,8 @@ class _Lifecycle:
             token_to_kv_pool_allocator=self.allocator,
             tree_cache=self.tree,
             model_config=MODEL_CONFIG,
-            enable_overlap=True,
+            # merge-#8: the batch-level enable_overlap flag is gone upstream
+            # (overlap is process-wide); the merged init_new takes none.
             spec_algorithm=SpeculativeAlgorithm.NONE,
             chunked_req=chunked_req,
         )

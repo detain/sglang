@@ -73,6 +73,10 @@ class TestSchedulerHiCacheMambaRollback(CustomTestCase):
             state_slots=mamba_alloc,
             storage=None,
             pools_share_memory=False,
+            # Merged B4 wiring: the scheduler reads the KV pool to offer the
+            # adder its QSA prefill_chunk_alignment (entry 269/177); an
+            # unaligned pool stands in as the empty namespace.
+            get_kvcache=lambda: SimpleNamespace(),
         )
         storage = StaticKVStorage(req_to_token_pool, token_to_kv_pool_allocator)
         token_to_kv_pool_allocator.storage = storage

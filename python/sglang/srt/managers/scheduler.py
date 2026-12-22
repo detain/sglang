@@ -11,9 +11,25 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ======================================================================="""A scheduler that manages a tensor parallel GPU worker."""
-# TODO(merge8): entry=B4 zone=merge8-conflict resolution=take-upstream: upstream's structure adopted here; the fork carried ~133 delta-lines at the conflict region -> RE-PLANT the fork semantics from the dossier. Sources:
-#   /tmp/opencode/merge8-dossier/replant/python_sglang_srt_managers_scheduler.py.{ours-dropped,theirs}.txt
-#   (base->ours fork delta = re-plant source; base->theirs upstream delta = fold source).
+# merge-#8 B4 INTEGRATED (take-upstream structure + fork semantics re-planted).
+# The ~133 fork delta-lines at the 6 conflict regions were walked against
+# /tmp/opencode/merge8-dossier/replant/python_sglang_srt_managers_scheduler.py.ours-dropped.txt:
+# PRESERVED via auto-merge: MambaCowAllocError import, triton_load_watch
+# prewarm_device_loads, _has_pending_mamba_cache_update body, #43527 x3
+# non-rewidening sites, #46496 new_token_ratio floor, add_chunked_req
+# truncation_align_size (upstream's new chunk_tokens signature carries it).
+# RE-PLANTED by B4 (were silently LOST by take-theirs): the #46643 UNCONDITIONAL
+# batch_is_full clear (stack entry 332 B4 "unconditional-clear KEPT" decision +
+# entry-198 hybrid-SSM per-round reset -- pinned by
+# test_{hybrid_ssm,non_hybrid_model}_retries_admission_every_round), the
+# MambaCowAllocError refusal guard around init_next_round_input (pinned by
+# test_request_stays_queued_until_mamba_capacity_recovers), the
+# _has_pending_mamba_cache_update CALL in should_process_last_batch_early (the
+# #47716 publication point), and the QSA prefill_chunk_alignment wiring into
+# PrefillAdder (entry 269/177; the adder-side contract is in
+# scheduler_components/prefill_admission.py). request_retirer stayed per-call
+# (#49863 shape). See also the admission-API walk in
+# scheduler_components/prefill_admission.py's header.
 
 import dataclasses
 import faulthandler
@@ -2677,9 +2693,12 @@ class Scheduler(
             self.invariant_checker.run(CheckPhase.BUSY, batch)
 
     def _has_pending_mamba_cache_update(self) -> bool:
-        if not self.result_queue:
+        # merge-#8 B4: the fork read the pre-#58734 result_queue; the merged
+        # overlap pipeline keeps the launched, unprocessed step on
+        # inflight_steps (pop_and_process is its only other reader).
+        if not self.inflight_steps:
             return False
-        pending_batch = self.result_queue[0][0]
+        pending_batch = self.inflight_steps.oldest().batch
         if not pending_batch.forward_mode.is_extend():
             return False
         # DP/MLP-sync ranks need a collective decision; retain their overlap path.
@@ -2712,6 +2731,15 @@ class Scheduler(
         not after launching it, so the requests it finishes are never launched."""
         if last_batch is None:
             return False
+
+        # Mamba prefix insertion can replace req_to_token entries with
+        # canonical cached slots and free the duplicate slots. Publish that
+        # mapping before preparing a dependent decode/verify batch (#47716
+        # moved the early-processing decision before scheduling, which is
+        # exactly where this publication must land; the single pop point
+        # removes the fork's double pop_and_process guard).
+        if self._has_pending_mamba_cache_update():
+            return True
 
         if last_batch.dllm_config is not None and needs_batch_result(last_batch):
             if self.enable_async_d2h_copy or not admit_continuing_batch(
@@ -5611,13 +5639,13 @@ class Scheduler(
                 self._add_request_to_queue(req)
 
         waiting_held_rows = self._count_waiting_held_rows()
-        if self.enable_priority_preemption or self.is_hybrid_swa or waiting_held_rows:
-            # Reset batch_is_full to try preemption or admit session-owned rows.
-            running_batch.batch_is_full = False
-        if running_batch.is_empty():
-            # An empty batch has no request left to leave, and only a leaving
-            # request clears the flag elsewhere, so admission would stay shut.
-            running_batch.batch_is_full = False
+        # A latched flag is otherwise only cleared when the running batch shrinks,
+        # stalling the queue until an unrelated finish. PrefillAdder enforces the
+        # limits. (#46643; subsumes the entry-198 hybrid-SSM per-round reset and
+        # the priority-preemption / is_empty arms. merge-#7 B4 KEPT this clear on
+        # that decision [stack entry 332]; merge-#8's scheduler take-theirs had
+        # silently dropped it -- re-planted by B4.)
+        running_batch.batch_is_full = False
 
         if (
             running_batch.batch_is_full or len(self.waiting_queue) == 0
@@ -5734,6 +5762,13 @@ class Scheduler(
             dllm_config=self.dllm_config,
             waiting_queue_len=len(self.waiting_queue),
             prefill_tile_block_m=prefill_tile_block_m,
+            # merge-#8 B4 re-plant (entry 269/177): a QSA chunk cut must not
+            # split a compression group; the pool advertises its alignment.
+            prefill_chunk_alignment=getattr(
+                self.token_to_kv_pool_allocator.get_kvcache(),
+                "prefill_chunk_alignment",
+                1,
+            ),
             kv_awaiting_transfer=bool(self.disagg_prefill_transfer_queue),
         )
 
@@ -5908,42 +5943,61 @@ class Scheduler(
             defer_cow_slot = state_aware_admission or shares_memory(
                 self.token_to_kv_pool_allocator
             )
-            req.init_next_round_input(self.tree_cache, defer_cow_slot=defer_cow_slot)
-            if adder.should_defer(req):
-                if has_mamba_state:
-                    self._drop_unadmitted_match(
-                        req, had_mamba_before=had_mamba_before, kv_before=kv_before
-                    )
-                break
-            if self.enable_hicache_storage and (
-                self._prefetch_after_device_hit_loss(req)
-            ):
-                if has_mamba_state:
-                    self._drop_unadmitted_match(
-                        req, had_mamba_before=had_mamba_before, kv_before=kv_before
-                    )
-                if bounded_active:
-                    self.schedule_planner.mark_admission_skipped(req)
-                continue
-            if self.enable_hicache_storage and buffer_pipeline is not None:
-                staging_ready = buffer_pipeline.prepare_staged_prefetch(req)
-                req.time_stats.observe_storage_staging_ready(staging_ready)
-                if not staging_ready:
+            try:
+                req.init_next_round_input(
+                    self.tree_cache, defer_cow_slot=defer_cow_slot
+                )
+            except MambaCowAllocError:
+                # Mamba capacity can shrink after an earlier refusal (e.g.
+                # decode consumes a shared pool), so a prefix hit may find no
+                # slot for its state copy. Refuse admission and keep the
+                # request queued; the shared not-added path drops whatever the
+                # match staged. (Fork-era guard lost by the merge-#8
+                # scheduler take-theirs; re-planted by B4, pinned by
+                # test_request_stays_queued_until_mamba_capacity_recovers.)
+                res = AddReqResult.NO_TOKEN
+            else:
+                if adder.should_defer(req):
                     if has_mamba_state:
                         self._drop_unadmitted_match(
-                            req, had_mamba_before=had_mamba_before, kv_before=kv_before
+                            req,
+                            had_mamba_before=had_mamba_before,
+                            kv_before=kv_before,
+                        )
+                    break
+                if self.enable_hicache_storage and (
+                    self._prefetch_after_device_hit_loss(req)
+                ):
+                    if has_mamba_state:
+                        self._drop_unadmitted_match(
+                            req,
+                            had_mamba_before=had_mamba_before,
+                            kv_before=kv_before,
                         )
                     if bounded_active:
                         self.schedule_planner.mark_admission_skipped(req)
                     continue
-            prev_can_run_len = len(adder.can_run_list)
-            res = adder.add_one_req(
-                req,
-                has_chunked_req=(self.chunked_req is not None),
-                truncation_align_size=self.truncation_align_size,
-            )
-            if self.enable_lora and len(adder.can_run_list) > prev_can_run_len:
-                running_loras.add(req.lora_id)
+                if self.enable_hicache_storage and buffer_pipeline is not None:
+                    staging_ready = buffer_pipeline.prepare_staged_prefetch(req)
+                    req.time_stats.observe_storage_staging_ready(staging_ready)
+                    if not staging_ready:
+                        if has_mamba_state:
+                            self._drop_unadmitted_match(
+                                req,
+                                had_mamba_before=had_mamba_before,
+                                kv_before=kv_before,
+                            )
+                        if bounded_active:
+                            self.schedule_planner.mark_admission_skipped(req)
+                        continue
+                prev_can_run_len = len(adder.can_run_list)
+                res = adder.add_one_req(
+                    req,
+                    has_chunked_req=(self.chunked_req is not None),
+                    truncation_align_size=self.truncation_align_size,
+                )
+                if self.enable_lora and len(adder.can_run_list) > prev_can_run_len:
+                    running_loras.add(req.lora_id)
 
             if res != AddReqResult.CONTINUE:
                 if res == AddReqResult.NO_TOKEN:

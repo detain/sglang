@@ -35,7 +35,9 @@ def _scheduler(
     s.is_hybrid_swa = is_hybrid_swa
     s.is_hybrid_ssm = is_hybrid_ssm
     s.tree_cache = SimpleNamespace(supports_mamba=lambda: supports_mamba)
-    s.waiting_queue = []
+    # Merged: _count_waiting_held_rows walks the IndexedReqList seam
+    # (tracked_items); a plain list is no longer the scheduler's queue type.
+    s.waiting_queue = IndexedReqList(ListKind.WAITING, abort=lambda req: None)
     # Upstream (in-window) made chunked_req a property over chunked_reqs.
     s.chunked_reqs = IndexedReqList(ListKind.CHUNKED, abort=lambda req: None)
     return s

@@ -90,6 +90,10 @@ class _RoutingModel:
         self.proxy_output = proxy_output
         self.seen = []
         self.fail = False
+        # The kept-fork base_runner.model_context binds
+        # `model.shared_experts_config` into the model scope (merge-#8 B4 kit
+        # alignment; the shape decision is B5's base_runner fold).
+        self.shared_experts_config = None
 
     def forward(self, input_ids, positions, batch):
         rows = len(input_ids)

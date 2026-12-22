@@ -44,7 +44,8 @@ def _make_processor(case) -> SchedulerBatchResultProcessor:
     metrics_reporter.forward_ct_decode = 0
     return SchedulerBatchResultProcessor(
         is_generation=True,
-        disaggregation_mode=None,
+        # Merged shape (#49863): the PD role is read from the published
+        # config (current_disaggregation_mode()), not a ctor kwarg.
         # enable_overlap(_mlx) fields were retired upstream by #49019
         # (d1d317c64d); the ctor shape follows the merged class: every row
         # this test decodes is still in the batch, no weight-version churn.
@@ -94,6 +95,9 @@ def _make_decode_req(*, token_ids_logprob):
         return_hidden_states=False,
         is_retracted=False,
         output_ids=[],
+        # Merged req surface: the processor falls back to len(output_ids)
+        # when finished_len is unset (batch_result_processor.py:454).
+        finished_len=None,
         time_stats=Mock(),
         grammar=None,
         beam_group=None,
